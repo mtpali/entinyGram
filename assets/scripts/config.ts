@@ -134,15 +134,15 @@ export const forkSyncFiles: ForkSyncFile[] = [
   res('launcher/concepts/webp/*', 'drawable-nodpi'),
   res('launcher/concepts/generated/mipmap/*', 'mipmap-anydpi-v26'),
   { source: 'src/res/launcher/generated/mipmap-debug/*', target: 'TMessagesProj_App/src/debug/res/mipmap-anydpi-v26' },
-  { source: 'src/firebase/google-services.json', target: 'TMessagesProj', replace: true },
-  { source: 'src/firebase/google-services.json', target: 'TMessagesProj_App', replace: true },
-  { source: 'src/google-services.json', target: 'TMessagesProj', replace: true },
-  { source: 'src/google-services.json', target: 'TMessagesProj_App', replace: true },
+  { source: 'src/firebase/google-services.json', target: 'TMessagesProj' },
+  { source: 'src/firebase/google-services.json', target: 'TMessagesProj_App' },
+  { source: 'src/google-services.json', target: 'TMessagesProj' },
+  { source: 'src/google-services.json', target: 'TMessagesProj_App' },
 ]
 
 for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
   for (const type of ['mipmap', 'drawable']) {
-    forkSyncFiles.push(res(`launcher/generated/${type}-${density}/*`, `${type}-${density}`, { replace: true }))
+    forkSyncFiles.push(res(`launcher/generated/${type}-${density}/*`, `${type}-${density}`))
   }
 }
 

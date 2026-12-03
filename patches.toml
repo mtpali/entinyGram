@@ -3657,5 +3657,5 @@ message = "Highlight and convert prices in messages."
 
 [patches."entiny/vpn963-13.4.0.patch"]
 author = "Oleksii Kulinich entaytion@gmail.com"
-date = "2026-12-03T21:00:16+03:30"
+date = "2026-12-03T21:08:43+03:30"
 message = "Preserve VPN963 behavior on Telegram 13.4.0."
