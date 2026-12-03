@@ -3,11 +3,12 @@ package desu.inugram.helpers.cloud
 import desu.inugram.helpers.InuPrefs
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import desu.inugram.ConfigSanitizer
 import desu.inugram.InuConfig
 import desu.inugram.ui.settings.SettingsImportConfirmSheet
+import org.json.JSONArray
 import org.json.JSONObject
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
@@ -81,15 +82,24 @@ object SettingsBackupHelper {
     }
 
     private fun differsFromInu(item: InuConfig.Item<*>, raw: Any?): Boolean {
-        val stored = InuConfig.prefs.all[item.key]
-            ?: item.default.takeIf { it is Boolean || it is Number || it is String }
+        val stored = InuConfig.prefs.all[item.key] ?: item.default
         return when (item.prefType) {
             InuConfig.PrefType.BOOL -> raw is Boolean && raw != stored
             InuConfig.PrefType.INT -> raw is Number && raw.toInt() != (stored as? Number)?.toInt()
             InuConfig.PrefType.LONG -> raw is Number && raw.toLong() != (stored as? Number)?.toLong()
             InuConfig.PrefType.FLOAT -> raw is Number && raw.toFloat() != (stored as? Number)?.toFloat()
             InuConfig.PrefType.STRING -> raw is String && raw != stored
+            InuConfig.PrefType.STRING_SET -> readStringSet(raw)?.let { it != stored } ?: false
         }
+    }
+
+    private fun readStringSet(raw: Any?): Set<String>? {
+        if (raw !is JSONArray) return null
+        val values = HashSet<String>()
+        for (index in 0 until raw.length()) {
+            values.add(raw.opt(index) as? String ?: return null)
+        }
+        return values
     }
 
     private fun differsFromStock(
@@ -116,6 +126,7 @@ object SettingsBackupHelper {
             if (k !in exportable) continue
             when (v) {
                 is Boolean, is Int, is Long, is Float, is Double, is String -> values.put(k, v)
+                is Set<*> -> values.put(k, JSONArray(v.filterIsInstance<String>().sorted()))
                 else -> {}
             }
         }
@@ -156,12 +167,17 @@ object SettingsBackupHelper {
                         item.prefType == InuConfig.PrefType.LONG && raw is Number -> { putLong(key, raw.toLong()); true }
                         item.prefType == InuConfig.PrefType.FLOAT && raw is Number -> { putFloat(key, raw.toFloat()); true }
                         item.prefType == InuConfig.PrefType.STRING && raw is String -> { putString(key, raw); true }
+                        item.prefType == InuConfig.PrefType.STRING_SET -> {
+                            val set = readStringSet(raw) ?: continue
+                            putStringSet(key, set)
+                            true
+                        }
                         else -> false
                     }
                     if (ok) applied++
                 }
             }
-            for (item in InuConfig.items) item.load(InuConfig.prefs)
+            ConfigSanitizer.loadAll(InuConfig.prefs, InuConfig.items)
 
             val sub = root.optJSONObject("stock")?.optJSONObject(STOCK_PREF_NAME) ?: return applied
             stockPrefs().edit {

@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
-import { rootDir } from './config.js'
-import { ensureDir, step, success } from './lib.js'
+import { rootDir } from '../assets/scripts/config.js'
+import { ensureDir, step, success } from '../assets/scripts/lib.js'
 
 const source = join(rootDir, 'src/res/launcher/nagramxf')
 const generated = 'src/res/launcher/generated'

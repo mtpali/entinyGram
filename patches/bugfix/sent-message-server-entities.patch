@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Thu, 8 Oct 2026 06:30:13 +0300
-Subject: correctly update server-detected links in sent messages
-
----
- .../src/main/java/org/telegram/ui/ChatActivity.java | 13 ++++++++++++-
- 1 file changed, 12 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index c3e578b81c..90b730069c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -22784,7 +22784,18 @@ public class ChatActivity extends BaseFragment implements
+@@ -24062,7 +24062,18 @@
                  messagesDict[0].put(newMsgId, obj);
                  obj.messageOwner.id = newMsgId;
                  obj.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
@@ -28,6 +19,6 @@ index 0000000..0000000 100644
 +                    }
 +                }
 +                obj.forceUpdate = mediaUpdated || inu_fwdBecameHidden || inu_textUpdated;
+                 obj.onWidgetMessageSent(msgId);
                  addReplyMessageOwner(obj, msgId);
                  if (args.length >= 6) {
-                     obj.applyMediaExistanceFlags((Integer) args[5]);

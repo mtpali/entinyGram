@@ -1,0 +1,14 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 45813facf5..ff73eb1262 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -9430,6 +9430,9 @@
+                             }
+                         }
+                         availableTimeWidth = firstLineWidth - dp(35);
++                        if (!messageObject.isOutOwner() && needDrawAvatar()) { // entiny: an incoming album's rows count the avatar column, which the drawn bubble does not have
++                            availableTimeWidth -= dp(48);
++                        }
+                     } else {
+                         availableTimeWidth = photoWidth - dp(14);
+                     }

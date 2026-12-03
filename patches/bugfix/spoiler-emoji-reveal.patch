@@ -1,0 +1,22 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 023ffd8ad6..b46588833a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -3727,6 +3727,7 @@
+                 }
+                 desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.onTextSpoilerRevealed(this);
+                 invalidate();
++                invalidateOutbounds();
+             }));
+             if (explanationLayout != null) {
+                 for (MessageObject.TextLayoutBlock block : explanationLayout.textLayoutBlocks) {
+@@ -14436,6 +14437,9 @@
+ 
+                     if (needDrawTextDefault) {
+                         SpoilerEffect.renderWithRipple(this, invalidateSpoilersParent, blockSpoilersColor, 0, block.spoilersPatchedTextLayout, 0, block.textLayout, block.spoilers, canvas, currentPosition != null);
++                        if (!block.spoilers.isEmpty() && block.spoilers.get(0).getRippleProgress() != -1) {
++                            invalidateOutbounds();
++                        }
+                     }
+                     Emoji.emojiDrawingYOffset = 0;
+                 } catch (Exception e) {

@@ -1,23 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Wed, 29 Apr 2026 17:59:48 +0300
-Subject: option to disable scrim blur throughout the app
-
----
- .../telegram/messenger/AndroidUtilities.java  |  7 +++++++
- .../ui/Components/BlurBehindDrawable.java     | 15 +++++++++++++++
- .../telegram/ui/Components/ScrimOptions.java  | 10 +++++++++-
- .../org/telegram/ui/ContentPreviewViewer.java |  4 ++--
- .../java/org/telegram/ui/DialogsActivity.java | 10 ++++++++++
- .../org/telegram/ui/MessageSendPreview.java   | 19 +++++++++++++++----
- .../java/org/telegram/ui/TopicsFragment.java  | 12 ++++++++++++
- 7 files changed, 70 insertions(+), 7 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
-index 0000000..0000000 100644
+index cfb0c4e3c7..f020ea51f2 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
-@@ -6038,6 +6038,13 @@ public class AndroidUtilities {
+@@ -6103,6 +6103,13 @@
              return;
          }
  
@@ -32,10 +17,10 @@ index 0000000..0000000 100644
  
          if (views == null) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/BlurBehindDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/BlurBehindDrawable.java
-index 0000000..0000000 100644
+index 6345c634d6..572e83cbce 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/BlurBehindDrawable.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/BlurBehindDrawable.java
-@@ -73,6 +73,21 @@ public class BlurBehindDrawable {
+@@ -73,6 +73,21 @@
          if (parentView == null || parentView.getMeasuredHeight() == 0 && parentView.getMeasuredWidth() == 0) {
              return;
          }
@@ -58,10 +43,10 @@ index 0000000..0000000 100644
              generateBlurredBitmaps();
              invalidate = false;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
-index 0000000..0000000 100644
+index 6b91a8bc51..c9144b4e72 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
-@@ -347,6 +347,14 @@ public class ScrimOptions extends Dialog {
+@@ -347,6 +347,14 @@
      }
  
      public static void makeGlobalBlurBitmaps(Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
@@ -76,7 +61,7 @@ index 0000000..0000000 100644
          AndroidUtilities.makeGlobalBlurBitmap(bitmap -> {
              final ColorMatrix colorMatrixBg = new ColorMatrix();
              AndroidUtilities.adjustSaturationColorMatrix(colorMatrixBg, Theme.isCurrentThemeDark() ? .04f : +.25f);
-@@ -368,7 +376,7 @@ public class ScrimOptions extends Dialog {
+@@ -368,7 +376,7 @@
      }
  
      public static void makeGlobalBlurBitmaps(View cutToContainer, Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
@@ -86,10 +71,10 @@ index 0000000..0000000 100644
              return;
          }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ContentPreviewViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/ContentPreviewViewer.java
-index 0000000..0000000 100644
+index 836a2b9422..4eb506d090 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ContentPreviewViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ContentPreviewViewer.java
-@@ -2056,7 +2056,7 @@ public class ContentPreviewViewer {
+@@ -2055,7 +2055,7 @@
                  containerView.invalidate();
              }
  
@@ -98,7 +83,7 @@ index 0000000..0000000 100644
                  paint.setAlpha((int) (blurProgress * 255));
                  if (paint.getAlpha() != 255) {
                      canvas.drawColor(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), blurProgress));
-@@ -2065,7 +2065,7 @@ public class ContentPreviewViewer {
+@@ -2064,7 +2064,7 @@
              }
          }
  
@@ -108,18 +93,18 @@ index 0000000..0000000 100644
          backgroundDrawable.draw(canvas);
  
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-index 0000000..0000000 100644
+index 3ad8320b0b..144824c276 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-@@ -9035,6 +9035,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -9091,6 +9091,16 @@
          if (blurredView == null) {
              return;
          }
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
++            blurredView.setForeground(desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue() ? null : new ColorDrawable(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 100)));
++        }
 +        if (desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue()) {
 +            blurredView.setBackgroundColor(0x60000000);
-+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-+                blurredView.setForeground(null);
-+            }
 +            blurredView.setAlpha(0.0f);
 +            blurredView.setVisibility(View.VISIBLE);
 +            checkUi_mainTabsVisible();
@@ -128,20 +113,20 @@ index 0000000..0000000 100644
          int w = (int) (fragmentView.getMeasuredWidth() / 9.0f);
          int h = (int) (fragmentView.getMeasuredHeight() / 9.0f);
          Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+@@ -14650,7 +14660,7 @@
+                         searchTabsAndFiltersLayout.updateColors();
+                     }
+                     if (blurredView != null) {
+-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
++                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue()) {
+                             final int blurredColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 100);
+                             if (blurredView.getForeground() instanceof ColorDrawable) {
+                                 if (((ColorDrawable) blurredView.getForeground()).getColor() != blurredColor) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MessageSendPreview.java b/TMessagesProj/src/main/java/org/telegram/ui/MessageSendPreview.java
-index 0000000..0000000 100644
+index fb8f6a2698..66c114f15c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/MessageSendPreview.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/MessageSendPreview.java
-@@ -161,7 +161,7 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
-             @Override
-             protected void dispatchDraw(@NonNull Canvas canvas) {
-                 if (activityVisibilityController != null) {
--                    activityVisibilityController.setHidden(openProgress == 1 && blurBitmapPaint != null);
-+                    activityVisibilityController.setHidden(openProgress == 1 && blurBitmapPaint != null && !desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue());
-                 }
- 
-                 if (openProgress > 0 && blurBitmapPaint != null) {
-@@ -1166,7 +1166,9 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
+@@ -1174,7 +1174,9 @@
                  WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS |
                  WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION |
                  WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS;
@@ -152,7 +137,7 @@ index 0000000..0000000 100644
          params.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
          window.setAttributes(params);
  
-@@ -1694,6 +1696,15 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
+@@ -1751,6 +1753,15 @@
          if (dismissing) return;
          dismissing = true;
  
@@ -160,35 +145,37 @@ index 0000000..0000000 100644
 +            if (editText != null) {
 +                editText.setAlpha(1f);
 +            }
-+            if (anchorSendButton != null && !sent) {
-+                anchorSendButton.setAlpha(1f);
++            if (!sent) {
++                setAnchorHidden(false, 1f);
 +            }
 +        }
 +
          SpoilerEffect2.pause(SpoilerEffect2.TYPE_DEFAULT, false);
          if (spoilerEffect2 != null) {
              spoilerEffect2.detach(windowView);
-@@ -1776,13 +1787,13 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
+@@ -1829,7 +1840,7 @@
                      closing = false;
                  }
                  if (editText != null) {
 -                    editText.setAlpha(1f);
 +                    editText.setAlpha(open && desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue() ? 0f : 1f);
                  }
-                 if (destCell != null) {
+                 if (textSource != null && !open) {
+                     textSource.setTextHidden(false);
+@@ -1838,7 +1849,7 @@
                      destCell.setVisibility(View.VISIBLE);
                  }
-                 if (anchorSendButton != null && !sent) {
--                    anchorSendButton.setAlpha(1f);
-+                    anchorSendButton.setAlpha(open && desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue() ? 0f : 1f);
+                 if (!sent) {
+-                    setAnchorHidden(false, 1f);
++                    setAnchorHidden(open && desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue(), 1f);
                  }
                  if (!open && sendButton != null) {
                      sendButton.setAlpha(0f);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
-index 0000000..0000000 100644
+index 03461e209d..c89b585880 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
-@@ -4033,6 +4033,18 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+@@ -4063,6 +4063,18 @@
          if (blurredView == null || parentLayout == null) {
              return;
          }

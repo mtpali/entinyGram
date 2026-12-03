@@ -1,0 +1,37 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index f4e71ebd85..d5cb9e94c3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -12554,6 +12554,9 @@
+         if (messageObject.scheduled) {
+             return;
+         }
++        if (desu.inugram.helpers.security.SelfDestructHelper.shouldSkipViewed(messageObject)) {
++            return;
++        }
+         ArrayList<Integer> arrayList = new ArrayList<>();
+         if (desu.inugram.helpers.DebugLogUtils.isEnabled()) {
+             FileLog.d("InuMn mark content read did=" + messageObject.getDialogId() + " mid=" + messageObject.getId() + " mentioned=" + messageObject.messageOwner.mentioned + " from " + desu.inugram.helpers.DebugLogUtils.getCaller());
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 71bc88fe3e..03321e9c79 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -16666,6 +16666,9 @@
+         if (messageObject == null || messageObject.isOut() || !messageObject.isSecretMedia() || messageObject.messageOwner.destroyTime != 0 || messageObject.messageOwner.ttl <= 0) {
+             return null;
+         }
++        if (desu.inugram.helpers.security.SelfDestructHelper.shouldSkipViewed(dialog_id)) {
++            return null;
++        }
+         if (desu.inugram.helpers.security.SelfDestructHelper.shouldAllowMediaViewRead(dialog_id, messageObject)) {
+             desu.inugram.helpers.security.GhostHelper.allowReadContents(messageObject.getId());
+         }
+@@ -16699,7 +16702,7 @@
+             return null;
+         }
+         if (desu.inugram.helpers.security.SelfDestructHelper.shouldPreserveMedia(dialog_id)) {
+-            return null;
++            return desu.inugram.InuConfig.AUTO_SAVE_ONE_TIME.getValue() ? () -> desu.inugram.helpers.chat.ChatHelper.autoSaveOneTime(this, messageObject) : null;
+         }
+         final long taskId = getMessagesController().createDeleteShowOnceTask(dialog_id, messageObject.getId());
+         messageObject.forceExpired = true;

@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 42990ac1a1..7c4d244bd7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -29908,9 +29908,6 @@
+             bottomChannelButtonsLayout.setVisibility(View.INVISIBLE);
+             chatActivityEnterView.setFieldFocused(false);
+             chatActivityEnterView.setVisibility(View.INVISIBLE);
+-        } else if (bottomOverlayLinks || forceVisible) {
+-            bottomChannelButtonsLayout.setVisibility(View.VISIBLE);
+-            chatActivityEnterView.setVisibility(View.INVISIBLE);
+         } else if (searchItem != null && searchItemVisible) {
+             createSearchContainer();
+             if (searchContainer == null) {
+@@ -30002,7 +29999,10 @@
+                     muteItemGap.setVisibility(View.VISIBLE);
+                 }
+             }
+-            if (isInsideContainer || forceNoBottom) {
++            if (bottomOverlayLinks || forceVisible) {
++                bottomChannelButtonsLayout.setVisibility(View.VISIBLE);
++                chatActivityEnterView.setVisibility(View.INVISIBLE);
++            } else if (isInsideContainer || forceNoBottom) {
+                 bottomChannelButtonsLayout.setVisibility(View.GONE);
+                 chatActivityEnterView.setVisibility(View.GONE);
+             } else if (isReport()) {

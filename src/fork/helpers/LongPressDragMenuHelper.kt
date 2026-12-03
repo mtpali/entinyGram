@@ -8,9 +8,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import desu.inugram.InuConfig
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.ItemOptions
+import org.telegram.ui.Components.glass.GlassTabView
 import kotlin.math.abs
 
 object LongPressDragMenuHelper {
@@ -28,6 +30,7 @@ object LongPressDragMenuHelper {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun installEarlySwipe(source: View) {
+        val profileTab = source is GlassTabView && source.backupImageView != null
         val grabSlop = ViewConfiguration.get(source.context).scaledTouchSlop
         val fireDistance = AndroidUtilities.dp(24f)
         var downX = 0f
@@ -41,7 +44,7 @@ object LongPressDragMenuHelper {
                     fired = false
                 }
 
-                MotionEvent.ACTION_MOVE -> if (!fired) {
+                MotionEvent.ACTION_MOVE -> if (!fired && !(profileTab && InuConfig.BOTTOM_TABS_DISABLE_PROFILE_SWIPE.value)) {
                     val up = downY - event.rawY
                     val sideways = abs(event.rawX - downX)
                     if (up > sideways && up > grabSlop) {
@@ -61,7 +64,8 @@ object LongPressDragMenuHelper {
     private var hoverSaved: Drawable? = null
 
     @JvmStatic
-    fun setHover(item: View, hovered: Boolean) {
+    @JvmOverloads
+    fun setHover(item: View, hovered: Boolean, rounded: Boolean = true, haptic: Boolean = true) {
         if (!hovered) {
             if (hoverItem === item) {
                 item.background = hoverSaved
@@ -72,11 +76,12 @@ object LongPressDragMenuHelper {
         }
         hoverItem = item
         hoverSaved = item.background
-        item.background = makeHighlightBg(item)
-        item.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        item.background = makeHighlightBg(item, rounded)
+        if (haptic) item.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
-    private fun makeHighlightBg(item: View): GradientDrawable {
+    private fun makeHighlightBg(item: View, rounded: Boolean): GradientDrawable {
+        if (!rounded) return GradientDrawable().apply { setColor(Theme.getColor(Theme.key_listSelector)) }
         val parent = item.parent as? ViewGroup
         val first = parent != null && parent.getChildAt(0) === item
         val last = parent != null && parent.getChildAt(parent.childCount - 1) === item

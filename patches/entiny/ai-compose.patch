@@ -1,0 +1,73 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 1e3719cea5..2965493c07 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -418,6 +418,9 @@
+         if (BuildVars.LOGS_ENABLED) {
+             FileLog.d("send request " + object + " with token = " + requestToken);
+         }
++        if (desu.inugram.helpers.ai.AiComposeHelper.maybeCompose(currentAccount, requestToken, object, onComplete, onCompleteTimestamp)) {
++            return;
++        }
+         try {
+             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
+             object.serializeToStream(buffer);
+@@ -610,6 +613,12 @@
+ 
+     public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
+         Utilities.stageQueue.postRunnable(() -> {
++            if (desu.inugram.helpers.ai.AiComposeHelper.cancelCompose(currentAccount, token)) {
++                if (onCancelled != null) {
++                    onCancelled.run();
++                }
++                return;
++            }
+             if (onCancelled != null) {
+                 listenCancel(token, () -> {
+                     Utilities.stageQueue.postRunnable(onCancelled);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index c6cbb3e42f..ed9201eff0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8781,6 +8781,22 @@
+         MessagesController.getGlobalMainSettings().edit().putInt("aihintshown", 3).apply();
+         MessagesController.getInstance(currentAccount).getTonesController().load();
+         final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
++        if (desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor() && !richDraftActive) {
++            if (messageEditText == null) return;
++            desu.inugram.helpers.ai.AiComposeHelper.showEditor(getContext(), messageEditText.getText(), text -> {
++                if (desu.inugram.InuConfig.AI_INSERT_QUOTE.getValue()) {
++                    Editable editable = messageEditText.getText();
++                    editable.clear();
++                    editable.append(text);
++                    QuoteSpan.putQuoteToEditable(editable, 0, editable.length(), false);
++                    messageEditText.setSelection(editable.length(), editable.length());
++                } else {
++                    messageEditText.setText(text);
++                    messageEditText.setSelection(text.length(), text.length());
++                }
++            });
++            return;
++        }
+         if (richDraftActive) {
+             if (richDraftMessage == null) return;
+             new AIEditorAlert(getContext(), resourcesProvider)
+@@ -8862,7 +8878,9 @@
+ 
+         if (shownAiButton == show) return;
+         if (show) {
+-            MessagesController.getInstance(currentAccount).getTonesController().load();
++            if (!desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor()) {
++                MessagesController.getInstance(currentAccount).getTonesController().load();
++            }
+         }
+         shownAiButton = show;
+         aiButton.setVisibility(View.VISIBLE);
+@@ -8887,6 +8905,7 @@
+             }
+ 
+             if (
++                !desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor() &&
+                 MessagesController.getGlobalMainSettings().getInt("aihintshown", 0) < 3
+             ) {
+                 final HintView2 thisHint = aiHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);

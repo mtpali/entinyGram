@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Wed, 12 Aug 2026 21:53:56 +0400
-Subject: Fix crash updating the community avatar in the forward picker
-
----
- .../src/main/java/org/telegram/ui/DialogsActivity.java          | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-index 0000000..0000000 100644
+index 9d64895f44..1ad6ea94fe 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-@@ -10810,7 +10810,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -11053,7 +11053,7 @@
              if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
                  filterTabsView.checkTabsCounter();
              }

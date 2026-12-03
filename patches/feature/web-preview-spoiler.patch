@@ -1,25 +1,14 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Sun, 5 Jul 2026 21:15:49 +0400
-Subject: spoilers for web previews (when the link is covered with a spoiler)
-
----
- .../telegram/ui/Cells/ChatMessageCell.java    | 45 ++++++++++++-------
- .../org/telegram/ui/Cells/DialogCell.java     |  7 +--
- .../Components/spoilers/SpoilerEffect2.java   |  2 +-
- 3 files changed, 34 insertions(+), 20 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-index 0000000..0000000 100644
+index 867620e16f..8ee696f7c0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-@@ -1153,12 +1153,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -1172,12 +1172,12 @@
      public boolean captionAbove;
-     private boolean isSmallImage;
-     private boolean drawImageButton;
--    private boolean drawVideoImageButton;
+     boolean isSmallImage;
+     boolean drawImageButton;
+-    boolean drawVideoImageButton;
 +    public boolean drawVideoImageButton;
-     private long lastLoadingSizeTotal;
+     long lastLoadingSizeTotal;
      private boolean drawVideoSize;
      private boolean canStreamVideo;
 -    private int animatingDrawVideoImageButton;
@@ -29,16 +18,16 @@ index 0000000..0000000 100644
      private boolean animatingNoSoundPlaying;
      private int animatingNoSound;
      private float animatingNoSoundProgress;
-@@ -1498,7 +1498,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -1431,7 +1431,7 @@
      private boolean drawContinueBotTopic;
-     private int pressedBotButton;
+     int pressedBotButton;
  
 -    private SpoilerEffect spoilerPressed;
 +    public SpoilerEffect spoilerPressed;
      private boolean isSpoilerRevealing;
  
      private boolean checkFileLoad;
-@@ -1748,6 +1748,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -1689,6 +1689,7 @@
      private float mediaSpoilerRevealMaxRadius;
      private SpoilerEffect2 mediaSpoilerEffect2;
      private Integer mediaSpoilerEffect2Index;
@@ -46,48 +35,7 @@ index 0000000..0000000 100644
  
  //    private Drawable startsAtDrawable;
  //    private Text startsAtText, startsAtTextShorter;
-@@ -3090,7 +3091,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
- 
-         if (x >= unmovedTextX && x <= unmovedTextX + backgroundWidth - dp(14) && y >= linkPreviewY && y <= linkPreviewY + linkPreviewHeight + dp(8 + (drawInstantView ? 46 : 0))) {
-             if (event.getAction() == MotionEvent.ACTION_DOWN) {
--                if (descriptionLayout != null && y >= descriptionY && !currentMessageObject.preview) {
-+                final boolean inu_covered = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.isCardCovered(this);
-+                if (!inu_covered && descriptionLayout != null && y >= descriptionY && !currentMessageObject.preview) {
-                     try {
-                         int checkX = x - (unmovedTextX + dp(10) + descriptionX);
-                         int checkY = y - descriptionY;
-@@ -3136,7 +3138,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-                 if (pressedLink == null) {
-                     int side = dp(48);
-                     boolean area2 = false;
--                    if (miniButtonState >= 0) {
-+                    if (!inu_covered && miniButtonState >= 0) {
-                         int offset = dp(27);
-                         area2 = x >= buttonX + offset && x <= buttonX + offset + side && y >= buttonY + offset && y <= buttonY + offset + side;
-                     }
-@@ -3144,11 +3146,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-                         miniButtonPressed = 1;
-                         invalidate();
-                         return true;
--                    } else if (drawVideoImageButton && buttonState != -1 && x >= videoButtonX && x <= videoButtonX + dp(26 + 8) + Math.max(infoWidth, docTitleWidth) && y >= videoButtonY && y <= videoButtonY + dp(30)) {
-+                    } else if (!inu_covered && drawVideoImageButton && buttonState != -1 && x >= videoButtonX && x <= videoButtonX + dp(26 + 8) + Math.max(infoWidth, docTitleWidth) && y >= videoButtonY && y <= videoButtonY + dp(30)) {
-                         videoButtonPressed = 1;
-                         invalidate();
-                         return true;
--                    } else if (drawPhotoImage && currentMessageObject.sponsoredMedia != null && photoImage.isInsideImage(x, y) || drawPhotoImage && drawImageButton && (buttonState != -1 || documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO) && (!checkOnlyButtonPressed && photoImage.isInsideImage(x, y) || x >= buttonX && x <= buttonX + dp(48) && y >= buttonY && y <= buttonY + dp(48) && radialProgress.getIcon() != MediaActionDrawable.ICON_NONE)) {
-+                    } else if (!inu_covered && (drawPhotoImage && currentMessageObject.sponsoredMedia != null && photoImage.isInsideImage(x, y) || drawPhotoImage && drawImageButton && (buttonState != -1 || documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO) && (!checkOnlyButtonPressed && photoImage.isInsideImage(x, y) || x >= buttonX && x <= buttonX + dp(48) && y >= buttonY && y <= buttonY + dp(48) && radialProgress.getIcon() != MediaActionDrawable.ICON_NONE))) {
-                         buttonPressed = 1;
-                         invalidate();
-                         if (currentMessageObject.sponsoredMedia != null && (MessageObject.isGifDocument(currentMessageObject.sponsoredMedia.document) || currentMessageObject.sponsoredMedia.photo != null)) {
-@@ -3196,6 +3198,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-                 }
-             } else if (event.getAction() == MotionEvent.ACTION_UP) {
-                 if (instantPressed) {
-+                    if (desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.revealFromCardTap(this, lastTouchX, lastTouchY)) {} else
-                     if (documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND) {
-                         if (!MediaController.getInstance().isPlayingMessage(currentMessageObject) || MediaController.getInstance().isMessagePaused()) {
-                             delegate.needPlayMessage(this, currentMessageObject, false);
-@@ -4100,7 +4103,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -3159,7 +3160,7 @@
                  || hasGamePreview || hasInvoicePreview
              );
          }
@@ -96,7 +44,7 @@ index 0000000..0000000 100644
              return false;
          }
  
-@@ -4605,6 +4608,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -3666,6 +3667,7 @@
                          block.spoilers.clear();
                      }
                  }
@@ -104,7 +52,7 @@ index 0000000..0000000 100644
                  invalidate();
              }));
              if (explanationLayout != null) {
-@@ -4652,6 +4656,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -3713,6 +3715,7 @@
                  }
              }
  
@@ -112,7 +60,7 @@ index 0000000..0000000 100644
              spoilerPressed = null;
              return true;
          }
-@@ -6464,6 +6469,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -5944,6 +5947,7 @@
          if (mediaSpoilerEffect2 != null) {
              mediaSpoilerEffect2.detach(this);
          }
@@ -120,7 +68,7 @@ index 0000000..0000000 100644
          if (channelRecommendationsCell != null) {
              channelRecommendationsCell.onDetachedFromWindow();
          }
-@@ -6600,6 +6606,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -6086,6 +6090,7 @@
                  mediaSpoilerEffect2.attach(this);
              }
          }
@@ -128,7 +76,7 @@ index 0000000..0000000 100644
          if (channelRecommendationsCell != null) {
              channelRecommendationsCell.onAttachedToWindow();
          }
-@@ -6776,7 +6783,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -6262,7 +6267,7 @@
  
      public MultiLayoutTypingAnimator botDraftTypingAnimator;
  
@@ -137,7 +85,7 @@ index 0000000..0000000 100644
          if (messageObject.checkLayout() || currentPosition != null && lastHeight != AndroidUtilities.displaySize.y) {
              currentMessageObject = null;
          }
-@@ -8703,7 +8710,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -8238,7 +8243,7 @@
                              } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO) {
                                  photoImage.setNeedsQualityThumb(true);
                                  photoImage.setShouldGenerateQualityThumb(true);
@@ -146,7 +94,7 @@ index 0000000..0000000 100644
                                      (currentMessageObject.mediaExists || currentMessageObject.attachPathExists) ||
                                      messageObject.canStreamVideo() && DownloadController.getInstance(currentAccount).canDownloadMedia(currentMessageObject)
                                  )) {
-@@ -8733,7 +8740,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -8268,7 +8273,7 @@
                                      autoDownload = false;
                                  }
                                  String filter = currentPhotoObject instanceof TLRPC.TL_photoStrippedSize || "s".equals(currentPhotoObject.type) ? currentPhotoFilterThumb : currentPhotoFilter;
@@ -155,7 +103,16 @@ index 0000000..0000000 100644
                                      autoPlayingMedia = true;
                                      TLRPC.VideoSize videoSize = MessageObject.getDocumentVideoThumb(document);
                                      if (!messageObject.mediaExists && videoSize != null && (currentPhotoObject == null || currentPhotoObjectThumb == null)) {
-@@ -11329,6 +11336,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -10449,7 +10454,7 @@
+             }
+             oldPollButtons.clear();
+ 
+-            if (mediaSpoilerEffect != null && !(needReplyImage && currentMessageObject != null && currentMessageObject.hasValidReplyMessageObject() && currentMessageObject.replyMessageObject.hasMediaSpoilers())) {
++            if (mediaSpoilerEffect != null && !(needReplyImage && currentMessageObject != null && currentMessageObject.hasValidReplyMessageObject() && desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(currentMessageObject.replyMessageObject))) {
+                 mediaSpoilerEffect = null;
+             }
+             if (unlockSpoilerEffect != null && unlockLayout == null) {
+@@ -10529,6 +10534,8 @@
  
          highlightCaptionToSetStart = highlightCaptionToSetEnd = -1;
  
@@ -164,34 +121,16 @@ index 0000000..0000000 100644
          updateFlagSecure();
      }
  
-@@ -14608,7 +14617,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -13074,7 +13081,7 @@
              }
          }
-         if (documentAttachType == DOCUMENT_ATTACH_TYPE_GIF) {
+         if (documentAttachType == DOCUMENT_ATTACH_TYPE_GIF && !isCompactMode()) {
 -            if (drawPhotoImage && !currentMessageObject.isRepostPreview && !currentMessageObject.isSponsored() && photoImage.getVisible() && !hasGamePreview && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.preview && !isSmallImage && !currentMessageObject.isSponsored()) {
 +            if (drawPhotoImage && !currentMessageObject.isRepostPreview && !currentMessageObject.isSponsored() && photoImage.getVisible() && !hasGamePreview && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.preview && !isSmallImage && !currentMessageObject.isSponsored() && !desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.shouldHideMediaOverlays(this)) {
                  int oldAlpha = ((BitmapDrawable) Theme.chat_msgMediaMenuDrawable).getPaint().getAlpha();
                  Theme.chat_msgMediaMenuDrawable.setAlpha((int) (oldAlpha * controlsAlpha));
                  setDrawableBounds(Theme.chat_msgMediaMenuDrawable, otherX = (int) (photoImage.getImageX() + photoImage.getImageWidth() - dp(14)), otherY = (int) (photoImage.getImageY() + dp(8.1f)));
-@@ -15554,6 +15563,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-                 .offsetEmoji(0, drawPhotoImageBefore ? (1f - isSmallImage()) * (dp(18) + photoImage.getImageHeight() + (siteNameLayout != null ? siteNameLayout.getLineBottom(siteNameLayout.getLineCount() - 1) : 0)) : 0)
-                 .drawBackground(canvas, AndroidUtilities.rectTmp, rad, rad, rad, alpha);
- 
-+            desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.setCardBounds(this, AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.right, AndroidUtilities.rectTmp.bottom, AndroidUtilities.dp(rad));
-+
-             int rippleColor = linkLine.getBackgroundColor();
-             if (linkPreviewSelector == null) {
-                 linkPreviewSelector = Theme.createRadSelectorDrawable(linkPreviewSelectorColor = rippleColor, 0, 0);
-@@ -16187,6 +16198,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-             }
-         }
- 
-+        desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.drawOverlay(canvas, this);
-+
-         canvas.restoreToCount(restoreCount);
-     }
- 
-@@ -18107,7 +18120,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -15301,7 +15308,7 @@
              } else {
                  radialProgress.setProgress(1, true);
              }
@@ -200,7 +139,16 @@ index 0000000..0000000 100644
                  if (documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND) {
                      photoImage.setImage(ImageLocation.getForDocument(documentAttach), ImageLoader.AUTOPLAY_FILTER, ImageLocation.getForObject(currentPhotoObject, photoParentObject), currentPhotoObject instanceof TLRPC.TL_photoStrippedSize || currentPhotoObject != null && "s".equals(currentPhotoObject.type) ? currentPhotoFilterThumb : currentPhotoFilter, ImageLocation.getForObject(currentPhotoObjectThumb, photoParentObject), currentPhotoFilterThumb, currentPhotoObjectThumbStripped, documentAttach.size, null, currentMessageObject, 0);
                      photoImage.setAllowStartAnimation(true);
-@@ -20356,7 +20369,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -16499,7 +16506,7 @@
+                     ImageLocation photoImageLocation = null;
+                     Drawable photoImageThumb = null;
+                     if (messageObject.replyMessageObject != null) {
+-                        hasReplySpoiler = messageObject.replyMessageObject.hasMediaSpoilers();
++                        hasReplySpoiler = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(messageObject.replyMessageObject);
+                         photoSize = FileLoader.getClosestPhotoSizeWithSize(messageObject.replyMessageObject.photoThumbs2, 320);
+                         thumbPhotoSize = FileLoader.getClosestPhotoSizeWithSize(messageObject.replyMessageObject.photoThumbs2, 40);
+                         photoObject = messageObject.replyMessageObject.photoThumbsObject2;
+@@ -17722,7 +17729,7 @@
              drawNamesLayout(canvas, 1f);
          }
  
@@ -209,7 +157,16 @@ index 0000000..0000000 100644
              drawOverlays(canvas);
          }
          if ((drawTime || !mediaBackground) && !forceNotDrawTime && !transitionParams.animateBackgroundBoundsInner && !(enterTransitionInProgress && !currentMessageObject.isVoice()) && (!currentMessageObject.isQuickReply() || currentMessageObject.isSendError())) {
-@@ -23961,7 +23974,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -20317,7 +20324,7 @@
+                     replyImageReceiver.setImageCoords(replySelectorRect.left + dp(8), replySelectorRect.top + dp((isReplyQuote && replyTextLayout != null && replyTextLayout.getLineCount() <= 1 ? 2 : 0) + 5), replyImageSz, replyImageSz);
+                     replyImageReceiver.draw(canvas);
+ 
+-                    if (currentMessageObject != null && currentMessageObject.hasValidReplyMessageObject() && currentMessageObject.replyMessageObject.hasMediaSpoilers()) {
++                    if (currentMessageObject != null && currentMessageObject.hasValidReplyMessageObject() && desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(currentMessageObject.replyMessageObject)) {
+                         int[] rad = replyImageReceiver.getRoundRadius();
+                         mediaSpoilerRadii[0] = mediaSpoilerRadii[1] = rad[0];
+                         mediaSpoilerRadii[2] = mediaSpoilerRadii[3] = rad[1];
+@@ -21691,7 +21698,7 @@
              }
          }
  
@@ -218,17 +175,80 @@ index 0000000..0000000 100644
              drawOverlays(canvas);
          }
  
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
+index 5dd4f7a305..694f4ec75f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
+@@ -176,6 +176,8 @@
+                 .offsetEmoji(0, drawPhotoImageBefore ? (1f - cell.isSmallImage()) * (dp(18) + cell.photoImage.getImageHeight() + (cell.siteNameLayout != null ? cell.siteNameLayout.getLineBottom(cell.siteNameLayout.getLineCount() - 1) : 0)) : 0)
+                 .drawBackground(canvas, AndroidUtilities.rectTmp, rad, rad, rad, alpha);
+ 
++            desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.setCardBounds(cell, AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.right, AndroidUtilities.rectTmp.bottom, AndroidUtilities.dp(rad));
++
+             int rippleColor = cell.linkLine.getBackgroundColor();
+             if (selector == null) {
+                 selector = Theme.createRadSelectorDrawable(cell.linkPreviewSelectorColor = rippleColor, 0, 0);
+@@ -809,6 +811,8 @@
+             }
+         }
+ 
++        desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.drawOverlay(canvas, cell);
++
+         canvas.restoreToCount(restoreCount);
+     }
+ 
+@@ -821,7 +825,8 @@
+ 
+         if (x >= cell.unmovedTextX && x <= cell.unmovedTextX + cell.backgroundWidth - dp(14) && y >= cell.linkPreviewY && y <= cell.linkPreviewY + cell.linkPreviewHeight + dp(8 + (cell.drawInstantView ? 46 : 0))) {
+             if (event.getAction() == MotionEvent.ACTION_DOWN) {
+-                if (cell.descriptionLayout != null && y >= cell.descriptionY && !cell.currentMessageObject.preview) {
++                final boolean inu_covered = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.isCardCovered(cell);
++                if (!inu_covered && cell.descriptionLayout != null && y >= cell.descriptionY && !cell.currentMessageObject.preview) {
+                     try {
+                         int checkX = x - (cell.unmovedTextX + dp(10) + cell.descriptionX);
+                         int checkY = y - cell.descriptionY;
+@@ -867,7 +872,7 @@
+                 if (cell.pressedLink == null) {
+                     int side = dp(48);
+                     boolean area2 = false;
+-                    if (cell.miniButtonState >= 0) {
++                    if (!inu_covered && cell.miniButtonState >= 0) {
+                         int offset = dp(27);
+                         area2 = x >= cell.buttonX + offset && x <= cell.buttonX + offset + side && y >= cell.buttonY + offset && y <= cell.buttonY + offset + side;
+                     }
+@@ -875,11 +880,11 @@
+                         cell.miniButtonPressed = 1;
+                         cell.invalidate();
+                         return true;
+-                    } else if (cell.drawVideoImageButton && cell.buttonState != -1 && x >= cell.videoButtonX && x <= cell.videoButtonX + dp(26 + 8) + Math.max(cell.infoWidth, cell.docTitleWidth) && y >= cell.videoButtonY && y <= cell.videoButtonY + dp(30)) {
++                    } else if (!inu_covered && cell.drawVideoImageButton && cell.buttonState != -1 && x >= cell.videoButtonX && x <= cell.videoButtonX + dp(26 + 8) + Math.max(cell.infoWidth, cell.docTitleWidth) && y >= cell.videoButtonY && y <= cell.videoButtonY + dp(30)) {
+                         cell.videoButtonPressed = 1;
+                         cell.invalidate();
+                         return true;
+-                    } else if (cell.drawPhotoImage && cell.currentMessageObject.sponsoredMedia != null && cell.photoImage.isInsideImage(x, y) || cell.drawPhotoImage && cell.drawImageButton && (cell.buttonState != -1 || cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_VIDEO) && (!cell.checkOnlyButtonPressed && cell.photoImage.isInsideImage(x, y) || x >= cell.buttonX && x <= cell.buttonX + dp(48) && y >= cell.buttonY && y <= cell.buttonY + dp(48) && cell.radialProgress.getIcon() != MediaActionDrawable.ICON_NONE)) {
++                    } else if (!inu_covered && (cell.drawPhotoImage && cell.currentMessageObject.sponsoredMedia != null && cell.photoImage.isInsideImage(x, y) || cell.drawPhotoImage && cell.drawImageButton && (cell.buttonState != -1 || cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_VIDEO) && (!cell.checkOnlyButtonPressed && cell.photoImage.isInsideImage(x, y) || x >= cell.buttonX && x <= cell.buttonX + dp(48) && y >= cell.buttonY && y <= cell.buttonY + dp(48) && cell.radialProgress.getIcon() != MediaActionDrawable.ICON_NONE))) {
+                         cell.buttonPressed = 1;
+                         cell.invalidate();
+                         if (cell.currentMessageObject.sponsoredMedia != null && (MessageObject.isGifDocument(cell.currentMessageObject.sponsoredMedia.document) || cell.currentMessageObject.sponsoredMedia.photo != null)) {
+@@ -927,6 +932,7 @@
+                 }
+             } else if (event.getAction() == MotionEvent.ACTION_UP) {
+                 if (cell.instantPressed) {
++                    if (desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.revealFromCardTap(cell, cell.lastTouchX, cell.lastTouchY)) {} else
+                     if (cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_ROUND) {
+                         if (!MediaController.getInstance().isPlayingMessage(cell.currentMessageObject) || MediaController.getInstance().isMessagePaused()) {
+                             cell.delegate.needPlayMessage(cell, cell.currentMessageObject, false);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-index 0000000..0000000 100644
+index fbb31354f6..ab11af6074 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-@@ -5794,10 +5794,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -5865,10 +5865,11 @@
              hasVideoThumb = hasVideoThumb || (message.isVideo() || message.isRoundVideo());
              if (thumbsCount < 3) {
                  thumbsCount++;
 -                drawPlay[index] = (message.isVideo() || message.isRoundVideo()) && !message.hasMediaSpoilers();
 -                drawSpoiler[index] = message.hasMediaSpoilers();
-+                boolean inu_spoiler = message.hasMediaSpoilers() || desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasLinkPreviewSpoiler(message);
++                boolean inu_spoiler = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(message);
 +                drawPlay[index] = (message.isVideo() || message.isRoundVideo()) && !inu_spoiler;
 +                drawSpoiler[index] = inu_spoiler;
                  int size = message.type == MessageObject.TYPE_PHOTO && selectedThumb != null ? selectedThumb.size : 0;
@@ -237,11 +257,33 @@ index 0000000..0000000 100644
                  thumbImage[index].setImage(ImageLocation.getForObject(selectedThumb, photoThumbsObject), filter, ImageLocation.getForObject(smallThumb, photoThumbsObject), filter, size, null, message, 0);
                  thumbImage[index].setRoundRadius(message.isRoundVideo() ? dp(18) : dp(2));
                  needEmoji = false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 01dc176f8c..a6f7765942 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -16517,7 +16517,7 @@
+                 replyImageLocation = photoSize;
+                 replyImageThumbLocation = thumbPhotoSize;
+                 replyImageLocationObject = photoSizeObject;
+-                final boolean hasSpoiler = thumbMediaMessageObject.hasMediaSpoilers();
++                final boolean hasSpoiler = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(thumbMediaMessageObject);
+                 replyLayout.current().hasSpoiler = hasSpoiler;
+                 replyImageView.setImage(ImageLocation.getForObject(replyImageLocation, photoSizeObject), hasSpoiler ? "5_5_b" : "50_50", ImageLocation.getForObject(thumbPhotoSize, photoSizeObject), hasSpoiler ? "5_5_b" : "50_50_b", null, size, cacheType, thumbMediaMessageObject);
+                 replyImageView.setVisibility(View.VISIBLE);
+@@ -30222,7 +30222,7 @@
+                     } else {
+                         pinnedMessageImageView[1].setRoundRadius(AndroidUtilities.dp(2));
+                     }
+-                    pinnedImageHasBlur = pinnedMessageObject.hasMediaSpoilers();
++                    pinnedImageHasBlur = desu.inugram.helpers.chat.LinkPreviewSpoilerHelper.hasMediaOrLinkPreviewSpoiler(pinnedMessageObject);
+                     pinnedImageSize = size;
+                     pinnedImageCacheType = cacheType;
+                     pinnedImageLocation = photoSize;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
-index 0000000..0000000 100644
+index 1ce51ab36d..efd16a36cb 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect2.java
-@@ -129,7 +129,7 @@ public class SpoilerEffect2 {
+@@ -129,7 +129,7 @@
      private final ViewGroup textureViewContainer;
      private final TextureView textureView;
      private SpoilerThread thread;

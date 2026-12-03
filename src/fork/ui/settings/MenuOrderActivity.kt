@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.drawable.Drawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
@@ -38,7 +39,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
     private val reorderHandlers = HashMap<Int, (List<UItem>) -> Unit>()
 
     protected abstract val config: MenuOrderConfig<I>
-    protected abstract val infoStringRes: Int
+    protected open val infoStringRes: Int? = null
     protected abstract val headerStringRes: Int
     protected abstract val resetStringRes: Int
 
@@ -53,12 +54,16 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         val onClick: (MenuOrderRow) -> Unit,
     )
 
-    protected fun isAvailable(item: I): Boolean = true
+    protected fun isAvailable(item: I): Boolean = item.isFeatureOn
+
+    protected open fun isToggleable(item: I): Boolean = true
 
     /** override to attach a long-tap sub-cell to a row (e.g. Reply / Forward long-tap pickers) */
     protected open fun subCell(item: I): SubCell? = null
 
     protected open fun rowVisible(entry: MenuOrderEntry<I>): Boolean = true
+
+    protected open fun mainRowVisible(entry: MenuOrderEntry<I>): Boolean = rowVisible(entry)
 
     protected open fun onRowToggle(entry: MenuOrderEntry<I>, row: MenuOrderRow?) {
         val idx = entries.indexOfFirst { it.item == entry.item }
@@ -89,11 +94,11 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
             refreshPreviewCell(preview)
             items.add(UItem.asCustom(preview))
         }
-        items.add(UItem.asShadow(LocaleController.getString(infoStringRes)))
+        infoStringRes?.let { items.add(UItem.asShadow(LocaleController.getString(it))) }
         items.add(UItem.asHeader(LocaleController.getString(headerStringRes)))
         val showActions = false
         val builtIns = entries.filter {
-            !it.bottom && rowVisible(it) && (it.item.key != "actions" || showActions)
+            !it.bottom && mainRowVisible(it) && it.item.isFeatureOn && (it.item.key != "actions" || showActions)
         }
         openReorderSection(adapter, toBottom = false) { applyMainReorder(it) }
         for (entry in builtIns) items.add(buildRow(entry))
@@ -141,7 +146,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         val reordered = items.mapNotNull { it.`object` as? I }
         val showActions = false
         val visible = entries.filter {
-            !it.bottom && rowVisible(it) && (it.item.key != "actions" || showActions)
+            !it.bottom && mainRowVisible(it) && it.item.isFeatureOn && (it.item.key != "actions" || showActions)
         }
         if (reordered.size != visible.size) return
         val byItem = entries.associateBy { it.item }
@@ -166,7 +171,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
             }
             newRow
         }
-        row.setSwitchVisible(true)
+        row.setSwitchVisible(isToggleable(entry.item))
         row.setMoveBackButton(null)
         decorate(row)
         row.setChecked(entry.enabled)
@@ -199,6 +204,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
             subCell(key)?.onClick?.invoke(row)
             return
         }
+        if (!isToggleable(key)) return
         val entry = entries.firstOrNull { it.item == key } ?: return
         onRowToggle(entry, row)
     }
@@ -307,6 +313,20 @@ class MenuOrderRow(context: Context, val mainHeightDp: Int = 50) : LinearLayout(
     fun bind(item: MenuOrderItem) {
         icon.setImageResource(item.iconRes)
         text.text = item.label
+        subtitle.visibility = View.GONE
+    }
+
+    fun bind(label: CharSequence, appIcon: Drawable?, fallbackIcon: Int) {
+        if (appIcon != null) {
+            icon.colorFilter = null
+            icon.scaleType = ImageView.ScaleType.FIT_CENTER
+            icon.setImageDrawable(appIcon)
+        } else {
+            icon.colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.MULTIPLY)
+            icon.scaleType = ImageView.ScaleType.CENTER
+            icon.setImageResource(fallbackIcon)
+        }
+        text.text = label
         subtitle.visibility = View.GONE
     }
 

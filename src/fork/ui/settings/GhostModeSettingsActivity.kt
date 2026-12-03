@@ -6,10 +6,8 @@ import desu.inugram.SearchRegistry
 import desu.inugram.helpers.security.GhostHelper
 import desu.inugram.helpers.InuUtils
 import org.telegram.messenger.LocaleController
-import org.telegram.messenger.MessagesController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
-import org.telegram.ui.Cells.TextCheckCell
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 
@@ -23,20 +21,11 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
             ExpandableBoolGroup.Option(R.string.InuGhostHideRead, InuConfig.GHOST_HIDE_READ, TOGGLE_HIDE_READ),
             ExpandableBoolGroup.Option(R.string.InuGhostHideVoiceRead, InuConfig.GHOST_HIDE_VOICE_READ, TOGGLE_HIDE_VOICE_READ),
             ExpandableBoolGroup.Option(R.string.InuGhostHideStoryRead, InuConfig.GHOST_HIDE_STORY_READ, TOGGLE_HIDE_STORY_READ),
+            ExpandableBoolGroup.Option(R.string.InuGhostHidePostViews, InuConfig.GHOST_HIDE_POST_VIEWS, TOGGLE_HIDE_POST_VIEWS),
             ExpandableBoolGroup.Option(R.string.InuGhostHideTyping, InuConfig.GHOST_HIDE_TYPING, TOGGLE_HIDE_TYPING),
         ),
         sectionId = SECTION_GHOST_MODE,
     ).apply { expanded = true }
-
-    // entiny: global ghost per chat type; per-chat overrides ignore these
-    private val scopeGroup = ExpandableBoolGroup(
-        LocaleController.getString(R.string.InuGhostScope),
-        listOf(
-            ExpandableBoolGroup.Option(R.string.InuGhostScopeUsers, InuConfig.GHOST_SCOPE_USERS),
-            ExpandableBoolGroup.Option(R.string.InuGhostScopeGroups, InuConfig.GHOST_SCOPE_GROUPS),
-            ExpandableBoolGroup.Option(R.string.InuGhostScopeChannels, InuConfig.GHOST_SCOPE_CHANNELS),
-        ),
-    )
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(
@@ -44,13 +33,12 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
                 .setChecked(GhostHelper.isGhostActive())
         )
         items.add(UItem.asShadow(LocaleController.getString(R.string.InuGhostModeInfo)))
+        val masterOn = GhostHelper.isGhostActive()
+        ghostGroup.enabled = masterOn
         ghostGroup.addTo(items) {
-            GhostHelper.syncPresence(currentAccount)
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged)
             listView?.adapter?.update(true)
         }
-        scopeGroup.addTo(items) { listView?.adapter?.update(true) }
-        val masterOn = GhostHelper.isGhostActive()
         items.add(
             UItem.asButton(
                 BUTTON_PRESENCE_MODE,
@@ -58,9 +46,6 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
                 presenceModeLabel(),
             ).setEnabled(masterOn)
         )
-        items.add(mkTwoLineCheckItem(TOGGLE_AUTO_OFFLINE, R.string.InuGhostAutoOffline, R.string.InuGhostAutoOfflineInfo, InuConfig.GHOST_AUTO_OFFLINE.value).setEnabled(masterOn))
-        items.add(mkTwoLineCheckItem(TOGGLE_HIDE_APP_BAR_ICON, R.string.InuGhostHideAppBarIcon, R.string.InuGhostHideAppBarIconInfo, InuConfig.GHOST_HIDE_APP_BAR_ICON.value))
-        items.add(mkTwoLineCheckItem(TOGGLE_LAUNCHER_SHORTCUT, R.string.InuGhostModeLauncherShortcut, R.string.InuGhostModeLauncherShortcutInfo, InuConfig.GHOST_MODE_LAUNCHER_SHORTCUT.value))
         items.add(mkSubPageButton(BUTTON_MANAGE_OVERRIDES, LocaleController.getString(R.string.InuGhostOverrides)))
         items.add(UItem.asShadow(LocaleController.getString(R.string.InuGhostOverridesHint)))
         items.add(
@@ -84,7 +69,6 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged)
             listView?.adapter?.update(true)
         }) return
-        if (scopeGroup.handleClick(item, view) { _ -> listView?.adapter?.update(true) }) return
         when (item.id) {
             TOGGLE_MASTER -> {
                 val new = GhostHelper.toggleGhostMode()
@@ -105,11 +89,6 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged)
                 listView?.adapter?.update(true)
             }
-            TOGGLE_AUTO_OFFLINE -> {
-                if (!GhostHelper.isGhostActive()) return
-                val new = InuConfig.GHOST_AUTO_OFFLINE.toggle()
-                setCellChecked(view, new)
-            }
             BUTTON_MANAGE_OVERRIDES -> presentFragment(GhostChatOverridesSettingsActivity())
             TOGGLE_READ_ON_SEND -> {
                 val new = InuConfig.GHOST_READ_ON_SEND.toggle()
@@ -118,17 +97,6 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
             TOGGLE_MARK_READ_LOCALLY -> {
                 val new = InuConfig.GHOST_MARK_READ_LOCALLY.toggle()
                 setCellChecked(view, new)
-            }
-            TOGGLE_HIDE_APP_BAR_ICON -> {
-                val new = InuConfig.GHOST_HIDE_APP_BAR_ICON.toggle()
-                setCellChecked(view, new)
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged)
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL)
-            }
-            TOGGLE_LAUNCHER_SHORTCUT -> {
-                val new = InuConfig.GHOST_MODE_LAUNCHER_SHORTCUT.toggle()
-                setCellChecked(view, new)
-                parentActivity?.let { desu.inugram.helpers.ShortcutHelper.sync(it) }
             }
         }
     }
@@ -141,18 +109,16 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
         private val TOGGLE_MARK_READ_LOCALLY = InuUtils.generateId()
         private val TOGGLE_HIDE_VOICE_READ = InuUtils.generateId()
         private val TOGGLE_HIDE_STORY_READ = InuUtils.generateId()
+        private val TOGGLE_HIDE_POST_VIEWS = InuUtils.generateId()
         private val TOGGLE_HIDE_TYPING = InuUtils.generateId()
         private val BUTTON_PRESENCE_MODE = InuUtils.generateId()
-        private val TOGGLE_AUTO_OFFLINE = InuUtils.generateId()
-        private val TOGGLE_HIDE_APP_BAR_ICON = InuUtils.generateId()
-        private val TOGGLE_LAUNCHER_SHORTCUT = InuUtils.generateId()
         private val BUTTON_MANAGE_OVERRIDES = InuUtils.generateId()
 
         @JvmField
         val PAGE = SearchRegistry.Page(
             slug = "ghost-mode",
             titleRes = R.string.InuGhostMode,
-            iconRes = R.drawable.inu_ghost_filled,
+            iconRes = R.drawable.entiny_ghost,
             factory = ::GhostModeSettingsActivity,
             entries = listOf(
                 SearchRegistry.Entry("ghost-mode-master", R.string.InuGhostModeMaster, TOGGLE_MASTER),
@@ -162,11 +128,10 @@ class GhostModeSettingsActivity : SettingsPageActivity() {
                 SearchRegistry.Entry("ghost-mark-read-locally", R.string.InuGhostMarkReadLocally, TOGGLE_MARK_READ_LOCALLY),
                 SearchRegistry.Entry("ghost-hide-voice-read", R.string.InuGhostHideVoiceRead, TOGGLE_HIDE_VOICE_READ),
                 SearchRegistry.Entry("ghost-hide-story-read", R.string.InuGhostHideStoryRead, TOGGLE_HIDE_STORY_READ),
+                SearchRegistry.Entry("ghost-hide-post-views", R.string.InuGhostHidePostViews, TOGGLE_HIDE_POST_VIEWS),
                 SearchRegistry.Entry("ghost-hide-typing", R.string.InuGhostHideTyping, TOGGLE_HIDE_TYPING),
                 SearchRegistry.Entry("ghost-presence-mode", R.string.InuGhostPresenceMode, BUTTON_PRESENCE_MODE),
-                SearchRegistry.Entry("ghost-auto-offline", R.string.InuGhostAutoOffline, TOGGLE_AUTO_OFFLINE),
-                SearchRegistry.Entry("ghost-hide-app-bar-icon", R.string.InuGhostHideAppBarIcon, TOGGLE_HIDE_APP_BAR_ICON),
-                SearchRegistry.Entry("ghost-launcher-shortcut", R.string.InuGhostModeLauncherShortcut, TOGGLE_LAUNCHER_SHORTCUT),
+                SearchRegistry.Entry("ghost-auto-offline", R.string.InuGhostPresenceModeDelayed, BUTTON_PRESENCE_MODE),
                 SearchRegistry.Entry("ghost-chat-overrides", R.string.InuGhostOverrides, BUTTON_MANAGE_OVERRIDES),
             ),
         )

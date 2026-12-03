@@ -1,0 +1,17 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index eb8f9de993..cf82c85d3f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -14854,9 +14854,9 @@
+                     attachButton.setScaleX(0.5f);
+                     attachButton.setScaleY(0.5f);
+                 }
+-                audioVideoButtonContainer.setScaleX(0.1f);
+-                audioVideoButtonContainer.setScaleY(0.1f);
+-                audioVideoButtonContainer.setAlpha(0.0f);
++                audioVideoSendButton.setScaleX(0.1f);
++                audioVideoSendButton.setScaleY(0.1f);
++                audioVideoSendButton.setAlpha(0.0f);
+                 audioVideoButtonContainer.setVisibility(GONE);
+             } else {
+                 getSendButtonInternal().setScaleX(0.1f);

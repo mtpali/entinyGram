@@ -10,17 +10,23 @@ import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 object CloudSettingsHelper {
     private const val KEY_PREFIX = "inu_settings"
     private const val CHUNK_KEY_PREFIX = "${KEY_PREFIX}_"
+    private const val GEN_CHUNK_PREFIX = "${KEY_PREFIX}_chunk_"
     private const val UPDATED_AT_KEY = "${CHUNK_KEY_PREFIX}updated_at"
     private const val ENCODING_KEY = "${CHUNK_KEY_PREFIX}encoding"
     private const val ENCODING_GZIP_BASE64_V1 = "gzip_base64_v1"
     private const val MAX_CHUNK_CHARS = 3000
+    private const val MAX_SYNC_CHUNKS = 2048
+    private const val MAX_PAYLOAD_CHARS = MAX_SYNC_CHUNKS * MAX_CHUNK_CHARS
+    private const val MAX_DECOMPRESSED_BYTES = 16L * 1024 * 1024
     private const val RESTORE_BATCH_SIZE = 50
     private const val AUTO_SYNC_DEBOUNCE_MS = 5000L
 
@@ -85,55 +91,99 @@ object CloudSettingsHelper {
             }
             AndroidUtilities.runOnUIThread {
                 val numChunks = (payload.length + MAX_CHUNK_CHARS - 1) / MAX_CHUNK_CHARS
-                syncChunk(account, payload, 0, numChunks, callback)
+                if (numChunks > MAX_SYNC_CHUNKS) {
+                    callback(false, "backup too large")
+                    return@runOnUIThread
+                }
+                syncChunk(account, payload, newSyncId(), 0, numChunks, callback)
             }
         }
     }
 
+    private fun newSyncId(): String = UUID.randomUUID().toString().replace("-", "")
+
     private fun syncChunk(
         account: Int,
         data: String,
+        syncId: String,
         idx: Int,
         numChunks: Int,
         callback: (Boolean, String?) -> Unit,
     ) {
         if (idx >= numChunks) {
-            CloudStorageHelper.setItem(account, KEY_PREFIX, numChunks.toString()) { _, error ->
-                if (error != null) return@setItem callback(false, error)
-                CloudStorageHelper.setItem(account, UPDATED_AT_KEY, System.currentTimeMillis().toString(), null)
-                CloudStorageHelper.setItem(account, ENCODING_KEY, ENCODING_GZIP_BASE64_V1, null)
-                callback(true, null)
+            CloudStorageHelper.getItem(account, KEY_PREFIX) { previous, _ ->
+                CloudStorageHelper.setItem(account, KEY_PREFIX, "$syncId:$numChunks") { _, error ->
+                    if (error != null) return@setItem callback(false, error)
+                    CloudStorageHelper.setItem(account, UPDATED_AT_KEY, System.currentTimeMillis().toString(), null)
+                    CloudStorageHelper.setItem(account, ENCODING_KEY, ENCODING_GZIP_BASE64_V1, null)
+                    cleanupPreviousBackup(account, previous)
+                    callback(true, null)
+                }
             }
             return
         }
         val start = idx * MAX_CHUNK_CHARS
         val end = minOf(start + MAX_CHUNK_CHARS, data.length)
-        CloudStorageHelper.setItem(account, CHUNK_KEY_PREFIX + idx, data.substring(start, end)) { _, error ->
-            if (error != null) callback(false, error)
-            else syncChunk(account, data, idx + 1, numChunks, callback)
+        CloudStorageHelper.setItem(account, GEN_CHUNK_PREFIX + syncId + "_" + idx, data.substring(start, end)) { _, error ->
+            if (error != null) {
+                removeChunks(account, GEN_CHUNK_PREFIX + syncId + "_", idx + 1)
+                callback(false, error)
+            } else {
+                syncChunk(account, data, syncId, idx + 1, numChunks, callback)
+            }
         }
     }
 
-    fun restoreFromCloud(account: Int, callback: (SettingsBackupHelper.ParseResult.Ok?, String?) -> Unit) {
+    private fun cleanupPreviousBackup(account: Int, manifest: String?) {
+        if (manifest == null) return
+        val count = manifest.substringAfter(':').toIntOrNull() ?: return
+        if (count !in 1..MAX_SYNC_CHUNKS) return
+        val prefix = if (':' in manifest) GEN_CHUNK_PREFIX + manifest.substringBefore(':') + "_" else CHUNK_KEY_PREFIX
+        removeChunks(account, prefix, count)
+    }
+
+    private fun removeChunks(account: Int, prefix: String, count: Int) {
+        for (offset in 0 until count step RESTORE_BATCH_SIZE) {
+            val size = minOf(RESTORE_BATCH_SIZE, count - offset)
+            CloudStorageHelper.removeItems(account, Array(size) { prefix + (offset + it) }, null)
+        }
+    }
+
+    fun restoreFromCloud(account: Int, callback: (SettingsBackupHelper.ParseResult.Ok?, String?) -> Unit) =
+        restoreFromCloud(account, retry = true, callback = callback)
+
+    private fun restoreFromCloud(
+        account: Int,
+        retry: Boolean,
+        callback: (SettingsBackupHelper.ParseResult.Ok?, String?) -> Unit,
+    ) {
         CloudStorageHelper.getItems(account, arrayOf(KEY_PREFIX, ENCODING_KEY)) { meta, error ->
             if (error != null || meta == null) {
                 callback(null, error)
                 return@getItems
             }
-            val numChunks = meta[KEY_PREFIX]?.toIntOrNull()
+            val raw = meta[KEY_PREFIX].orEmpty()
+            val syncId = raw.substringBefore(':').takeIf { raw.contains(':') }
+            val numChunks = raw.substringAfter(':').toIntOrNull() ?: raw.toIntOrNull()
             if (numChunks == null || numChunks <= 0) {
                 callback(null, null)
                 return@getItems
             }
+            if (numChunks > MAX_SYNC_CHUNKS) {
+                callback(null, "backup too large")
+                return@getItems
+            }
             val encoding = meta[ENCODING_KEY]
-            fetchChunks(account, numChunks, 0, StringBuilder()) { payload, fetchError ->
+            val chunkPrefix = if (syncId != null) GEN_CHUNK_PREFIX + syncId + "_" else CHUNK_KEY_PREFIX
+            fetchChunks(account, numChunks, 0, chunkPrefix, StringBuilder()) { payload, fetchError ->
                 if (payload == null) {
-                    callback(null, fetchError)
+                    if (retry) restoreFromCloud(account, retry = false, callback = callback)
+                    else callback(null, fetchError)
                     return@fetchChunks
                 }
                 Utilities.globalQueue.postRunnable {
                     val parsed = try {
-                        val json = if (encoding == ENCODING_GZIP_BASE64_V1) gzipBase64Decode(payload) else payload
+                        val json = if (syncId != null || encoding == ENCODING_GZIP_BASE64_V1) gzipBase64Decode(payload) else payload
                         SettingsBackupHelper.parse(json)
                     } catch (e: Exception) {
                         AndroidUtilities.runOnUIThread { callback(null, e.message) }
@@ -155,29 +205,34 @@ object CloudSettingsHelper {
         account: Int,
         numChunks: Int,
         offset: Int,
+        chunkPrefix: String,
         sb: StringBuilder,
         callback: (String?, String?) -> Unit,
     ) {
+        if (sb.length > MAX_PAYLOAD_CHARS) {
+            callback(null, "backup too large")
+            return
+        }
         if (offset >= numChunks) {
             callback(sb.toString(), null)
             return
         }
         val end = minOf(offset + RESTORE_BATCH_SIZE, numChunks)
-        val keys = Array(end - offset) { CHUNK_KEY_PREFIX + (offset + it) }
+        val keys = Array(end - offset) { chunkPrefix + (offset + it) }
         CloudStorageHelper.getItems(account, keys) { res, error ->
             if (error != null || res == null) {
                 callback(null, error)
                 return@getItems
             }
             for (i in offset until end) {
-                val chunk = res[CHUNK_KEY_PREFIX + i]
+                val chunk = res[chunkPrefix + i]
                 if (chunk == null) {
                     callback(null, "missing chunk $i")
                     return@getItems
                 }
                 sb.append(chunk)
             }
-            fetchChunks(account, numChunks, end, sb, callback)
+            fetchChunks(account, numChunks, end, chunkPrefix, sb, callback)
         }
     }
 
@@ -199,13 +254,17 @@ object CloudSettingsHelper {
     }
 
     private fun gzipBase64Decode(input: String): String {
+        if (input.length > MAX_PAYLOAD_CHARS) throw IOException("backup too large")
         val compressed = Base64.decode(input, Base64.DEFAULT)
         val baos = ByteArrayOutputStream()
         GZIPInputStream(ByteArrayInputStream(compressed)).use { gz ->
             val buf = ByteArray(8192)
+            var total = 0L
             while (true) {
                 val read = gz.read(buf)
                 if (read == -1) break
+                total += read
+                if (total > MAX_DECOMPRESSED_BYTES) throw IOException("backup too large")
                 baos.write(buf, 0, read)
             }
         }

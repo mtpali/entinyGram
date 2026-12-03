@@ -1,0 +1,68 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java b/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+index b445e7d769..724ba180f9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+@@ -618,6 +618,7 @@
+         }
+         if (messageObject.isHiddenSensitive())
+             return false;
++        if (desu.inugram.helpers.archive.EditHistoryHelper.isHistoryPreview(messageObject)) return false;
+         return canDownloadMediaInternal(messageObject) == 1;
+     }
+ 
+@@ -658,6 +659,7 @@
+         }
+         if (messageObject.isHiddenSensitive())
+             return 0;
++        if (desu.inugram.helpers.archive.EditHistoryHelper.isHistoryPreview(messageObject)) return 0;
+         return canDownloadMediaInternal(messageObject);
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+index e63619cbbc..f3a7edd7a7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+@@ -16873,6 +16873,7 @@
+                         closeHolesInMedia(dialogId, minId, maxId, -1, threadMessageId);
+                     }
+                     int count = messages.messages.size();
++                    if (load_type != -2) desu.inugram.helpers.archive.EditHistoryHelper.onStoredHistory(database, currentAccount, dialogId, messages.messages);
+ 
+                     //load_type == 0 ? backward loading
+                     //load_type == 1 ? forward loading
+@@ -16927,6 +16928,7 @@
+                                     TLRPC.Message oldMessage = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                                     oldMessage.readAttachPath(data, getUserConfig().clientUserId);
+                                     data.reuse();
++                                    desu.inugram.helpers.archive.EditHistoryHelper.onStoredEdit(currentAccount, oldMessage, message);
+                                     if (reactionUpdates != null) {
+                                         reactionUpdates.add(new SavedReactionsUpdate(selfId, oldMessage, message));
+                                     }
+@@ -16998,6 +17000,7 @@
+                             cursor.dispose();
+                             cursor = null;
+                             if (!exist) {
++                                desu.inugram.helpers.archive.EditHistoryHelper.onStoredEdit(currentAccount, null, message);
+                                 continue;
+                             }
+                         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index b80c45bcd3..270d516a31 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -3142,6 +3142,7 @@
+                 messageObject.editingMessageEntities = newMsg.entities;
+                 path = newMsg.attachPath;
+             } else {
++                desu.inugram.helpers.archive.EditHistoryHelper.recordOwnEdit(currentAccount, messageObject, newMsg.message, newMsg.entities, newMsg.media);
+                 messageObject.previousMedia = newMsg.media;
+                 messageObject.previousMessage = newMsg.message;
+                 messageObject.previousMessageEntities = newMsg.entities;
+@@ -3663,6 +3664,7 @@
+                 req.flags |= TLObject.FLAG_18;
+             }
+         }
++        desu.inugram.helpers.archive.EditHistoryHelper.recordOwnEdit(currentAccount, messageObject, message, entities, null);
+         return getConnectionsManager().sendRequest(req, (response, error) -> {
+             if (error == null) {
+                 getMessagesController().processUpdates((TLRPC.Updates) response, false);

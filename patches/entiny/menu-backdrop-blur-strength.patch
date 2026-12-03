@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
+index 2135eedcf6..88613a0bde 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
+@@ -373,7 +373,7 @@
+ 
+             bitmap.recycle();
+             bitmaps.run(bitmapBg, bitmapOptions);
+-        }, 15);
++        }, 15, inu_backdropBlurRadius(), null, null);
+     }
+ 
+     public static void makeGlobalBlurBitmaps(View cutToContainer, Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
+@@ -408,7 +408,11 @@
+ 
+             bitmap.recycle();
+             bitmaps.run(bitmapBg, bitmapOptions);
+-        }, 15);
++        }, 15, inu_backdropBlurRadius(), null, null);
++    }
++
++    private static int inu_backdropBlurRadius() {
++        return Math.round(15 * Utilities.clamp(desu.inugram.InuConfig.SCRIM_BLUR_STRENGTH.getValue(), 150, 20) / 100f);
+     }
+ 
+     private void checkBitmapMatrix() {

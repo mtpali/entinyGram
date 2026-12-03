@@ -1,0 +1,97 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index 59ccf08407..609110e0f1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -277,8 +277,10 @@
+ 
+         MediaController.getInstance();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+-            ContactsController.getInstance(a).checkAppAccount();
+-            DownloadController.getInstance(a);
++            if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {
++                ContactsController.getInstance(a).checkAppAccount();
++                DownloadController.getInstance(a);
++            }
+         }
+         BillingController.getInstance().startConnection();
+         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
+@@ -295,6 +297,9 @@
+ 
+     private static void initAccount(int a) {
+         UserConfig.getInstance(a).loadConfig();
++        if (a != 0 && !UserConfig.getInstance(a).isClientActivated()) {
++            return;
++        }
+         MessagesController.getInstance(a);
+         if (a == 0) {
+             SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java b/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+index 81c0713af4..894cb7e49d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java
+@@ -1220,17 +1220,23 @@
+     // on a parse error returns the strings read so far, or null with nullOnError, so a partial file
+     // is never merged or saved over a good one; setReloadFlag is false off the UI thread
+     private HashMap<String, String> getLocaleFileStrings(File file, boolean preserveEscapes, boolean nullOnError, boolean setReloadFlag) {
++        if (!preserveEscapes) {
++            HashMap<String, String> cached = desu.inugram.helpers.translate.LocaleCacheHelper.readCache(file);
++            if (cached != null) {
++                return cached;
++            }
++        }
+         FileInputStream stream = null;
+         HashMap<String, String> stringMap = null;
+         try {
+             if (!file.exists()) {
+                 return new HashMap<>();
+             }
+-            stringMap = new HashMap<>(10_000);
++            stringMap = new HashMap<>(16384);
+             XmlPullParser parser = Xml.newPullParser();
+             //AndroidUtilities.copyFile(file, new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "locale10.xml"));
+             stream = new FileInputStream(file);
+-            parser.setInput(stream, "UTF-8");
++            parser.setInput(new java.io.BufferedInputStream(stream, 32768), "UTF-8");
+             int eventType = parser.getEventType();
+             String name = null;
+             String value = null;
+@@ -1274,6 +1280,9 @@
+                 }
+                 eventType = parser.next();
+             }
++            if (!preserveEscapes && !reloadLastFile) {
++                desu.inugram.helpers.translate.LocaleCacheHelper.writeCache(file, stringMap);
++            }
+             return stringMap;
+         } catch (Exception e) {
+             try {
+@@ -2081,9 +2090,13 @@
+         is24HourFormat = DateFormat.is24HourFormat(ApplicationLoader.applicationContext);
+         systemDefaultLocale = newConfig.locale;
+         if (languageOverride != null) {
+-            LocaleInfo toSet = currentLocaleInfo;
+-            currentLocaleInfo = null;
+-            applyLanguage(toSet, false, false, UserConfig.selectedAccount);
++            if (currentLocaleInfo != null && localizationExternalSize > 0) {
++                applyLanguage(currentLocaleInfo, false, false, true, false, UserConfig.selectedAccount, null);
++            } else {
++                LocaleInfo toSet = currentLocaleInfo;
++                currentLocaleInfo = null;
++                applyLanguage(toSet, false, false, UserConfig.selectedAccount);
++            }
+         } else {
+             Locale newLocale = newConfig.locale;
+             if (newLocale != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 7649e1ca31..2f588ed867 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -761,7 +761,7 @@
+             packageId = "";
+         }
+ 
+-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
++        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.getDevicePerformanceClass());
+         checkConnection();
+     }
+ 

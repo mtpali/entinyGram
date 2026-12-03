@@ -12,6 +12,7 @@ import org.telegram.ui.ChatActivity
 import org.telegram.ui.DialogsActivity
 
 object DialogsFabHelper {
+
     enum class Action(
         val value: Int,
         private val labelRes: Int,
@@ -35,7 +36,8 @@ object DialogsFabHelper {
 
     @JvmStatic
     fun mainAction(): Action =
-        Action.fromValue(InuConfig.DIALOGS_FAB_MAIN_ACTION.value)
+        if (InuConfig.DIALOGS_FAB_HIDE.value) Action.NONE
+        else Action.fromValue(InuConfig.DIALOGS_FAB_MAIN_ACTION.value)
 
     @JvmStatic
     fun secondaryAction(): Action {
@@ -45,22 +47,6 @@ object DialogsFabHelper {
 
     @JvmStatic
     fun hideOnScroll(): Boolean = InuConfig.DIALOGS_FAB_HIDE_ON_SCROLL.value
-
-    @JvmStatic
-    fun offsetForBottomBar(): Boolean = InuConfig.DIALOGS_FAB_OFFSET_FOR_BOTTOM_BAR.value
-
-    @JvmStatic
-    fun floatingButtonOffset(hasMainTabs: Boolean): Int {
-        var offset = if (!hasMainTabs) {
-            0
-        } else if (!offsetForBottomBar()) {
-            -dp(10f)
-        } else {
-            dp((MainTabsHelper.mainTabsHeight + MainTabsHelper.mainTabsMargin).toFloat())
-        }
-        if (FolderHelper.atBottom()) offset += dp(FolderHelper.bottomReservedHeightDp().toFloat())
-        return offset
-    }
 
     @JvmStatic
     fun leftSide(): Boolean = InuConfig.DIALOGS_FAB_LEFT_SIDE.value

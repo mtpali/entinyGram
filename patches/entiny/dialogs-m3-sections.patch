@@ -1,0 +1,33 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+index ddb068973f..a7206a9583 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+@@ -1237,6 +1237,7 @@
+                 break;
+             }
+         }
++        desu.inugram.helpers.dialogs.DialogsM3SectionsHelper.style(holder.itemView, i, this);
+         if (i >= dialogsCount + 1) {
+             holder.itemView.setAlpha(1f);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index d6b2c234a5..5f7aa0c99f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -2048,7 +2048,7 @@
+                             canvas.save();
+                         }
+                         canvas.translate(view.getX(), view.getY());
+-                        canvas.drawRect(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), paint);
++                        if (!(view instanceof DialogCell) || !desu.inugram.helpers.dialogs.DialogsM3SectionsHelper.isEnabled()) canvas.drawRect(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight(), paint);
+                         view.draw(canvas);
+                         canvas.restore();
+                     }
+@@ -4190,6 +4190,7 @@
+             viewPage.listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
+             viewPage.listView.setClipToPadding(false);
+             viewPage.listView.setPivotY(0);
++            desu.inugram.helpers.dialogs.DialogsM3SectionsHelper.attach(viewPage.listView);
+             if (initialDialogsType == DIALOGS_TYPE_BOT_REQUEST_PEER) {
+                 ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
+             }

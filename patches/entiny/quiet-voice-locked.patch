@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 1667dd8991..a6048f44b8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -3843,7 +3843,7 @@
+     }
+ 
+     public boolean playMessage(final MessageObject messageObject, boolean silent) {
+-        if (messageObject == null) {
++        if (messageObject == null || desu.inugram.helpers.chat.VoiceLockHelper.blocks(messageObject)) {
+             return false;
+         }
+         isSilent = silent;

@@ -1,0 +1,35 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 372b9aa7d2..81e4a66fd6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -1797,7 +1797,7 @@
+                 if (target == listView && sharedMediaLayoutAttached) {
+                     RecyclerListView innerListView = sharedMediaLayout.getCurrentListView();
+                     int top = sharedMediaLayout.getTop();
+-                    if (top == -sharedMediaLayout.inu_dockOffset()) {
++                    if (top <= -sharedMediaLayout.inu_dockOffset()) {
+                         consumed[1] = dyUnconsumed;
+                         innerListView.scrollBy(0, dyUnconsumed);
+                     }
+@@ -4288,6 +4288,12 @@
+             }
+ 
+             @Override
++            public boolean animateAdd(RecyclerView.ViewHolder holder) {
++                dispatchAddFinished(holder); // inu: finishing a row's add animation after it was removed recycles a tmp detached view and crashes
++                return false;
++            }
++
++            @Override
+             protected void onMoveAnimationUpdate(RecyclerView.ViewHolder holder) {
+                 super.onMoveAnimationUpdate(holder);
+                 updateBottomButtonY();
+@@ -11613,7 +11619,7 @@
+             avatarsViewPager.setPadding(0, 0, 0, getActionsExtraHeight());
+         }
+         if (isPulledDown && listView != null) {
+-            final int abh = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
++            final int abh = actionBar != null ? ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) : 0;
+             final int target = listView.getMeasuredWidth() + getActionsExtraHeight() - abh;
+             if (target > 0 && extraHeight != target) {
+                 extraHeight = target;

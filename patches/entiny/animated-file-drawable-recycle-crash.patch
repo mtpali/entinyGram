@@ -1,0 +1,34 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedFileDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedFileDrawable.java
+index 244e9ee45b..96b622533c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedFileDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedFileDrawable.java
+@@ -26,6 +26,7 @@
+ import android.graphics.Xfermode;
+ import android.graphics.drawable.Animatable;
+ import android.graphics.drawable.BitmapDrawable;
++import android.os.Looper;
+ import android.util.Log;
+ import android.view.View;
+ 
+@@ -214,8 +215,19 @@
+ 
+     @UiThread
+     public void invalidateInternal() {
+-        for (ImageReceiver imageReceiver : parents) {
+-            imageReceiver.invalidate();
++        if (parents.isEmpty()) {
++            return;
++        }
++        if (Looper.myLooper() != Looper.getMainLooper()) {
++            AndroidUtilities.runOnUIThread(this::invalidateInternal);
++            return;
++        }
++        try {
++            for (ImageReceiver imageReceiver : parents) {
++                imageReceiver.invalidate();
++            }
++        } catch (Throwable t) {
++            // ignore
+         }
+     }
+ 

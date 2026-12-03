@@ -151,11 +151,13 @@ object RecentChatsSidebar {
 
     private fun resolved(fragment: BaseFragment, excludeDialogId: Long): List<Pair<Long, Any>> {
         val controller = MessagesController.getInstance(fragment.currentAccount)
-        return RecentChatsHelper.entries(fragment.currentAccount).mapNotNull { dialogId ->
+        val ids = RecentChatsHelper.entries(fragment.currentAccount)
+        val items = ids.mapNotNull { dialogId ->
             if (dialogId == excludeDialogId) return@mapNotNull null
             val obj: Any = (if (dialogId < 0) controller.getChat(-dialogId) else controller.getUser(dialogId)) ?: return@mapNotNull null
             dialogId to obj
         }
+        return items
     }
 
     private class SidebarView(
@@ -297,7 +299,7 @@ object RecentChatsSidebar {
                 val tabsLoc = IntArray(2)
                 tabs.getLocationOnScreen(tabsLoc)
                 val tabsTop = tabsLoc[1] - rootLoc[1]
-                y = if (InuConfig.FOLDERS_AT_BOTTOM.value) tabsTop - dp(STRIP_HEIGHT_DP.toFloat()) else tabsTop + tabs.height
+                y = if (FolderHelper.atBottom()) tabsTop - dp(STRIP_HEIGHT_DP.toFloat()) else tabsTop + tabs.height
             } else {
                 y = (fragment.actionBar?.bottom ?: 0) + dp(60f)
             }

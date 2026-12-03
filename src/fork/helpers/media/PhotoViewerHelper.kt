@@ -1,6 +1,5 @@
 package desu.inugram.helpers.media
 
-import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -11,7 +10,6 @@ import android.view.View
 import android.widget.FrameLayout
 import desu.inugram.InuConfig
 import desu.inugram.helpers.InuUtils
-import desu.inugram.helpers.chat.ForwardProHelper
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.FileLoader
 import org.telegram.messenger.FileLog
@@ -27,7 +25,6 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.ActionBarMenuItem
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem
 import org.telegram.ui.Components.BulletinFactory
-import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.PhotoViewer
 import desu.inugram.ui.profile.DeleteProfilePhotosSheet
 import org.telegram.ui.Stories.recorder.StoryEntry
@@ -43,8 +40,6 @@ object PhotoViewerHelper {
     private const val MENU_FOOTER_GAP = 103
     private const val MENU_DELETE_PROFILE_PHOTOS = 104
 
-    private var footerGap: View? = null
-    private var footerItem: ActionBarMenuSubItem? = null
     private var lastAvatarsDialogId: Long = 0L
 
     @JvmStatic
@@ -260,30 +255,12 @@ object PhotoViewerHelper {
 
     @JvmStatic
     fun addMenuItems(menuItem: ActionBarMenuItem) {
-        menuItem.addSubItem(MENU_COPY_PHOTO, R.drawable.inu_tabler_copy, LocaleController.getString(R.string.InuCopyPhoto))
+        menuItem.addSubItem(MENU_COPY_PHOTO, R.drawable.entiny_copy, LocaleController.getString(R.string.InuCopyPhoto))
             .setColors(0xfffafafa.toInt(), 0xfffafafa.toInt())
-        menuItem.addSubItem(MENU_COPY_FRAME, R.drawable.inu_tabler_copy, LocaleController.getString(R.string.InuCopyFrame))
+        menuItem.addSubItem(MENU_COPY_FRAME, R.drawable.entiny_copy, LocaleController.getString(R.string.InuCopyFrame))
             .setColors(0xfffafafa.toInt(), 0xfffafafa.toInt())
-        menuItem.addSubItem(MENU_DELETE_PROFILE_PHOTOS, R.drawable.inu_tabler_photo_x, LocaleController.getString(R.string.InuDeleteProfilePhotos))
+        menuItem.addSubItem(MENU_DELETE_PROFILE_PHOTOS, R.drawable.entiny_trash, LocaleController.getString(R.string.InuDeleteProfilePhotos))
             .setColors(0xfffafafa.toInt(), 0xfffafafa.toInt())
-    }
-
-    // entiny: long-press on the share icon offers a one-off stock-vs-Forward-Pro choice.
-    @JvmStatic
-    fun attachSendLongPress(viewer: PhotoViewer, sendItem: ActionBarMenuItem) {
-        if (!InuConfig.FORWARD_PRO.value) return
-        sendItem.setOnLongClickListener {
-            ItemOptions.makeOptions(viewer.containerView, null, sendItem)
-                .add(R.drawable.msg_forward, LocaleController.getString(R.string.InuForwardProUseStock)) {
-                    ForwardProHelper.requestStockShareOnce()
-                    viewer.onSharePressed()
-                }
-                .add(R.drawable.msg_edit, LocaleController.getString(R.string.InuForwardPro)) {
-                    viewer.onSharePressed()
-                }
-                .show()
-            true
-        }
     }
 
     @JvmStatic
@@ -340,7 +317,7 @@ object PhotoViewerHelper {
             }
 
             MENU_COPY_FRAME -> {
-                val bitmap = viewer.pipCreatePrimaryWindowViewBitmap() ?: viewer.centerImage.bitmap
+                val bitmap = viewer.inu_createCurrentFrameBitmap() ?: viewer.centerImage.bitmap
                 if (bitmap != null) copyBitmapToClipboard(bitmap, viewer.containerView)
             }
 

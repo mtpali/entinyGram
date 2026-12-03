@@ -1,0 +1,79 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index c0c7cb8e11..59ccf08407 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -253,18 +253,18 @@
+ 
+         SharedConfig.loadConfig();
+         SharedPrefsHelper.init(applicationContext);
+-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+-            UserConfig.getInstance(a).loadConfig();
+-            MessagesController.getInstance(a);
+-            if (a == 0) {
+-                SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
+-            } else {
+-                ConnectionsManager.getInstance(a);
+-            }
+-            TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+-            if (user != null) {
+-                MessagesController.getInstance(a).putUser(user, true);
+-                SendMessagesHelper.getInstance(a).checkUnsentMessages();
++        initAccount(0); //TODO improve account
++        Thread[] accountInitThreads = new Thread[UserConfig.MAX_ACCOUNT_COUNT - 1];
++        for (int a = 1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            final int accountIndex = a;
++            Thread thread = new Thread(() -> initAccount(accountIndex), "AccountInit" + accountIndex);
++            thread.start();
++            accountInitThreads[a - 1] = thread;
++        }
++        for (Thread thread : accountInitThreads) {
++            try {
++                thread.join();
++            } catch (InterruptedException ignore) {
+                 FeedReports.resume(a);
+             }
+         }
+@@ -293,6 +293,21 @@
+         }
+     }
+ 
++    private static void initAccount(int a) {
++        UserConfig.getInstance(a).loadConfig();
++        MessagesController.getInstance(a);
++        if (a == 0) {
++            SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
++        } else {
++            ConnectionsManager.getInstance(a);
++        }
++        TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
++        if (user != null) {
++            MessagesController.getInstance(a).putUser(user, true);
++            SendMessagesHelper.getInstance(a).checkUnsentMessages();
++        }
++    }
++
+     public ApplicationLoader() {
+         super();
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 32e3788afb..7649e1ca31 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -218,10 +218,16 @@
+     private static int lastClassGuid = 1;
+     
+     private static final ConnectionsManager[] Instance = new ConnectionsManager[UserConfig.MAX_ACCOUNT_COUNT];
++    private static final Object[] lockObjects = new Object[UserConfig.MAX_ACCOUNT_COUNT];
++    static {
++        for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
++            lockObjects[i] = new Object();
++        }
++    }
+     public static ConnectionsManager getInstance(int num) {
+         ConnectionsManager localInstance = Instance[num];
+         if (localInstance == null) {
+-            synchronized (ConnectionsManager.class) {
++            synchronized (lockObjects[num]) {
+                 localInstance = Instance[num];
+                 if (localInstance == null) {
+                     Instance[num] = localInstance = new ConnectionsManager(num);

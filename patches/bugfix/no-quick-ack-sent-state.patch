@@ -1,0 +1,19 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index 56cc08c4fe..0987777a0d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -8649,13 +8649,7 @@
+                     }
+                 });
+             }
+-        }, () -> {
+-            final int msg_id = newMsgObj.id;
+-            AndroidUtilities.runOnUIThread(() -> {
+-                newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+-                getNotificationCenter().postNotificationName(NotificationCenter.messageReceivedByAck, msg_id);
+-            });
+-        }, ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter | (req instanceof TLRPC.TL_messages_sendMessage ? ConnectionsManager.RequestFlagNeedQuickAck : 0));
++        }, null, ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter);
+         desu.inugram.helpers.chat.PendingEditHelper.trackRequest(newMsgObj, req);
+         if (parentMessage != null) {
+             parentMessage.sendDelayedRequests();

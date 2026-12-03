@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Thu, 23 Jul 2026 10:26:24 +0400
-Subject: preserve filenames when saving to downloads
-
----
- .../src/main/java/org/telegram/messenger/MediaController.java   | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-index 0000000..0000000 100644
+index 48d57fabf4..8da066bcc0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-@@ -5540,7 +5540,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -6154,7 +6154,7 @@
                      Uri uri;
                      boolean result = true;
                      if (Build.VERSION.SDK_INT >= 29) {

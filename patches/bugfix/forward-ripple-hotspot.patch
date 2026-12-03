@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index aad83e5f5f..023ffd8ad6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -4693,7 +4693,7 @@
+                             forwardBotPressed = true;
+                         } else {
+                             if (forwardBg != null) {
+-                                forwardBg.setPressed(true);
++                                forwardBg.setPressed(true, x - forwardNameX, y - forwardNameY);
+                             }
+                             forwardNamePressed = true;
+                         }

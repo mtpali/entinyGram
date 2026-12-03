@@ -1,0 +1,24 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 12a4dad9b8..ad01f7d4e8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -7198,6 +7198,19 @@
+     public void onResume() {
+         super.onResume();
+         listViewTick();
++        if (desu.inugram.helpers.security.ArchiveLockHelper.shouldGate(this, folderId)) {
++            if (fragmentView != null) {
++                fragmentView.setAlpha(0f);
++            }
++            desu.inugram.helpers.security.ArchiveLockHelper.gate(getParentActivity(),
++                () -> {
++                    if (fragmentView != null) {
++                        fragmentView.animate().alpha(1f).setDuration(150).start();
++                    }
++                },
++                this::finishFragment
++            );
++        }
+         if (dialogStoriesCell != null) {
+             dialogStoriesCell.onResume();
+         }

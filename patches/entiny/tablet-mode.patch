@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+index b59cbe8b12..b475d325e8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+@@ -3078,7 +3078,9 @@
+     }
+ 
+     public static boolean isTabletForce() {
+-        return ApplicationLoader.applicationContext != null && ApplicationLoader.applicationContext.getResources().getBoolean(R.bool.isTablet);
++        return desu.inugram.helpers.TabletModeHelper.apply(
++            ApplicationLoader.applicationContext != null && ApplicationLoader.applicationContext.getResources().getBoolean(R.bool.isTablet)
++        );
+     }
+ 
+     public static boolean isTabletInternal() {
+@@ -3088,6 +3090,10 @@
+         return isTablet;
+     }
+ 
++    public static void inu_resetTabletCache() {
++        isTablet = null;
++    }
++
+     public static void resetTabletFlag() {
+         if (wasTablet == null) {
+             wasTablet = isTabletInternal();

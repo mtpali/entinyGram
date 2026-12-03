@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Thu, 13 Aug 2026 03:22:06 +0400
-Subject: correctly handle notification channels on android 16+, fixes heads-up notifications when there are multiple unread chats
-
----
- .../messenger/NotificationsController.java    | 406 ++++++++++++------
- 1 file changed, 263 insertions(+), 143 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
-index 0000000..0000000 100644
+index 1da3fbc424..dce2301b53 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
-@@ -3334,6 +3334,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -3370,6 +3370,7 @@
                  notificationManager.cancel(wearNotificationsIds.valueAt(a));
              }
              wearNotificationsIds.clear();
@@ -19,7 +10,7 @@ index 0000000..0000000 100644
          });
      }
  
-@@ -3352,6 +3353,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -3388,6 +3389,7 @@
                  notificationManager.cancel(wearNotificationsIds.valueAt(a));
              }
              wearNotificationsIds.clear();
@@ -27,7 +18,7 @@ index 0000000..0000000 100644
              AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pushMessagesUpdated));
          } catch (Exception e) {
              FileLog.e(e);
-@@ -3452,6 +3454,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -3488,6 +3490,7 @@
              int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
              if (hour >= 11 && hour <= 22) {
                  notificationManager.cancel(notificationId);
@@ -35,7 +26,7 @@ index 0000000..0000000 100644
                  showOrUpdateNotification(true);
              } else {
                  scheduleNotificationRepeat();
-@@ -4156,6 +4159,234 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -4192,6 +4195,234 @@
          return channelId;
      }
  
@@ -270,7 +261,7 @@ index 0000000..0000000 100644
      private void showOrUpdateNotification(boolean notifyAboutLast) {
          if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || NotificationsHelper.shouldSuppressNotifications(currentAccount) || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
              dismissNotification();
-@@ -4443,149 +4674,17 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -4479,149 +4710,17 @@
                  }
              }
  
@@ -430,7 +421,7 @@ index 0000000..0000000 100644
  
              Intent intent = new Intent(ApplicationLoader.applicationContext, LaunchActivity.class);
              intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
-@@ -4963,6 +5062,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5000,6 +5099,7 @@
          }
  
          ArrayList<NotificationHolder> holders = new ArrayList<>();
@@ -438,7 +429,7 @@ index 0000000..0000000 100644
  
          boolean useSummaryNotification = Build.VERSION.SDK_INT <= Build.VERSION_CODES.O_MR1 || sortedDialogs.size() > (storyPushMessages.isEmpty() ? 1 : 2);
          if (useSummaryNotification && Build.VERSION.SDK_INT >= 26) {
-@@ -5749,18 +5849,33 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5787,18 +5887,33 @@
                  builder.addPerson("tel:+" + user.phone);
              }
  
@@ -473,7 +464,7 @@ index 0000000..0000000 100644
              try {
                  notificationManager.notify(notificationId, mainNotification);
              } catch (SecurityException e) {
-@@ -5785,6 +5900,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5823,6 +5938,7 @@
              if (BuildVars.LOGS_ENABLED) {
                  FileLog.d("cancel notification id " + id);
              }
@@ -481,7 +472,7 @@ index 0000000..0000000 100644
              notificationManager.cancel(id);
          }
  
-@@ -5792,6 +5908,10 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5830,6 +5946,10 @@
          FileLog.d("showExtraNotifications: holders.size()=" + holders.size());
          for (int a = 0, size = holders.size(); a < size; a++) {
              NotificationHolder holder = holders.get(a);

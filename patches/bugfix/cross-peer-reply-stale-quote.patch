@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Sun, 24 May 2026 23:35:50 +0400
-Subject: hopefully fix stale state issue with cross-chat replies after cross-chat quote replies
-
----
- TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java | 1 +
- 1 file changed, 1 insertion(+)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index e77408b2d0..2157c5b3de 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -33950,6 +33950,7 @@ public class ChatActivity extends BaseFragment implements
+@@ -35565,6 +35565,7 @@
                          }
                      }
                      replyingMessageObject = messageObject;

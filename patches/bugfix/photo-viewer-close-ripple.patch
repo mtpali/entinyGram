@@ -1,0 +1,16 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index d87e1563d7..aed60a83da 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -4970,6 +4970,11 @@
+         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+         actionBarBackButton = actionBar.getBackButton();
+         actionBarBackButtonDrawableDeafult = actionBarBackButton.getBackground();
++        if (SharedConfig.getDevicePerformanceClass() < SharedConfig.PERFORMANCE_CLASS_HIGH) {
++            // Android 12+ patterned ripple animates for ~1s on the RenderThread, redrawing the whole viewer layer during the close animation
++            actionBarBackButtonDrawableDeafult = null;
++            actionBarBackButton.setBackground(null);
++        }
+         actionBarBackButtonDrawableGlass = null;
+         actionBarContainer = new PhotoViewerActionBarContainer(activity);
+         actionBar.addView(actionBarContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));

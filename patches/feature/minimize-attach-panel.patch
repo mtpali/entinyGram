@@ -1,0 +1,117 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 62e7f4a81c..2007b16468 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -14431,8 +14431,11 @@
+             chatAttachAlert.setMaxSelectedPhotos(-1, true);
+         }
+         chatAttachAlert.enableDefaultMode();
+-        chatAttachAlert.init();
+-        chatAttachAlert.getCommentView().setText(chatActivityEnterView.getFieldText());
++        if (!chatAttachAlert.inu_consumePreservedState()) {
++            chatAttachAlert.init();
++            chatAttachAlert.getCommentView().setText(chatActivityEnterView.getFieldText());
++        }
++        desu.inugram.helpers.chat.AttachMinimizeHelper.syncBadge(this);
+         chatAttachAlert.parentThemeDelegate = themeDelegate;
+         showDialog(chatAttachAlert);
+     }
+@@ -31626,6 +31629,7 @@
+     public void onResume() {
+         super.onResume();
+         checkShowBlur(false);
++        desu.inugram.helpers.chat.AttachMinimizeHelper.syncBadge(this);
+         activityResumeTime = System.currentTimeMillis();
+         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
+             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index 3b16bc25ce..ba45ee3fd4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -733,6 +733,7 @@
+     private LinearLayout attachLayout;
+     private ViewPropertyAnimator attachButtonAnimator;
+     private ImageView attachButton;
++    public CounterView.CounterDrawable inu_attachBadge;
+     private AiButtonDrawable aiButtonIcon;
+     private ImageView aiButton;
+     private ImageView richButton;
+@@ -4251,6 +4252,12 @@
+                     }
+                     super.draw(canvas);
+                 }
++
++                @Override
++                protected void onDraw(Canvas canvas) {
++                    super.onDraw(canvas);
++                    desu.inugram.helpers.chat.AttachMinimizeHelper.drawBadge(ChatActivityEnterView.this, this, canvas);
++                }
+             };
+             attachButton.setScaleType(ImageView.ScaleType.CENTER);
+             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+index 828f13b125..f86b7d69c4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+@@ -6164,6 +6164,8 @@
+     }
+ 
+     public void init() {
++        inu_selectionGeneration++;
++        inu_preservedGeneration = -1;
+         writeButton.setEffect(effectId = 0);
+         botButtonWasVisible = false;
+         botButtonProgressWasVisible = false;
+@@ -7101,6 +7103,24 @@
+ 
+     private boolean confirmationAlertShown = false;
+     protected boolean allowPassConfirmationAlert = false;
++    private static int inu_selectionGeneration = 0;
++    private int inu_preservedGeneration = -1;
++
++    private boolean inu_canPreserveState() {
++        return baseFragment instanceof ChatActivity && currentAttachLayout == photoLayout && editingMessageObject == null && avatarPicker == 0 && !isPhotoPicker && !isStickerMode;
++    }
++
++    public int inu_getPreservedCount() {
++        return inu_preservedGeneration == inu_selectionGeneration && photoLayout != null ? photoLayout.getSelectedItemsCount() : 0;
++    }
++
++    public boolean inu_consumePreservedState() {
++        if (inu_getPreservedCount() == 0) {
++            return false;
++        }
++        inu_preservedGeneration = -1;
++        return true;
++    }
+ 
+     public void dismiss(boolean passConfirmationAlert) {
+         if (passConfirmationAlert) {
+@@ -7131,7 +7151,7 @@
+                 return;
+             }
+             confirmationAlertShown = true;
+-            AlertDialog dialog =
++            AlertDialog.Builder builder =
+                 new AlertDialog.Builder(baseFragment.getParentActivity(), resourcesProvider)
+                     .setTitle(getString(R.string.DiscardSelectionAlertTitle))
+                     .setMessage(getString(R.string.DiscardSelectionAlertMessage))
+@@ -7151,8 +7171,16 @@
+                     })
+                     .setOnPreDismissListener(di -> {
+                         confirmationAlertShown = false;
+-                    })
+-                    .create();
++                    });
++            if (inu_canPreserveState()) {
++                builder.setNeutralButton(getString(R.string.InuMinimize), (dialogInterface, i) -> {
++                    inu_preservedGeneration = inu_selectionGeneration;
++                    allowPassConfirmationAlert = true;
++                    dismiss();
++                    desu.inugram.helpers.chat.AttachMinimizeHelper.syncBadge((ChatActivity) this.baseFragment);
++                });
++            }
++            AlertDialog dialog = builder.create();
+             dialog.show();
+             TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+             if (button != null) {

@@ -1,0 +1,142 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+index cc83590b7d..c73ef900d4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+@@ -1236,6 +1236,7 @@
+ 
+         counterTextView = new TextView(context);
+         counterTextView.setBackgroundResource(R.drawable.photos_rounded);
++        counterTextView.getBackground().mutate().setColorFilter(getThemedColor(Theme.key_chat_attachCheckBoxBackground), PorterDuff.Mode.SRC_IN);
+         counterTextView.setVisibility(View.GONE);
+         counterTextView.setTextColor(0xffffffff);
+         counterTextView.setGravity(Gravity.CENTER);
+@@ -2511,7 +2512,7 @@
+         cameraPanel.setTag(null);
+         animateCameraValues[0] = 0;
+         animateCameraValues[1] = itemSize;
+-        animateCameraValues[2] = itemSize * 2 + dp(GAP);
++        animateCameraValues[2] = desu.inugram.helpers.chat.AttachCameraHelper.cameraTileHeight(itemSize, dp(GAP));
+         additionCloseCameraY = 0;
+         cameraExpanded = true;
+         if (cameraView != null) {
+@@ -2892,7 +2893,7 @@
+         }
+         if (inu_cameraOutsideGrid) animated = false;
+         animateCameraValues[1] = itemSize;
+-        animateCameraValues[2] = itemSize * 2 + dp(GAP);
++        animateCameraValues[2] = desu.inugram.helpers.chat.AttachCameraHelper.cameraTileHeight(itemSize, dp(GAP));
+         if (zoomControlHideRunnable != null) {
+             AndroidUtilities.cancelRunOnUIThread(zoomControlHideRunnable);
+             zoomControlHideRunnable = null;
+@@ -3184,7 +3185,7 @@
+                 // cameraView.setTranslationY(cameraViewLocation[1] + currentPanTranslationY);
+             }
+             int finalWidth = itemSize;
+-            int finalHeight = itemSize * 2 + dp(GAP);
++            int finalHeight = desu.inugram.helpers.chat.AttachCameraHelper.cameraTileHeight(itemSize, dp(GAP));
+ 
+             LayoutParams layoutParams;
+             if (!cameraOpened) {
+@@ -3215,10 +3216,24 @@
+     }
+ 
+     public void updateSelected(HashMap<Object, Object> newSelectedPhotos, ArrayList<Object> newPhotosOrder, boolean updateLayout) {
++        Object previousFirstKey = selectedPhotosOrder.isEmpty() ? null : selectedPhotosOrder.get(0);
++        boolean firstPhotoChanged = !newPhotosOrder.isEmpty() && (previousFirstKey == null || !previousFirstKey.equals(newPhotosOrder.get(0)));
++        boolean hasMultipleCaptions = !captionForAllMedia();
++        if (firstPhotoChanged && hasMultipleCaptions) {
++            applyCaption(parentAlert.getCommentView().getText());
++            if (newSelectedPhotos.containsKey(previousFirstKey)) {
++                newSelectedPhotos.put(previousFirstKey, selectedPhotos.get(previousFirstKey));
++            }
++        }
+         selectedPhotos.clear();
+         selectedPhotos.putAll(newSelectedPhotos);
+         selectedPhotosOrder.clear();
+         selectedPhotosOrder.addAll(newPhotosOrder);
++        updatePhotosCounter(false);
++        updateCheckedPhotoIndices();
++        if (firstPhotoChanged && hasMultipleCaptions) {
++            photoViewerProvider.onApplyCaption(null);
++        }
+         if (updateLayout) {
+             updatePhotosCounter(false);
+             updateCheckedPhotoIndices();
+@@ -3630,23 +3645,34 @@
+ 
+     @Override
+     public void applyCaption(CharSequence text) {
++        boolean hasCaptionForAllMedia = PhotoViewer.getInstance().hasCaptionForAllMedia;
+         for (int a = 0; a < selectedPhotosOrder.size(); a++) {
+-            if (a == 0) {
++            if (a == 0 || hasCaptionForAllMedia) {
+                 final Object key = selectedPhotosOrder.get(a);
+                 Object o = selectedPhotos.get(key);
+                 if (o instanceof MediaController.PhotoEntry) {
+                     MediaController.PhotoEntry photoEntry1 = (MediaController.PhotoEntry) o;
+                     photoEntry1 = photoEntry1.clone();
+-                    CharSequence[] caption = new CharSequence[] { text };
+-                    photoEntry1.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(caption, false);
+-                    photoEntry1.caption = caption[0];
++                    if (a == 0) {
++                        CharSequence[] caption = new CharSequence[] { text };
++                        photoEntry1.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(caption, false);
++                        photoEntry1.caption = caption[0];
++                    } else {
++                        photoEntry1.caption = null;
++                        photoEntry1.entities = null;
++                    }
+                     o = photoEntry1;
+                 } else if (o instanceof MediaController.SearchImage) {
+                     MediaController.SearchImage photoEntry1 = (MediaController.SearchImage) o;
+                     photoEntry1 = photoEntry1.clone();
+-                    CharSequence[] caption = new CharSequence[] { text };
+-                    photoEntry1.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(caption, false);
+-                    photoEntry1.caption = caption[0];
++                    if (a == 0) {
++                        CharSequence[] caption = new CharSequence[] { text };
++                        photoEntry1.entities = MediaDataController.getInstance(UserConfig.selectedAccount).getEntities(caption, false);
++                        photoEntry1.caption = caption[0];
++                    } else {
++                        photoEntry1.caption = null;
++                        photoEntry1.entities = null;
++                    }
+                     o = photoEntry1;
+                 }
+                 selectedPhotos.put(key, o);
+@@ -4666,7 +4692,7 @@
+             }
+             photosEndRow = count;
+ 
+-            if (hasCamera && count > itemsPerRow && !noCameraPermissions) {
++            if (hasCamera && count > itemsPerRow && !noCameraPermissions && !desu.inugram.helpers.chat.AttachCameraHelper.isSquareTile()) {
+                 hasCameraSpaceRow = true;
+                 count++;
+             }
+@@ -4826,7 +4852,7 @@
+             if (viewHolder != null) {
+                 top = viewHolder.itemView.getTop();
+             } else {
+-                viewHolder = parent.findViewHolderForAdapterPosition(itemsPerRow);
++                viewHolder = desu.inugram.helpers.chat.AttachCameraHelper.isSquareTile() ? null : parent.findViewHolderForAdapterPosition(itemsPerRow);
+                 if (viewHolder != null) {
+                     top = viewHolder.itemView.getTop() - dp(GAP) - itemSize;
+                 } else {
+@@ -4839,7 +4865,7 @@
+ 
+             final int left = viewHolder.itemView.getLeft();
+             final int right = left + itemSize;
+-            final int bottom = top + itemSize * 2 + dp(GAP);
++            final int bottom = top + desu.inugram.helpers.chat.AttachCameraHelper.cameraTileHeight(itemSize, dp(GAP));
+ 
+             if (builder != null) {
+                 builder.add(left);
+@@ -4910,7 +4936,7 @@
+             if (bitmap != null) {
+                 placeholderDrawable = new BitmapDrawable(getContext().getResources(), bitmap);
+             } else {
+-                placeholderDrawable = getContext().getResources().getDrawable(R.drawable.icplaceholder).mutate();
++                placeholderDrawable = desu.inugram.helpers.chat.AttachCameraHelper.isSquareTile() ? new android.graphics.drawable.ColorDrawable(0xFF000000) : getContext().getResources().getDrawable(R.drawable.icplaceholder).mutate();
+             }
+ 
+             if (gridView != null) {

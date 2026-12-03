@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 77b6a56b6d..4552fbdfd2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -4847,6 +4847,10 @@
+         animatingImageView.setAnimationValues(animationValues, false, false);
+         windowView.addView(animatingImageView, LayoutHelper.createFrame(40, 40));
+ 
++        photoCropView = null;
++        captionScrollView = null;
++        captionContainer = null;
++        textureImageView = null;
+         containerView = new FrameLayoutDrawer(activity, activity);
+         containerView.setFocusable(false);
+         if (framesRewinder != null) {

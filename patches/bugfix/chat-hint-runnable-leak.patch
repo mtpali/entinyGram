@@ -1,0 +1,68 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 218783b616..f44925a5fd 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -3455,6 +3455,9 @@
+             AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
+             chatInviteRunnable = null;
+         }
++        AndroidUtilities.cancelRunOnUIThread(inu_checkSavedMessagesTagHintRunnable);
++        AndroidUtilities.cancelRunOnUIThread(inu_checkBotMessageHintRunnable);
++        AndroidUtilities.cancelRunOnUIThread(inu_checkConversionDateTimeToastRunnable);
+         getNotificationCenter().removePostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
+         getMessagesController().setLastCreatedDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
+         if (retainedReadDialog) {
+@@ -7162,8 +7165,8 @@
+                         savedMessagesTagHint.hide();
+                     } else if (!savedMessagesTagHintShown) {
+                         lastScrollTime = System.currentTimeMillis();
+-                        AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
+-                        AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
++                        AndroidUtilities.cancelRunOnUIThread(inu_checkSavedMessagesTagHintRunnable);
++                        AndroidUtilities.runOnUIThread(inu_checkSavedMessagesTagHintRunnable, 2000);
+                     }
+                 }
+                 if (videoConversionTimeHint != null && videoConversionTimeHint.shown()) {
+@@ -7172,8 +7175,8 @@
+                 if (botMessageHint != null && botMessageHint.shown()) {
+                     botMessageHint.hide();
+                 } else {
+-                    AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkBotMessageHint);
+-                    AndroidUtilities.runOnUIThread(ChatActivity.this::checkBotMessageHint, 2000);
++                    AndroidUtilities.cancelRunOnUIThread(inu_checkBotMessageHintRunnable);
++                    AndroidUtilities.runOnUIThread(inu_checkBotMessageHintRunnable, 2000);
+                 }
+                 if (factCheckHint != null) {
+                     factCheckHint.hide();
+@@ -29091,8 +29094,8 @@
+             videoConversionTimeHint.setJointPx(0, -dp(16) + loc[0] + foundCell.timeX + foundCell.timeWidth / 2f);
+             videoConversionTimeHint.show();
+         } else {
+-            AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkConversionDateTimeToast);
+-            AndroidUtilities.runOnUIThread(ChatActivity.this::checkConversionDateTimeToast, 2000);
++            AndroidUtilities.cancelRunOnUIThread(inu_checkConversionDateTimeToastRunnable);
++            AndroidUtilities.runOnUIThread(inu_checkConversionDateTimeToastRunnable, 2000);
+         }
+     }
+ 
+@@ -29122,6 +29125,9 @@
+ 
+     private long lastScrollTime;
+     private boolean savedMessagesTagHintShown;
++    private final Runnable inu_checkSavedMessagesTagHintRunnable = this::checkSavedMessagesTagHint;
++    private final Runnable inu_checkBotMessageHintRunnable = this::checkBotMessageHint;
++    private final Runnable inu_checkConversionDateTimeToastRunnable = this::checkConversionDateTimeToast;
+     private void checkSavedMessagesTagHint() {
+         if (savedMessagesTagHint == null || savedMessagesTagHint.shown() || savedMessagesTagHintShown || !checkedSavedMessagesHint) {
+             return;
+@@ -29155,8 +29161,8 @@
+ 
+                 MessagesController.getGlobalMainSettings().edit().putInt("savedsearchtaghint", 1).apply();
+             } else {
+-                AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
+-                AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
++                AndroidUtilities.cancelRunOnUIThread(inu_checkSavedMessagesTagHintRunnable);
++                AndroidUtilities.runOnUIThread(inu_checkSavedMessagesTagHintRunnable, 2000);
+             }
+         }
+     }

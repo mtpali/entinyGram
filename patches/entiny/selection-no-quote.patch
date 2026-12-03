@@ -1,0 +1,65 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index e80c72732e..cf4d24dc95 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -8301,6 +8301,10 @@
+         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
+         actionsButtonsLayout.setForwardButtonOnClickListener(v -> openForward(false));
+         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
++            if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++                desu.inugram.helpers.chat.ChatActionsHelper.forwardSelectionNoQuote(ChatActivity.this);
++                return;
++            }
+             MessageObject messageObject = null;
+             for (int a = 1; a >= 0; a--) {
+                 if (messageObject == null && selectedMessagesIds[a].size() != 0) {
+@@ -20638,6 +20642,9 @@
+                     }
+                     if (actionsButtonsLayout != null) {
+                         actionsButtonsLayout.setForwardButtonEnabled(cantForwardMessagesCount == 0 || noforwards, true);
++                        if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++                            actionsButtonsLayout.setReplyButtonEnabled(cantForwardMessagesCount == 0 || noforwards, true);
++                        }
+                     }
+                     forwardButtonAnimation.playTogether(animators);
+                     forwardButtonAnimation.setDuration(100);
+@@ -20659,6 +20666,9 @@
+                     }
+                     if (actionsButtonsLayout != null) {
+                         actionsButtonsLayout.setForwardButtonEnabled(cantForwardMessagesCount == 0 || noforwards, false);
++                        if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++                            actionsButtonsLayout.setReplyButtonEnabled(cantForwardMessagesCount == 0 || noforwards, false);
++                        }
+                     }
+                 }
+                 if (saveItem != null) {
+@@ -20745,7 +20755,11 @@
+                             }
+                         }
+                     }
+-                    actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
++                    if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++                        actionsButtonsLayout.showReplyButton(true, true);
++                    } else {
++                        actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
++                    }
+                 }
+ 
+                 if (editItem != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
+index 889ab22592..bf1ec4e443 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
+@@ -62,7 +62,11 @@
+         forwardButton.button.setOnClickListener(v -> {});
+         ScaleStateListAnimator.apply(forwardButton.button, .065f, 2f);
+ 
+-        addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
++        if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++            addTextView(replyButton, LocaleController.getString("InuForwardNoQuote", R.string.InuForwardNoQuote), R.drawable.input_reply, false);
++        } else {
++            addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
++        }
+         addTextView(forwardButton, LocaleController.getString(R.string.Forward), R.drawable.input_forward, true);
+ 
+         setOrientation(HORIZONTAL);

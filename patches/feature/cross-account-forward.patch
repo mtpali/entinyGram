@@ -1,0 +1,95 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 5aca7eedd3..dd863921df 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -13092,6 +13092,7 @@
+         args.putInt("hasPoll", hasPoll);
+         args.putBoolean("hasInvoice", hasInvoice);
+         args.putBoolean("canSelectTopics", true);
++        args.putInt("inu_forwardSource", currentAccount);
+         DialogsActivity fragment = new DialogsActivity(args);
+         fragment.setDelegate(ChatActivity.this);
+         presentFragment(fragment);
+@@ -35280,6 +35281,7 @@
+                 }
+                 args.putBoolean("hasInvoice", forwardingMessage.isInvoice());
+                 args.putBoolean("canSelectTopics", true);
++                args.putInt("inu_forwardSource", currentAccount);
+                 DialogsActivity fragment = new DialogsActivity(args);
+                 fragment.setDelegate(this);
+                 presentFragment(fragment);
+@@ -36353,8 +36355,9 @@
+                 }
+             }
+         }
++        final boolean inuCrossAccount = fragment.getCurrentAccount() != currentAccount;
+         for (int j = 0; j < dids.size(); j++) {
+-            TLRPC.Chat chat = getMessagesController().getChat(-dids.get(j).dialogId);
++            TLRPC.Chat chat = MessagesController.getInstance(fragment.getCurrentAccount()).getChat(-dids.get(j).dialogId);
+             if (chat != null) {
+                 for (int i = 0; i < fmessages.size(); i++) {
+                     int sendError = SendMessagesHelper.canSendMessageToChat(chat, fmessages.get(i));
+@@ -36366,8 +36369,8 @@
+             }
+         }
+ 
+-        if (!fragment.isQuote && (dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
+-            return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(currentAccount, dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
++        if (!fragment.isQuote && (inuCrossAccount || dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
++            return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(fragment.getCurrentAccount(), dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
+                 if (fragment.resetDelegate) {
+                     fragment.setDelegate(null);
+                 }
+@@ -36388,7 +36391,9 @@
+ 
+                 messagePreviewParams = null;
+                 hideFieldPanel(false);
+-                for (int a = 0; a < dids.size(); a++) {
++                if (inuCrossAccount) {
++                    desu.inugram.helpers.chat.CrossAccountForwardHelper.forward(currentAccount, fragment.getCurrentAccount(), fmessages, dids, prices, message, ChatHelper.pendingHideAuthor, ChatHelper.pendingHideCaption, notify, scheduleDate, scheduleRepeatPeriod);
++                } else for (int a = 0; a < dids.size(); a++) {
+                     final long did = dids.get(a).dialogId;
+                     final Long price = prices == null ? (Long) 0L : prices.get(did);
+                     if (message != null) {
+@@ -36404,7 +36409,7 @@
+                 ChatHelper.clearForwardFlags();
+                 fragment.finishFragment();
+                 createUndoView();
+-                if (undoView != null) {
++                if (undoView != null && !inuCrossAccount) {
+                     if (dids.size() == 1) {
+                         if (!BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.get(0).dialogId, fmessages.size())) {
+                             undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 8c973b1f4e..08cd80743c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -2836,6 +2836,13 @@
+             selectAlertStringGroup = arguments.getString("selectAlertStringGroup");
+             addToGroupAlertString = arguments.getString("addToGroupAlertString");
+             allowSwitchAccount = arguments.getBoolean("allowSwitchAccount");
++            if (arguments.containsKey("inu_forwardSource")) {
++                allowSwitchAccount = true;
++                currentAccount = arguments.getInt("inu_forwardAccount", currentAccount);
++                if (currentAccount != arguments.getInt("inu_forwardSource")) {
++                    forwardOriginalChannel = 0;
++                }
++            }
+             checkCanWrite = arguments.getBoolean("checkCanWrite", true);
+             afterSignup = arguments.getBoolean("afterSignup", false);
+             folderId = arguments.getInt("folderId", 0);
+@@ -14692,6 +14699,14 @@
+                     o.dismiss();
+ 
+                     if (getParentActivity() == null) return;
++                    if (arguments.containsKey("inu_forwardSource")) {
++                        final Bundle args = new Bundle(arguments);
++                        args.putInt("inu_forwardAccount", account);
++                        final DialogsActivity dialogsActivity = new DialogsActivity(args);
++                        dialogsActivity.setDelegate(delegate);
++                        presentFragment(dialogsActivity, true);
++                        return;
++                    }
+                     final DialogsActivityDelegate oldDelegate = delegate;
+                     final LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
+                     final ArrayList<MediaController.PhotoEntry> carryEntries = sharedMediaEntries;

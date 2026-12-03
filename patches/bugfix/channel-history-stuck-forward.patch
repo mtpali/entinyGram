@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Sat, 13 Jun 2026 16:44:25 +0400
-Subject: fix non-joined channels history getting stuck in the past
-
----
- .../messenger/MessagesController.java         | 28 +++++++++++++++----
- 1 file changed, 23 insertions(+), 5 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index 0000000..0000000 100644
+index 8d60e9f094..49b27f9127 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-@@ -11943,6 +11943,22 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -10034,6 +10034,22 @@
          }
          final boolean isInitialLoading = offset_date == 0 && max_id == 0;
          final boolean reload;
@@ -34,7 +25,7 @@ index 0000000..0000000 100644
          final LongSparseArray<TLRPC.User> usersDict = new LongSparseArray<>();
          final LongSparseArray<TLRPC.Chat> chatsDict = new LongSparseArray<>();
          for (int a = 0; a < messagesRes.users.size(); a++) {
-@@ -11964,7 +11980,7 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -10055,7 +10071,7 @@
          } else if (mode == ChatActivity.MODE_SAVED) {
              reload = resCount == 0 && (!isInitialLoading || (SystemClock.elapsedRealtime() - lastSavedServerQueryTime.get(threadMessageId, 0L)) > 60 * 1000 || isCache);
          } else {
@@ -43,7 +34,7 @@ index 0000000..0000000 100644
          }
          if (!DialogObject.isEncryptedDialog(dialogId) && isCache && reload) {
              if (mode == ChatActivity.MODE_SCHEDULED) {
-@@ -12024,8 +12040,10 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -10115,8 +10131,10 @@
                  }
              }
              final long finalHash = hash;
@@ -56,7 +47,7 @@ index 0000000..0000000 100644
                  return;
              }
          }
-@@ -12206,11 +12224,11 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -10297,11 +10315,11 @@
                      if (!needProcess) {
                          getNotificationCenter().postNotificationName(NotificationCenter.messagesDidLoadWithoutProcess, classGuid, resCount, isCache, isEnd, last_message_id);
                      } else {

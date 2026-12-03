@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index 8339fd5601..02df0b9ba6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -6400,11 +6400,7 @@
+             } else {
+                 if (messageOwner.message != null) {
+                     try {
+-                        if (messageOwner.message.length() > 200) {
+-                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_LONG_PATTERN.matcher(messageOwner.message).replaceAll("\u200C");
+-                        } else {
+-                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_PATTERN.matcher(messageOwner.message).replaceAll("\u200C");
+-                        }
++                        messageText = desu.inugram.helpers.chat.ChatHelper.sanitizeMessageText(messageOwner.message);
+                     } catch (Throwable e) {
+                         messageText = messageOwner.message;
+                     }
+@@ -7997,7 +7993,7 @@
+             captionTranslated = false;
+         }
+         if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
+-            caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
++            caption = Emoji.replaceEmoji(desu.inugram.helpers.chat.ChatHelper.sanitizeMessageText(text), Theme.chat_msgTextPaint.getFontMetricsInt(), false);
+             caption = replaceAnimatedEmoji(caption, entities, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
+ 
+             boolean hasEntities;

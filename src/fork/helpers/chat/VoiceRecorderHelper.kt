@@ -8,7 +8,6 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
 import desu.inugram.helpers.vibration.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.graphics.createBitmap
@@ -24,6 +23,7 @@ import org.telegram.ui.Components.ChatActivityEnterViewAnimatedIconView
 import org.telegram.ui.Components.ChatAttachAlert
 import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.LayoutHelper
+import org.telegram.utils.recorder.round.RoundVideoSession
 
 object VoiceRecorderHelper {
     private const val RECORD_DELAY_MS = 150L
@@ -46,6 +46,10 @@ object VoiceRecorderHelper {
     @JvmStatic
     fun attachTranslationXOffset(): Float =
         if (isMovedToAttach()) AndroidUtilities.dp(48f).toFloat() else 0f
+
+    @JvmStatic
+    fun initialRoundFacing(): RoundVideoSession.CameraFacing =
+        if (nextCameraFront) RoundVideoSession.CameraFacing.FRONT else RoundVideoSession.CameraFacing.BACK
 
     @JvmStatic
     fun interceptForCameraChoice(enterView: ChatActivityEnterView): Boolean {
@@ -107,7 +111,6 @@ object VoiceRecorderHelper {
                                 val hint =
                                     activity.inu_makeMediaBannedHint(isVideoMode, container, container.childCount)
                                 hint ?: return@Runnable
-                                hint.setBottomOffset(fabLayoutParams.bottomMargin + 8)
                                 hint.showForView(this, true)
                                 return@Runnable
                             }

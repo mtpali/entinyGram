@@ -20,16 +20,22 @@ object ProfileSettingsHelper {
         if (item.id == MONEY_ROW_ID && !customized) return null
         ProfileMenuConfig.Item.forSettingsId(item.id)?.let { return it }
         if (item.id == 0 || item.text.isNullOrEmpty()) return null
-        val row = ProfileRowRegistry.discover(item.id, item.text, item.iconResId)
+        val row = try {
+            ProfileRowRegistry.discover(item.id, item.text, item.iconResId)
+        } catch (e: Throwable) {
+            android.util.Log.d("ProfileSettings", "discover failed", e)
+            return null
+        }
         return if (customized) row else null
     }
 
-    // entiny: stock section of a row: 0 inugram, 1 main, 2 premium, 3 help; -1 unknown
+    // entiny: stock section of a row: 0 inugram, 1 main, 2 premium, 3 help, 4 experimental; -1 unknown
     private fun stockGroupOf(item: UItem): Int = when (item.id) {
         99 -> 0
         in 1..3, in 5..10 -> 1
         in 11..13, 15, 16, MONEY_ROW_ID -> 2
-        17, 18, 19, 23, 24 -> 3
+        17, 18, 19, 23 -> 3
+        24, 26, 27 -> 4
         else -> -1
     }
 
@@ -68,6 +74,7 @@ object ProfileSettingsHelper {
             if (lastGroup != -1 && group != lastGroup) {
                 if (rebuilt.isNotEmpty() && group != -1) rebuilt.add(UItem.asShadow(null))
                 if (group == 3) rebuilt.add(UItem.asHeader(LocaleController.getString(R.string.SettingsHelp)))
+                if (group == 4) rebuilt.add(UItem.asHeader(LocaleController.getString(R.string.SettingsExperimental)))
             }
             rebuilt.add(row)
             lastGroup = group

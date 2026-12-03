@@ -1,0 +1,25 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index a8d49192c7..b588994b0e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -2114,6 +2114,7 @@
+ 
+         currentAccount = accountNum;
+         messageOwner = message;
++        desu.inugram.helpers.chat.LocalEditHelper.apply(this);
+         replyMessageObject = replyToMessage;
+         eventId = eid;
+         wasUnread = !messageOwner.out && messageOwner.unread;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index b122014502..cefccede65 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -494,7 +494,7 @@
+     public ChatListRecyclerView chatListView;
+     private ChatListItemAnimator chatListItemAnimator;
+     private GridLayoutManagerFixed chatLayoutManager;
+-    private ChatActivityAdapter chatAdapter;
++    public ChatActivityAdapter chatAdapter;
+     public UnreadCounterTextView bottomOverlayChatText;
+     private boolean bottomOverlayLinks;
+     private LinkSpanDrawable.LinksTextView bottomOverlayLinksText;

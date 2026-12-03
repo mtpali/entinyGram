@@ -1,0 +1,112 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 6fd3d1511f..0c00fd83ad 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -355,6 +355,7 @@
+ 
+ import me.vkryl.android.animator.FactorAnimator;
+ import desu.inugram.helpers.dialogs.MainTabsHelper;
++import desu.inugram.helpers.profile.ProfileHelper;
+ import me.vkryl.android.animator.BoolAnimator;
+ import me.vkryl.core.reference.ReferenceList;
+ 
+@@ -632,6 +633,8 @@
+     public int birthdayRow;
+     private int setUsernameRow;
+     private int bioRow;
++    public int inu_idRow;
++    public int inu_regDateRow;
+     private int phoneSuggestionSectionRow;
+     private int graceSuggestionRow;
+     private int graceSuggestionSectionRow;
+@@ -4475,6 +4478,10 @@
+                         showDialog(new CommunitySheet(this, user.linked_community_id));
+                     }
+                 }
++            } else if (position == inu_idRow) {
++                ProfileHelper.onIdRowClick(ProfileActivity.this, listView.getClipBackground(view), view, userId, chatId, getAccountInstance());
++            } else if (position == inu_regDateRow) {
++                ProfileHelper.onRegDateRowClick(ProfileActivity.this, listView.getClipBackground(view), view, userId, chatId, getAccountInstance());
+             } else if (position == locationRow) {
+                 if (chatInfo.location instanceof TLRPC.TL_channelLocation) {
+                     LocationActivity fragment = new LocationActivity(LocationActivity.LOCATION_TYPE_GROUP_VIEW);
+@@ -5021,6 +5028,12 @@
+                 } else if (position == noteRow) {
+                     editNotes(view, position);
+                     return true;
++                } else if (position == inu_idRow) {
++                    ProfileHelper.onIdRowClick(ProfileActivity.this, listView.getClipBackground(view), view, userId, chatId, getAccountInstance());
++                    return true;
++                } else if (position == inu_regDateRow) {
++                    ProfileHelper.onRegDateRowClick(ProfileActivity.this, listView.getClipBackground(view), view, userId, chatId, getAccountInstance());
++                    return true;
+                 } else {
+                     if (editRow(view, position)) return true;
+                     return processOnClickOrPress(position, view, view.getWidth() / 2f, (int) (view.getHeight() * .75f));
+@@ -10845,6 +10858,8 @@
+         birthdayRow = -1;
+         setUsernameRow = -1;
+         bioRow = -1;
++        inu_idRow = -1;
++        inu_regDateRow = -1;
+         channelRow = -1;
+         channelDividerRow = -1;
+         phoneSuggestionSectionRow = -1;
+@@ -11013,6 +11028,8 @@
+                 numberSectionRow = rowCount++;
+                 numberRow = rowCount++;
+                 setUsernameRow = rowCount++;
++                if (ProfileHelper.shouldShowIdRow()) inu_idRow = rowCount++;
++                if (ProfileHelper.shouldShowRegDateRow(userId, currentChat)) inu_regDateRow = rowCount++;
+                 bioRow = rowCount++;
+ 
+                 settingsSectionRow = rowCount++;
+@@ -11105,6 +11122,8 @@
+                 if (user != null && username != null) {
+                     usernameRow = rowCount++;
+                 }
++                if (ProfileHelper.shouldShowIdRow()) inu_idRow = rowCount++;
++                if (ProfileHelper.shouldShowRegDateRow(userId, currentChat)) inu_regDateRow = rowCount++;
+                 if (userInfo != null) {
+                     if (userInfo.birthday != null) {
+                         birthdayRow = rowCount++;
+@@ -11269,6 +11288,8 @@
+                     usernameRow = rowCount++;
+                 }
+             }
++            if (ProfileHelper.shouldShowIdRow()) inu_idRow = rowCount++;
++            if (ProfileHelper.shouldShowRegDateRow(userId, currentChat)) inu_regDateRow = rowCount++;
+             if (emptyRow < 0 && emptyRow2 < 0) {
+                 if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                     emptyRow2 = rowCount++;
+@@ -13702,6 +13723,12 @@
+                         }
+                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
+                         detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
++                    } else if (position == inu_idRow) {
++                        detailCell.setTextAndValue(ProfileHelper.formatId(userId, chatId != 0 ? getMessagesController().getChat(chatId) : null), ProfileHelper.getIdSubtitle(userId != 0 ? getMessagesController().getUser(userId) : null, chatId != 0 ? getMessagesController().getChat(chatId) : null), false);
++                    } else if (position == inu_regDateRow) {
++                        TLRPC.User u = userId != 0 ? getMessagesController().getUser(userId) : null;
++                        TLRPC.Chat c = chatId != 0 ? getMessagesController().getChat(chatId) : null;
++                        detailCell.setTextAndValue(ProfileHelper.getRegDateValue(userId, c), ProfileHelper.getRegDateSubtitle(userId, c, u), false);
+                     } else if (position == noteRow) {
+                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
+                         if (userInfo == null) return;
+@@ -14550,7 +14577,7 @@
+             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
+                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
+                 return VIEW_TYPE_HEADER;
+-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
++            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == inu_idRow || position == inu_regDateRow) {
+                 return VIEW_TYPE_TEXT_DETAIL;
+             } else if (position == usernameRow || position == setUsernameRow) {
+                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
+@@ -15916,6 +15943,8 @@
+             put(++pointer, bizHoursRow, sparseIntArray);
+             put(++pointer, bizLocationRow, sparseIntArray);
+             put(++pointer, birthdayRow, sparseIntArray);
++            put(++pointer, inu_idRow, sparseIntArray);
++            put(++pointer, inu_regDateRow, sparseIntArray);
+             put(++pointer, channelRow, sparseIntArray);
+             put(++pointer, botStarsBalanceRow, sparseIntArray);
+             put(++pointer, botTonBalanceRow, sparseIntArray);

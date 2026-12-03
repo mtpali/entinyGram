@@ -8,7 +8,6 @@ import android.view.View
 import desu.inugram.helpers.InuUtils
 import desu.inugram.helpers.menu.MenuOrderEntry
 import org.telegram.messenger.LocaleController
-import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
@@ -60,8 +59,7 @@ class DrawerMenuOrderActivity : MenuOrderActivity<DrawerMenuConfig.Item>() {
     }
 
     override fun onFragmentDestroy() {
-        // entiny: drawer adapter only rebuilds its rows on reloadInterface, so apply edits when leaving
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface)
+        desu.inugram.helpers.dialogs.DrawerHelper.reloadItems()
         super.onFragmentDestroy()
     }
 
@@ -72,9 +70,10 @@ class DrawerMenuOrderActivity : MenuOrderActivity<DrawerMenuConfig.Item>() {
         val PAGE = SearchRegistry.Page(
             slug = "drawer-menu-order",
             titleRes = R.string.InuDrawerMenuOrder,
-            iconRes = R.drawable.inu_tabler_list,
+            iconRes = R.drawable.entiny_side_menu,
             factory = ::DrawerMenuOrderActivity,
             entries = listOf(
+                SearchRegistry.Entry("drawer-add-divider", R.string.InuDrawerMenuAddDivider, BUTTON_ADD_DIVIDER),
                 // entiny: legacy slug of the former standalone drawer toggle
                 SearchRegistry.Entry("drawer-recent-chats", R.string.InuRecentChats),
             ),

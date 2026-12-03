@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Mon, 12 Oct 2026 02:03:34 +0200
-Subject: fix Saved Messages forward ownership before server confirmation (fixes album layout)
-
----
- .../src/main/java/org/telegram/messenger/SendMessagesHelper.java | 1 +
- 1 file changed, 1 insertion(+)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
-index 0000000..0000000 100644
+index ea4fcc010a..b4422d75d2 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
-@@ -2477,6 +2477,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
+@@ -2490,6 +2490,7 @@
                          newMsg.flags = TLRPC.MESSAGE_FLAG_FWD;
                      }
                      if (peer == myId && newMsg.fwd_from != null) {

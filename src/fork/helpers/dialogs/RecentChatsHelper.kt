@@ -41,6 +41,7 @@ import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicReference
 
 object RecentChatsHelper {
+
     private val cache = SparseArray<LinkedList<Long>>()
     private val listeners = ArrayList<Runnable>()
 
@@ -97,7 +98,9 @@ object RecentChatsHelper {
 
     @JvmStatic
     fun addToRecentDialogs(account: Int, dialogId: Long) {
-        if (!isEnabled() || dialogId == 0L) return
+        if (!isEnabled() || dialogId == 0L) {
+            return
+        }
         synchronized(cache) {
             val list = listFor(account)
             list.remove(dialogId)
@@ -236,6 +239,7 @@ object RecentChatsHelper {
         layout.addView(headerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0f, 0f, 0f, 0f))
 
         val controller = MessagesController.getInstance(currentAccount)
+        var unresolved = 0
         for (dialogId in dialogs) {
             val chat: TLRPC.Chat?
             val user: TLRPC.User?
@@ -246,7 +250,10 @@ object RecentChatsHelper {
                 chat = null
                 user = controller.getUser(dialogId)
             }
-            if (chat == null && user == null) continue
+            if (chat == null && user == null) {
+                unresolved++
+                continue
+            }
 
             val cell = FrameLayout(context)
             cell.minimumWidth = dp(200f)

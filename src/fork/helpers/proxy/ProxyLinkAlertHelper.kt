@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import desu.inugram.InuConfig
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessagesController
@@ -29,8 +30,8 @@ import org.telegram.utils.proxy.ProxySettings
 
 object ProxyLinkAlertHelper {
     @JvmStatic
-    fun show(activity: Activity, settings: ProxySettings?): Boolean {
-        if (settings == null || !settings.isValid()) return false
+    fun show(activity: Activity?, settings: ProxySettings?): Boolean {
+        if (!InuConfig.PROXY_LINK_ALERT.value || activity == null || settings == null || !settings.isValid()) return false
 
         val builder = BottomSheet.Builder(activity)
             .setApplyTopPadding(false)

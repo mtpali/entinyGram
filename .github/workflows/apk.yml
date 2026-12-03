@@ -2,7 +2,7 @@ name: Build Telegram APKs
 
 on:
   push:
-    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2]
+    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BASE_BUILD_CODE: 2026101600
+  BASE_BUILD_CODE: 2026120200
 
 jobs:
   configuration:
@@ -75,8 +75,8 @@ jobs:
         run: bun run setup -- --ci
       - name: Validate source
         run: |
-          bun run tsx scripts/entinychecker.ts
-          bun run tsx scripts/check-translations.ts
+          bun run entinychecker
+          bun run check-translations
           bun run lint-patches
           bun run generate-icons
           git diff --exit-code -- src/res/launcher/generated
@@ -102,6 +102,9 @@ jobs:
         run: |
           mkdir -p ~/.gradle
           printf '%s\n' 'org.gradle.caching=true' 'org.gradle.jvmargs=-Xmx6G -XX:MaxMetaspaceSize=2G -XX:+UseParallelGC -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
+      - name: Install wallet engine Rust targets
+        working-directory: worktree/TMessagesProj/jni/gram-wallet
+        run: rustup target add aarch64-linux-android armv7-linux-androideabi
       - name: Assemble signed APK
         working-directory: worktree
         env:
@@ -152,7 +155,7 @@ jobs:
           set -euo pipefail
           tag="telegram-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
           cat > release-notes.md <<'NOTES'
-          Telegram 13.0.2 personal build, based on entinyGram v13.0.2-202610160.
+          Telegram 13.4.0 personal build, based on entinyGram v13.4.0-release.1.
 
           - Telegram app name, VPN963 settings and NagramXF default icon.
           - Plugin runtime, installation, SDK and market are removed from this fork.

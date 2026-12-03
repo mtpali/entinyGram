@@ -2,7 +2,9 @@ package desu.inugram.ui.settings
 
 import android.content.Context
 import android.view.View
-import android.widget.EditText
+import desu.inugram.helpers.feed.FeedCategories
+import desu.inugram.helpers.chat.WidePostLayout
+import desu.inugram.ui.showInputDialog
 import desu.inugram.helpers.feed.FeedConfig
 import desu.inugram.helpers.feed.FeedController
 import desu.inugram.InuConfig
@@ -34,8 +36,7 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
 
     override fun createView(context: Context): View {
         val view = super.createView(context)
-        actionBar.setAllowOverlayTitle(false)
-        actionBar.setActionBarMenuOnItemClick(object : ActionBar.ActionBarMenuOnItemClick() {
+        simpleActionBar.setActionBarMenuOnItemClick(object : ActionBar.ActionBarMenuOnItemClick() {
             override fun onItemClick(id: Int) {
                 when (id) {
                     -1 -> finishFragment()
@@ -44,34 +45,37 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
                 }
             }
         })
-        val menu = actionBar.createMenu()
-        menu.addItem(MENU_SEARCH, R.drawable.outline_header_search)
-            .setIsSearchField(true)
-            .setActionBarMenuItemSearchListener(object : ActionBarMenuItem.ActionBarMenuItemSearchListener() {
-                override fun onSearchExpand() {
-                    searching = true
-                    otherItem?.visibility = View.GONE
-                }
-
-                override fun onSearchCollapse() {
-                    searching = false
-                    query = null
-                    otherItem?.visibility = View.VISIBLE
-                    listView?.adapter?.update(true)
-                }
-
-                override fun onTextChanged(editText: EditText) {
-                    query = editText.text.toString().trim().lowercase(Locale.ROOT)
-                    listView?.adapter?.update(true)
-                }
-            })
-            .setSearchFieldHint(LocaleController.getString(R.string.Search))
-        otherItem = menu.addItem(MENU_OTHER, R.drawable.ic_ab_other).also {
+        addSearch(MENU_SEARCH, Locale.ROOT, trim = true, onExpand = { expanded ->
+            searching = expanded
+            if (expanded) {
+                otherItem?.visibility = View.GONE
+            } else {
+                query = null
+                updateOverflowVisibility()
+                listView?.adapter?.update(true)
+            }
+        }) {
+            query = it
+            listView?.adapter?.update(true)
+        }
+        otherItem = simpleActionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other).also {
             it.addSubItem(MENU_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
             it.addSubItem(MENU_DESELECT_ALL, R.drawable.msg_cancel, LocaleController.getString(R.string.DeselectAll))
         }
+        updateOverflowVisibility()
+        listView.allowReorder(true)
+        listView.listenReorder { _, items ->
+            val ids = items.mapNotNull { (it.`object` as? FeedCategories.Category)?.id }
+            if (ids.isNotEmpty()) FeedConfig.getInstance(currentAccount).categories.reorder(ids)
+        }
         reloadChannels()
         return view
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateOverflowVisibility()
+        listView?.adapter?.update(true)
     }
 
     override fun onFragmentCreate(): Boolean {
@@ -91,7 +95,7 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
 
     override fun onBackPressed(invoked: Boolean): Boolean {
         if (!searching) return super.onBackPressed(invoked)
-        if (invoked) actionBar.closeSearchField()
+        if (invoked) simpleActionBar.closeSearchField()
         return false
     }
 
@@ -102,6 +106,10 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
             channels.sortBy { it.title?.lowercase(Locale.ROOT) ?: "" }
             listView?.adapter?.update(true)
         }
+    }
+
+    private fun updateOverflowVisibility() {
+        otherItem?.visibility = if (!searching && FeedHelper.isEnabled() && !InuConfig.USE_TELEGRAM_FEED.value) View.VISIBLE else View.GONE
     }
 
     private fun setAllExcluded(excluded: Boolean) {
@@ -124,11 +132,31 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
             if (!FeedHelper.isEnabled()) {
                 return
             }
+            items.add(mkTwoLineCheckItem(
+                TOGGLE_TELEGRAM_FEED, R.string.InuUseTelegramFeed, R.string.InuUseTelegramFeedInfo,
+                InuConfig.USE_TELEGRAM_FEED.value,
+            ))
+            if (InuConfig.USE_TELEGRAM_FEED.value) {
+                return
+            }
+            items.add(mkTwoLineCheckItem(TOGGLE_WIDE_POSTS, R.string.InuFeedWidePosts, R.string.InuFeedWidePostsInfo, InuConfig.FEED_WIDE_POSTS.value))
+            items.add(UItem.asCheck(TOGGLE_UNREAD_COUNTER, LocaleController.getString(R.string.InuFeedUnreadCounter)).setChecked(InuConfig.FEED_UNREAD_COUNTER.value))
             items.add(UItem.asCheck(TOGGLE_INCLUDE_ARCHIVED, LocaleController.getString(R.string.InuFeedIncludeArchived)).setChecked(InuConfig.FEED_INCLUDE_ARCHIVED.value))
             items.add(mkTwoLineCheckItem(TOGGLE_NEWEST_ON_TOP, R.string.InuFeedNewestOnTop, R.string.InuFeedNewestOnTopInfo, InuConfig.FEED_NEWEST_ON_TOP.value))
             items.add(mkTwoLineCheckItem(TOGGLE_MARK_READ_ON_SCROLL, R.string.InuFeedMarkReadOnScroll, R.string.InuFeedMarkReadOnScrollInfo, InuConfig.FEED_MARK_READ_ON_SCROLL.value))
             items.add(UItem.asShadow(null))
-        } else if (!FeedHelper.isEnabled()) {
+            items.add(UItem.asHeader(LocaleController.getString(R.string.InuFeedCategories)))
+            adapter.reorderSectionStart()
+            for ((index, category) in config.categories.categories.withIndex()) {
+                val item = UItem.asButton(CATEGORY_BASE + index, R.drawable.msg_folders, category.title,
+                    if (category.hidden) LocaleController.getString(R.string.InuFeedCategoryHidden) else "")
+                item.`object` = category
+                items.add(item)
+            }
+            adapter.reorderSectionEnd()
+            items.add(UItem.asButton(CREATE_CATEGORY, R.drawable.msg_add, LocaleController.getString(R.string.InuFeedCategoryCreate)))
+            items.add(UItem.asShadow(LocaleController.getString(R.string.InuFeedCategoriesInfo)))
+        } else if (!FeedHelper.isEnabled() || InuConfig.USE_TELEGRAM_FEED.value) {
             return
         }
 
@@ -156,11 +184,38 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+        val category = item.`object` as? FeedCategories.Category
+        if (category != null) {
+            presentFragment(FeedCategoryEditActivity(category.id))
+            return
+        }
         val chat = item.`object` as? TLRPC.Chat
         when {
+            item.id == CREATE_CATEGORY -> showInputDialog(this, LocaleController.getString(R.string.InuFeedCategoryName)) { title ->
+                if (title.isBlank()) return@showInputDialog false
+                val created = FeedConfig.getInstance(currentAccount).categories.create(title)
+                presentFragment(FeedCategoryEditActivity(created.id))
+                true
+            }
+            item.id == TOGGLE_TELEGRAM_FEED -> {
+                InuConfig.USE_TELEGRAM_FEED.value = !InuConfig.USE_TELEGRAM_FEED.value
+                updateOverflowVisibility()
+                listView?.adapter?.update(true)
+                showRestartBulletin()
+            }
+            item.id == TOGGLE_WIDE_POSTS -> {
+                InuConfig.FEED_WIDE_POSTS.value = !InuConfig.FEED_WIDE_POSTS.value
+                WidePostLayout.invalidate()
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface)
+            }
+            item.id == TOGGLE_UNREAD_COUNTER -> {
+                InuConfig.FEED_UNREAD_COUNTER.value = !InuConfig.FEED_UNREAD_COUNTER.value
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, 0)
+            }
             item.id == TOGGLE_FEED_ENABLED -> {
                 val new = !FeedHelper.isEnabled()
                 FeedHelper.setEnabled(new)
+                updateOverflowVisibility()
                 (view as? TextCheckCell)?.apply {
                     setChecked(new)
                     setBackgroundColorAnimated(
@@ -196,12 +251,17 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
     }
 
     companion object {
+        private const val CATEGORY_BASE = 200_000
+        private val CREATE_CATEGORY = InuUtils.generateId()
+        private val TOGGLE_WIDE_POSTS = InuUtils.generateId()
+        private val TOGGLE_UNREAD_COUNTER = InuUtils.generateId()
         private const val CHANNEL_BASE = 100_000
         private const val MENU_SEARCH = 0
         private const val MENU_SELECT_ALL = 1
         private const val MENU_DESELECT_ALL = 2
         private const val MENU_OTHER = 3
 
+        private val TOGGLE_TELEGRAM_FEED = InuUtils.generateId()
         private val TOGGLE_FEED_ENABLED = InuUtils.generateId()
         private val TOGGLE_INCLUDE_ARCHIVED = InuUtils.generateId()
         private val TOGGLE_NEWEST_ON_TOP = InuUtils.generateId()
@@ -214,6 +274,10 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
             iconRes = R.drawable.msg_channel,
             factory = ::FeedExcludedChannelsSettingsActivity,
             entries = listOf(
+                SearchRegistry.Entry("use-telegram-feed", R.string.InuUseTelegramFeed, TOGGLE_TELEGRAM_FEED),
+                SearchRegistry.Entry("feed-wide-posts", R.string.InuFeedWidePosts, TOGGLE_WIDE_POSTS),
+                SearchRegistry.Entry("feed-unread-counter", R.string.InuFeedUnreadCounter, TOGGLE_UNREAD_COUNTER),
+                SearchRegistry.Entry("feed-categories", R.string.InuFeedCategories, CREATE_CATEGORY),
                 SearchRegistry.Entry("feed-toggle", R.string.InuFeed, TOGGLE_FEED_ENABLED),
                 SearchRegistry.Entry("feed-include-archived", R.string.InuFeedIncludeArchived, TOGGLE_INCLUDE_ARCHIVED),
                 SearchRegistry.Entry("feed-newest-on-top", R.string.InuFeedNewestOnTop, TOGGLE_NEWEST_ON_TOP),

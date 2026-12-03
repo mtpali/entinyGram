@@ -4,8 +4,11 @@ import android.content.SharedPreferences
 import desu.inugram.InuConfig
 import desu.inugram.helpers.chat.ChatActionsHelper
 import desu.inugram.helpers.chat.ChatHelper
+import desu.inugram.helpers.chat.MessageMenuGestureHelper
+import desu.inugram.helpers.feed.FeedHelper
 import org.json.JSONArray
 import org.json.JSONObject
+import org.telegram.messenger.BuildConfig
 import org.telegram.messenger.R
 import org.telegram.ui.ChatActivity
 
@@ -18,6 +21,8 @@ interface MenuOrderItem {
     val label: CharSequence get() = org.telegram.messenger.LocaleController.getString(labelRes)
 
     val isSlot: Boolean get() = false
+
+    val isFeatureOn: Boolean get() = true
 }
 
 data class MenuOrderEntry<I : MenuOrderItem>(val item: I, val enabled: Boolean, val bottom: Boolean = false)
@@ -133,10 +138,12 @@ inline fun <Row> reorderByKeys(
     return ordered
 }
 
+private const val OWN_ID_BASE = 700_000
+
 class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, Item.entries, OFF_BY_DEFAULT) {
     enum class Item(
         override val key: String,
-        val ids: List<Int>,
+        private val stockIds: List<Int>,
         override val labelRes: Int,
         override val iconRes: Int,
     ) : MenuOrderItem {
@@ -152,31 +159,63 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
         SET_TIMER("set_timer", listOf(ChatActivity.chat_enc_timer), R.string.SetTimer, R.drawable.msg_autodelete),
         CHANGE_COLORS("change_colors", listOf(ChatActivity.change_colors), R.string.SetWallpapers, R.drawable.msg_background),
         ADD_SHORTCUT("add_shortcut", listOf(ChatActivity.add_shortcut), R.string.AddShortcut, R.drawable.msg_home),
+        ADD_TO_FOLDER("add_to_folder", listOf(9101), R.string.FilterAddTo, R.drawable.msg_addfolder),
         CLEAR_HISTORY("clear_history", listOf(ChatActivity.clear_history), R.string.ClearHistory, R.drawable.msg_clear),
         DELETE_CHAT("delete_chat", listOf(ChatActivity.delete_chat), R.string.DeleteChatUser, R.drawable.msg_delete),
-        BOT_SETTINGS("bot_settings", listOf(ChatActivity.bot_settings), R.string.InuBotSettings, R.drawable.inu_tabler_adjustments_horizontal),
+        BOT_SETTINGS("bot_settings", listOf(ChatActivity.bot_settings), R.string.InuBotSettings, R.drawable.entiny_app_controls),
         BOT_HELP("bot_help", listOf(ChatActivity.bot_help), R.string.InuBotHelp, R.drawable.msg_help),
         OPEN_FORUM("open_forum", listOf(ChatActivity.open_forum), R.string.OpenAllTopics, R.drawable.msg_discussion),
         CLOSE_TOPIC("close_topic", listOf(ChatActivity.topic_close), R.string.CloseTopic, R.drawable.msg_topic_close),
-        SHOW_PINNED_PANEL("show_pinned_panel", listOf(ChatActionsHelper.ACTION_SHOW_PINNED_PANEL), R.string.InuShowPinnedPanel, R.drawable.msg_pin),
-        RECENT_ACTIONS("recent_actions", listOf(ChatActionsHelper.ACTION_RECENT_ACTIONS), R.string.EventLog, R.drawable.msg_log),
-        GO_TO_BEGINNING("go_to_beginning", listOf(ChatActionsHelper.ACTION_GO_TO_BEGINNING), R.string.InuJumpToBeginning, R.drawable.msg_go_up),
-        GO_TO_MESSAGE("go_to_message", listOf(ChatActionsHelper.ACTION_GO_TO_MESSAGE), R.string.InuGoToMessage, R.drawable.msg_message),
-        LINKED_CHAT("linked_chat", listOf(ChatActionsHelper.ACTION_LINKED_CHAT), R.string.InuLinkedChat, R.drawable.msg_groups),
-        HIDE_TITLE("hide_title", listOf(ChatActionsHelper.ACTION_HIDE_TITLE), R.string.InuHideTitle, R.drawable.inu_tabler_eye_off),
-        CLEAR_DELETED("clear_deleted", listOf(ChatActionsHelper.ACTION_CLEAR_DELETED), R.string.InuClearDeletedHere, R.drawable.inu_tabler_trash_x),
-        STATISTICS("statistics", listOf(ChatActionsHelper.ACTION_STATISTICS), R.string.Statistics, R.drawable.msg_stats),
-        ADMINISTRATORS("administrators", listOf(ChatActionsHelper.ACTION_ADMINISTRATORS), R.string.ChannelAdministrators, R.drawable.msg_admins),
-        PERMISSIONS("permissions", listOf(ChatActionsHelper.ACTION_PERMISSIONS), R.string.ChannelPermissions, R.drawable.msg_permissions),
-        INVITE_LINKS("invite_links", listOf(ChatActionsHelper.ACTION_INVITE_LINKS), R.string.InviteLinks, R.drawable.msg_link2),
-        TYPING_SPOOF("typing_spoof", listOf(ChatActionsHelper.ACTION_TYPING_SPOOF), R.string.InuTypingSpoof, R.drawable.input_mic),
-        REGEX_CHAT_FILTERS("regex_chat_filters", listOf(ChatActionsHelper.ACTION_REGEX_CHAT_FILTERS), R.string.InuRegexChatFilters, R.drawable.msg_block2),
-        DELETED_MESSAGES("deleted_messages", listOf(ChatActionsHelper.ACTION_DELETED_MESSAGES), R.string.InuDeletedArchive, R.drawable.msg_delete),
-        EDITED_MESSAGES("edited_messages", listOf(ChatActionsHelper.ACTION_EDITED_MESSAGES), R.string.InuEditedArchive, R.drawable.msg_edit),
-        GHOST_MODE("ghost_mode", listOf(ChatActionsHelper.ACTION_GHOST_MODE), R.string.InuGhostMode, R.drawable.inu_ghost),
-        CHAT_EXPORT("chat_export", listOf(ChatActionsHelper.ACTION_CHAT_EXPORT), R.string.InuChatExport, R.drawable.msg_share),
-        CHAT_MARK_READ("chat_mark_read", listOf(ChatActionsHelper.ACTION_CHAT_MARK_READ), R.string.InuMarkChatAsRead, R.drawable.msg_markread),
-        CHAT_DELETE_MY_MESSAGES("chat_delete_my_messages", listOf(ChatActionsHelper.ACTION_CHAT_DELETE_MY_MESSAGES), R.string.InuDeleteMyMessages, R.drawable.msg_delete);
+        SHOW_PINNED_PANEL("show_pinned_panel", R.string.InuShowPinnedPanel, R.drawable.msg_pin),
+        SHOW_HIDDEN_MESSAGES("show_hidden_messages", R.string.InuShowFilteredMessages, R.drawable.msg_message),
+        RECENT_ACTIONS("recent_actions", R.string.EventLog, R.drawable.msg_log),
+        GO_TO_BEGINNING("go_to_beginning", R.string.InuJumpToBeginning, R.drawable.msg_go_up),
+        GO_TO_MESSAGE("go_to_message", R.string.InuGoToMessage, R.drawable.msg_message),
+        LINKED_CHAT("linked_chat", R.string.InuLinkedChat, R.drawable.msg_groups),
+        HIDE_TITLE("hide_title", R.string.InuHideTitle, R.drawable.entiny_eye_off),
+        CLEAR_DELETED("clear_deleted", R.string.InuClearDeletedHere, R.drawable.entiny_trash),
+        STATISTICS("statistics", R.string.Statistics, R.drawable.msg_stats),
+        ADMINISTRATORS("administrators", R.string.ChannelAdministrators, R.drawable.msg_admins),
+        PERMISSIONS("permissions", R.string.ChannelPermissions, R.drawable.msg_permissions),
+        INVITE_LINKS("invite_links", R.string.InviteLinks, R.drawable.msg_link2),
+        TYPING_SPOOF("typing_spoof", R.string.InuTypingSpoof, R.drawable.input_mic),
+        REGEX_CHAT_FILTERS("regex_chat_filters", R.string.InuRegexChatFilters, R.drawable.msg_block2),
+        DELETED_MESSAGES("deleted_messages", R.string.InuDeletedArchive, R.drawable.msg_delete),
+        EDITED_MESSAGES("edited_messages", R.string.InuEditedArchive, R.drawable.msg_edit),
+        GHOST_MODE("ghost_mode", R.string.InuGhostMode, R.drawable.inu_ghost),
+        CHAT_EXPORT("chat_export", R.string.InuChatExport, R.drawable.msg_share_solar),
+        CHAT_PROXY("chat_proxy", R.string.ProxySettings, R.drawable.outline_shield_check),
+        SILENT_BROADCAST("silent_broadcast", R.string.InuSilentBroadcast, R.drawable.input_notify_on),
+        BUSINESS_BOT("business_bot", R.string.InuBusinessBot, R.drawable.msg_bot),
+        CHAT_MARK_READ("chat_mark_read", R.string.InuMarkChatAsRead, R.drawable.msg_markread),
+        CHAT_DELETE_MY_MESSAGES("chat_delete_my_messages", R.string.InuDeleteMyMessages, R.drawable.msg_delete),
+        CHAT_DELETE_MY_REACTIONS("chat_delete_my_reactions", R.string.InuDeleteMyReactions, R.drawable.msg_reactions2),
+        CHAT_FORWARD_ALL("chat_forward_all", R.string.InuForwardAll, R.drawable.msg_forward),
+        ENTINY_MENU("entiny_menu", R.string.InuChatMenuEntinyGram, R.drawable.icon_settings_inu),
+        ACTIONS("actions", R.string.InuActions, R.drawable.msg_settings_old);
+
+        // entiny: fork-owned entries get an id from their position, no ACTION_* constant to keep in sync
+        constructor(key: String, labelRes: Int, iconRes: Int) : this(key, emptyList(), labelRes, iconRes)
+
+        val ids: List<Int> get() = stockIds.ifEmpty { listOf(OWN_ID_BASE + ordinal) }
+        val id: Int get() = ids.first()
+
+        val isEntinyMenuItem: Boolean
+            get() = when (this) {
+                CLEAR_DELETED, TYPING_SPOOF, REGEX_CHAT_FILTERS, DELETED_MESSAGES, EDITED_MESSAGES,
+                GHOST_MODE, CHAT_MARK_READ, SHOW_HIDDEN_MESSAGES -> true
+                else -> false
+            }
+
+        override val isFeatureOn: Boolean
+            get() = when (this) {
+                ADD_TO_FOLDER -> InuConfig.ADD_TO_FOLDER_IN_CHAT.value
+                CHAT_EXPORT -> InuConfig.CHAT_EXPORT.value
+                SILENT_BROADCAST -> InuConfig.NOTIFY_BELL_IN_MENU.value
+                BUSINESS_BOT -> InuConfig.HIDE_BUSINESS_BOT_BANNER.value
+                REGEX_CHAT_FILTERS -> InuConfig.REGEX_FILTER_ENABLED.value
+                else -> true
+            }
 
         companion object {
             private val byId: Map<Int, Item> by lazy {
@@ -188,7 +227,11 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
             private val byKey: Map<String, Item> by lazy { Item.entries.associateBy { it.key } }
 
             fun forId(id: Int): Item? = byId[id]
-            fun forKey(k: String): Item? = if (k == "delete_own_messages") CHAT_DELETE_MY_MESSAGES else byKey[k]
+            fun forKey(k: String): Item? = when (k) {
+                "delete_own_messages" -> CHAT_DELETE_MY_MESSAGES
+                "show_hidden" -> SHOW_HIDDEN_MESSAGES
+                else -> byKey[k]
+            }
         }
     }
 
@@ -199,7 +242,8 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
             Item.RECENT_ACTIONS, Item.GO_TO_BEGINNING, Item.GO_TO_MESSAGE,
             Item.STATISTICS, Item.ADMINISTRATORS, Item.PERMISSIONS, Item.INVITE_LINKS,
             Item.LINKED_CHAT, Item.HIDE_TITLE, Item.CLEAR_DELETED,
-            Item.CHAT_EXPORT, Item.CHAT_MARK_READ, Item.CHAT_DELETE_MY_MESSAGES,
+            Item.CHAT_EXPORT, Item.CHAT_MARK_READ, Item.CHAT_DELETE_MY_MESSAGES, Item.CHAT_PROXY,
+            Item.CHAT_FORWARD_ALL, Item.CHAT_DELETE_MY_REACTIONS,
         )
     }
 }
@@ -217,7 +261,20 @@ class MainTabsMenuConfig(key: String) : MenuOrderConfig<MainTabsMenuConfig.Item>
         CALLS("calls", 3, R.string.MainTabsCalls, R.drawable.msg_calls),
         PROFILE("profile", 4, R.string.MainTabsProfile, R.drawable.msg_openprofile),
         FEED("feed", 5, R.string.InuFeed, R.drawable.msg_channel),
-        SEARCH("search", 6, R.string.Search, R.drawable.msg_search);
+        SEARCH("search", 6, R.string.Search, R.drawable.msg_search),
+        SAVED("saved", 7, R.string.SavedMessages, R.drawable.msg_saved),
+        ARCHIVE("archive", 8, R.string.ArchivedChats, R.drawable.msg_archive),
+        PLUGINS("plugins", 9, R.string.InuPlugins, R.drawable.entiny_plugins);
+
+        override val isFeatureOn: Boolean
+            get() = when (this) {
+                FEED -> FeedHelper.isEnabled()
+                PLUGINS -> !BuildConfig.INU_PLUGINLESS
+                else -> true
+            }
+
+        val isShortcut: Boolean
+            get() = this == SEARCH || this == SAVED || this == ARCHIVE
 
         companion object {
             private val byKey: Map<String, Item> by lazy { entries.associateBy { it.key } }
@@ -239,7 +296,7 @@ class MainTabsMenuConfig(key: String) : MenuOrderConfig<MainTabsMenuConfig.Item>
     }
 
     companion object {
-        private val OFF_BY_DEFAULT = setOf(Item.CALLS, Item.FEED, Item.SEARCH)
+        private val OFF_BY_DEFAULT = setOf(Item.CALLS, Item.FEED, Item.SEARCH, Item.SAVED, Item.ARCHIVE, Item.PLUGINS)
     }
 }
 
@@ -275,7 +332,7 @@ class ProfileMenuConfig(key: String) : MenuOrderConfig<ProfileRow>(key, Item.ent
         DEVICES("devices", 8, R.string.SettingsDevices, R.drawable.settings_devices),
         LITE_MODE("lite_mode", 9, R.string.SettingsPowerSaving, R.drawable.settings_power),
         LANGUAGE("language", 10, R.string.SettingsLanguage, R.drawable.settings_language),
-        WALLET("wallet", 25, R.string.WalletAttachMoney, R.drawable.settings_wallet),
+        WALLET("wallet", 25, R.string.WalletAttachMoney, R.drawable.inu_ic_gram),
         PREMIUM("premium", 11, R.string.TelegramPremium, R.drawable.settings_premium),
         STARS("stars", 12, R.string.TelegramStars, R.drawable.settings_stars),
         TON("ton", 13, R.string.MyTON, R.drawable.settings_gram_24),
@@ -292,9 +349,10 @@ class ProfileMenuConfig(key: String) : MenuOrderConfig<ProfileRow>(key, Item.ent
         }
     }
 
-    override fun itemByKey(key: String): ProfileRow? = Item.forKey(key) ?: ProfileRowRegistry.byKey(key)
+    override fun itemByKey(key: String): ProfileRow? =
+        Item.forKey(key) ?: ProfileRowRegistry.byKey(key)?.let { Item.forSettingsId(it.settingsId) ?: it }
 
-    fun isCustomized(): Boolean = value.filter { it.item is Item } != default
+    fun isCustomized(): Boolean = value.filter { it.item is Item } != default || value.any { it.item !is Item && !it.enabled }
 
     companion object {
         private val OFF_BY_DEFAULT = emptySet<ProfileRow>()
@@ -310,16 +368,25 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         THEME_TOGGLE("theme_toggle", R.string.InuMenuThemeToggle, R.drawable.menu_night_mode_24),
         COMPOSE("compose", R.string.InuMenuCompose, R.drawable.menu_topic_add),
         SAVED_MESSAGES("saved_messages", R.string.SavedMessages, R.drawable.outline_saved_24),
-        WALLET("wallet", R.string.WalletAttachMoney, R.drawable.ic_gram),
-        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent),
-        CLEAR_CACHE("clear_cache", R.string.InuClearCache, R.drawable.inu_tabler_trash_x),
+        WALLET("wallet", R.string.WalletAttachMoney, R.drawable.inu_ic_gram),
+        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent_solar),
+        BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
+        CLEAR_CACHE("clear_cache", R.string.InuClearCache, R.drawable.entiny_trash),
         FEED("feed", R.string.InuFeed, R.drawable.msg_channel),
         MY_PROFILE("my_profile", R.string.MyProfile, R.drawable.left_status_profile),
         CONTACTS("contacts", R.string.Contacts, R.drawable.msg_contacts),
         ARCHIVE("archive", R.string.ArchivedChats, R.drawable.msg_archive),
+        PROXY("proxy", R.string.ProxySettings, R.drawable.outline_shield_check),
         GHOST_MODE("ghost_mode", R.string.InuGhostMode, R.drawable.inu_ghost),
         RESTART_APP("restart_app", R.string.InuRestartApp, R.drawable.msg_retry),
         SETTINGS("settings", R.string.Settings, R.drawable.msg_settings_old);
+
+        override val isFeatureOn: Boolean
+            get() = when (this) {
+                BOOKMARKS -> InuConfig.BOOKMARKS_ENABLED.value
+                RECENT_CHATS -> InuConfig.RECENT_CHATS_ENABLED.value
+                else -> true
+            }
 
         companion object {
             private val byKey: Map<String, Item> by lazy { entries.associateBy { it.key } }
@@ -349,7 +416,7 @@ class ProfileInfoMenuConfig(key: String) : MenuOrderConfig<ProfileInfoMenuConfig
         PHONE("phone", R.string.YourPhone, R.drawable.msg_newphone),
         BIO("bio", R.string.UserBio, R.drawable.msg_info),
         USERNAME("username", R.string.Username, R.drawable.menu_username_change),
-        ID("id", R.string.InuProfileId, R.drawable.inu_tabler_id),
+        ID("id", R.string.InuProfileId, R.drawable.entiny_user_badge),
         REG_DATE("reg_date", R.string.InuProfileRegDate, R.drawable.input_calendar1);
 
         companion object {
@@ -382,7 +449,8 @@ class MessageMenuConfig(key: String) : MenuOrderConfig<MessageMenuConfig.Item>(k
             R.string.InuAddToStickersGifs,
             R.drawable.msg_sticker
         ),
-        COPY("copy", listOf(ChatActivity.OPTION_COPY, ChatHelper.OPTION_COPY_MEDIA), R.string.Copy, R.drawable.msg_copy),
+        COPY("copy", listOf(ChatActivity.OPTION_COPY), R.string.Copy, R.drawable.msg_copy),
+        COPY_PHOTO("copy_photo", listOf(ChatHelper.OPTION_COPY_MEDIA), R.string.InuCopyPhoto, R.drawable.msg_copy),
         COPY_LINK("copy_link", listOf(ChatActivity.OPTION_COPY_LINK), R.string.CopyLink, R.drawable.msg_link),
         SAVE_TO_GALLERY(
             "save_to_gallery",
@@ -398,7 +466,6 @@ class MessageMenuConfig(key: String) : MenuOrderConfig<MessageMenuConfig.Item>(k
         ),
         FORWARD("forward", listOf(ChatActivity.OPTION_FORWARD), R.string.Forward, R.drawable.msg_forward),
         FORWARD_NO_QUOTE("forward_no_quote", listOf(ChatHelper.OPTION_FORWARD_NO_QUOTE), R.string.InuForwardNoQuote, R.drawable.msg_forward_noquote),
-        FORWARD_PRO("forward_pro", listOf(ChatHelper.OPTION_FORWARD_PRO), R.string.InuForwardPro, R.drawable.msg_forward),
         REPEAT("repeat", listOf(ChatHelper.OPTION_REPEAT), R.string.InuRepeat, R.drawable.msg_retry),
         SAVE("save", listOf(ChatHelper.OPTION_SAVE), R.string.InuSaveToSavedMessages, R.drawable.msg_saved),
         PIN("pin", listOf(ChatActivity.OPTION_PIN, ChatActivity.OPTION_UNPIN), R.string.PinMessage, R.drawable.msg_pin),
@@ -417,16 +484,27 @@ class MessageMenuConfig(key: String) : MenuOrderConfig<MessageMenuConfig.Item>(k
         DELETE("delete", listOf(ChatActivity.OPTION_DELETE), R.string.Delete, R.drawable.msg_delete),
         DETAILS("details", listOf(ChatHelper.OPTION_DETAILS), R.string.InuMessageDetails, R.drawable.msg_info),
         MARK_AS_READ("mark_as_read", listOf(ChatHelper.OPTION_MARK_AS_READ), R.string.InuMarkChatAsRead, R.drawable.msg_markread),
-        EDIT_HISTORY("edit_history", listOf(ChatHelper.OPTION_EDIT_HISTORY), R.string.InuEditHistory, R.drawable.inu_tabler_file_diff),
-        ADD_FILTER("add_filter", listOf(ChatHelper.OPTION_ADD_FILTER), R.string.InuRegexFilterAddFromMessage, R.drawable.inu_tabler_filter),
+        EDIT_HISTORY("edit_history", listOf(ChatHelper.OPTION_EDIT_HISTORY), R.string.InuEditHistory, R.drawable.entiny_backup_reset),
+        ADD_FILTER("add_filter", listOf(ChatHelper.OPTION_ADD_FILTER), R.string.InuRegexFilterAddFromMessage, R.drawable.entiny_regex_filter),
         SET_REMINDER("set_reminder", listOf(ChatHelper.OPTION_SET_REMINDER), R.string.InuSetReminder, R.drawable.msg_notifications),
+        BOOKMARK("bookmark", listOf(ChatHelper.OPTION_BOOKMARK), R.string.InuBookmarkAdd, R.drawable.msg_fave),
         LOCAL_EDIT("local_edit", listOf(ChatHelper.OPTION_LOCAL_EDIT, ChatHelper.OPTION_LOCAL_EDIT_RESET), R.string.InuLocalEditMessage, R.drawable.msg_edit),
-        HIDE_MESSAGE("hide_message", listOf(ChatHelper.OPTION_HIDE_MESSAGE), R.string.InuHideMessage, R.drawable.inu_tabler_eye_off),
+        HIDE_MESSAGE("hide_message", listOf(ChatHelper.OPTION_HIDE_MESSAGE), R.string.InuHideMessage, R.drawable.entiny_eye_off),
+        SELECT("select", listOf(ChatHelper.OPTION_SELECT), R.string.Select, R.drawable.msg_select),
 
         SLOT_REPLY("slot_reply", emptyList(), R.string.Reply, R.drawable.menu_reply, true),
         SLOT_COPY("slot_copy", emptyList(), R.string.Copy, R.drawable.msg_copy, true),
         SLOT_DELETE("slot_delete", emptyList(), R.string.InuMenuSlotDelete, R.drawable.msg_delete, true),
         SLOT_EDIT_FORWARD("slot_edit_forward", emptyList(), R.string.InuMenuSlotEditForward, R.drawable.msg_edit, true);
+
+        override val isFeatureOn: Boolean
+            get() = when (this) {
+                ADD_FILTER -> InuConfig.REGEX_FILTER_ENABLED.value
+                BOOKMARK -> InuConfig.BOOKMARKS_ENABLED.value
+                EDIT_HISTORY -> InuConfig.SAVE_EDITED_MESSAGES.value
+                SELECT -> MessageMenuGestureHelper.opensOnLongPress()
+                else -> true
+            }
 
         companion object {
             private val byOption: Map<Int, Item> by lazy {
@@ -452,23 +530,27 @@ class MessageMenuConfig(key: String) : MenuOrderConfig<MessageMenuConfig.Item>(k
 class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key, Item.entries, OFF_BY_DEFAULT) {
     enum class Item(
         override val key: String,
-        override val labelRes: Int,
-        override val iconRes: Int,
+        override open val labelRes: Int,
+        override open val iconRes: Int,
     ) : MenuOrderItem {
         MY_PROFILE("my_profile", R.string.MyProfile, R.drawable.left_status_profile),
         BOTS("bots", R.string.InuDrawerBots, R.drawable.msg_bot),
         DIVIDER_1("divider_1", R.string.InuMenuDivider, R.drawable.msg_list),
-        COMPOSE("compose", R.string.NewMessageTitle, R.drawable.menu_topic_add),
+        COMPOSE("compose", R.string.NewMessageTitle, R.drawable.msg_topic_create),
+        NEW_CHANNEL("new_channel", R.string.NewChannel, R.drawable.msg_channel),
         CONTACTS("contacts", R.string.Contacts, R.drawable.msg_contacts),
         CALLS("calls", R.string.Calls, R.drawable.msg_calls),
         SAVED_MESSAGES("saved_messages", R.string.SavedMessages, R.drawable.msg_saved),
         RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent),
+        BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
         FEED("feed", R.string.InuFeed, R.drawable.msg_channel),
         ARCHIVE("archive", R.string.ArchivedChats, R.drawable.msg_archive),
         PROXY("proxy", R.string.ProxySettings, R.drawable.outline_shield_check),
+        NIGHT_MODE("night_mode", R.string.InuDrawerMenuNightMode, R.drawable.menu_night_mode_24),
         GHOST_MODE("ghost_mode", R.string.InuGhostMode, R.drawable.inu_ghost),
-        SETTINGS("settings", R.string.Settings, R.drawable.msg_settings),
+        SETTINGS("settings", R.string.Settings, R.drawable.msg_settings_old),
         ENTINY_SETTINGS("entiny_settings", R.string.InuSettings, R.drawable.icon_settings_inu),
+        PLUGIN_SETTINGS("plugin_settings", R.string.InuPlugins, R.drawable.msg_customize),
         RESTART_APP("restart_app", R.string.InuRestartApp, R.drawable.msg_retry),
         DIVIDER_2("divider_2", R.string.InuMenuDivider, R.drawable.msg_list),
         DIVIDER_3("divider_3", R.string.InuMenuDivider, R.drawable.msg_list),
@@ -479,6 +561,14 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         DIVIDER_8("divider_8", R.string.InuMenuDivider, R.drawable.msg_list);
 
         val isDivider: Boolean get() = key.startsWith("divider_")
+
+        override val isFeatureOn: Boolean
+            get() = when (this) {
+                BOOKMARKS -> InuConfig.BOOKMARKS_ENABLED.value
+                RECENT_CHATS -> InuConfig.RECENT_CHATS_ENABLED.value
+                NIGHT_MODE -> InuConfig.DRAWER_BOTTOM_ACCOUNTS.value
+                else -> true
+            }
 
         companion object {
             private val byKey: Map<String, Item> by lazy { entries.associateBy { it.key } }
@@ -504,7 +594,9 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         private val OFF_BY_DEFAULT = setOf(
             Item.RECENT_CHATS,
             Item.ENTINY_SETTINGS,
+            Item.PLUGIN_SETTINGS,
             Item.RESTART_APP,
+            Item.NEW_CHANNEL,
             Item.DIVIDER_2,
             Item.DIVIDER_3,
             Item.DIVIDER_4,

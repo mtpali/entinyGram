@@ -1,0 +1,24 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index f9908bd29a..56cc08c4fe 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -4580,6 +4580,19 @@
+             return;
+         }
+ 
++        ArrayList<TLRPC.MessageEntity> inu_replyEntities = entities != null ? entities : new ArrayList<>();
++        String inu_replyPrefix = desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.restrictedReplyPrefix(currentAccount, replyQuote, peer, inu_replyEntities);
++        if (inu_replyPrefix != null) {
++            entities = inu_replyEntities;
++            if (message != null) {
++                message = inu_replyPrefix + message;
++            } else if (caption != null) {
++                caption = inu_replyPrefix + caption;
++            }
++            replyToMsg = null;
++            replyQuote = null;
++        }
++
+         if (replyQuote != null && replyQuote.message != null && replyToMsg != null) {
+             replyToMsg = replyQuote.message;
+         }

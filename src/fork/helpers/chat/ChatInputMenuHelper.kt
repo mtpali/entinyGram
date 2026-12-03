@@ -37,13 +37,15 @@ object ChatInputMenuHelper {
         val container = enterView.messageEditTextContainer ?: return
         val context = enterView.context ?: return
         val theme = enterView.parentFragment?.resourceProvider
+        val height = ChatActivityEnterView.DEFAULT_HEIGHT
+        val selectorColor = Theme.getColor(Theme.key_listSelector, theme)
 
         val button = ImageView(context).apply {
             tag = MENU_BUTTON_TAG
             scaleType = ImageView.ScaleType.CENTER
             setImageResource(R.drawable.ic_ab_other)
             contentDescription = LocaleController.getString(R.string.AccDescrMoreOptions)
-            background = NonIslandHelper.createInputButtonSelector(Theme.getColor(Theme.key_listSelector, theme))
+            background = NonIslandHelper.createInputButtonSelector(selectorColor)
             setColorFilter(PorterDuffColorFilter(Theme.getColor(Theme.key_glass_defaultIcon, theme), PorterDuff.Mode.SRC_IN))
             visibility = View.GONE
             ScaleStateListAnimator.apply(this)
@@ -129,7 +131,7 @@ object ChatInputMenuHelper {
     fun addPreviewTranslateItem(enterView: ChatActivityEnterView, options: ItemOptions) {
         if (!InuConfig.TRANSLATE_IN_SEND_PREVIEW.value) return
         if (TextUtils.isEmpty(enterView.fieldText)) return
-        val toLang = TranslateHelper.currentTargetLanguage().ifEmpty {
+        val toLang = TranslateHelper.outgoingTargetLanguage().ifEmpty {
             TranslateAlert2.getToLanguage().orEmpty().ifEmpty { "en" }
         }
         options.add(R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage)) {
@@ -155,7 +157,7 @@ object ChatInputMenuHelper {
             }
         }
 
-        val toLang = TranslateHelper.currentTargetLanguage().ifEmpty {
+        val toLang = TranslateHelper.outgoingTargetLanguage().ifEmpty {
             TranslateAlert2.getToLanguage().orEmpty().ifEmpty { "en" }
         }
         val transTitle = "${LocaleController.getString(R.string.TranslateMessage)} (${toLang.uppercase()})"

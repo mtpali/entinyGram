@@ -1,0 +1,22 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+index aabd9711fc..7c764bb466 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+@@ -2631,7 +2631,7 @@
+         fragment.setInMenuMode(false);
+ 
+         try {
+-            AndroidUtilities.setLightStatusBar(parentActivity, Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE || (fragment.hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark()));
++            AndroidUtilities.setLightStatusBar(parentActivity, fragment.isLightStatusBar());
+         } catch (Exception ignore) {}
+     }
+ 
+@@ -2675,7 +2675,7 @@
+         }
+ 
+         if (previousFragment != null) {
+-            AndroidUtilities.setLightStatusBar(parentActivity, Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE || (previousFragment.hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark()));
++            AndroidUtilities.setLightStatusBar(parentActivity, previousFragment.isLightStatusBar());
+             LayoutContainer temp = containerView;
+             containerView = containerViewBack;
+             containerViewBack = temp;

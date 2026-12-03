@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Fri, 24 Jul 2026 18:25:07 +0400
-Subject: strip mono from DialogCell preview
-
----
- .../src/main/java/org/telegram/ui/Cells/DialogCell.java        | 3 ++-
- 1 file changed, 2 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-index 0000000..0000000 100644
+index 0759ae7885..b708099040 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-@@ -123,6 +123,7 @@ import org.telegram.ui.Components.Text;
+@@ -125,6 +125,7 @@
  import org.telegram.ui.Components.TextStyleSpan;
  import org.telegram.ui.Components.TimerDrawable;
  import org.telegram.ui.Components.TypefaceSpan;
@@ -19,7 +10,7 @@ index 0000000..0000000 100644
  import org.telegram.ui.Components.URLSpanNoUnderline;
  import org.telegram.ui.Components.URLSpanNoUnderlineBold;
  import org.telegram.ui.Components.VectorAvatarThumbDrawable;
-@@ -2775,7 +2776,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -2839,7 +2840,7 @@
              if (messageString instanceof Spannable) {
                  Spannable messageStringSpannable = (Spannable) messageString;
                  for (Object span : messageStringSpannable.getSpans(0, messageStringSpannable.length(), Object.class)) {

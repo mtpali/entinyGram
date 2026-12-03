@@ -1,44 +1,89 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Sat, 16 May 2026 16:08:00 +0400
-Subject: faster upload&download by tweaking chunk size params
-
----
- .../main/java/org/telegram/messenger/FileLoadOperation.java    | 2 +-
- .../main/java/org/telegram/messenger/FileUploadOperation.java  | 3 ++-
- 2 files changed, 3 insertions(+), 2 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java
-index 0000000..0000000 100644
+index 1ab09faf4f..5349cffa70 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java
-@@ -299,7 +299,7 @@ public class FileLoadOperation {
+@@ -299,7 +299,7 @@
      }
  
      private void updateParams() {
--        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams) && !forceSmallChunk) {
-+        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || desu.inugram.InuConfig.FASTER_DOWNLOADS.getValue()) && !forceSmallChunk) {
+-        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()) && !forceSmallChunk) {
++        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get() || desu.inugram.InuConfig.FASTER_DOWNLOADS.getValue()) && !forceSmallChunk) {
              downloadChunkSizeBig = 1024 * 512;
              maxDownloadRequests = 8;
              maxDownloadRequestsBig = 8;
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java
-index 0000000..0000000 100644
+index fd34edeba8..d5afbc70db 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java
-@@ -38,6 +38,7 @@ public class FileUploadOperation {
-     private boolean nextPartFirst;
-     private int operationGuid;
-     private static final int minUploadChunkSize = 128;
-+    private static final int minUploadChunkSizeBoost = 512;
-     private static final int minUploadChunkSlowNetworkSize = 32;
-     private static final int initialRequestsCount = 8;
-     private static final int initialRequestsSlowNetworkCount = 1;
-@@ -309,7 +310,7 @@ public class FileUploadOperation {
+@@ -11,6 +11,7 @@
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
+ import android.content.SharedPreferences;
++import android.os.SystemClock;
+ import android.util.Log;
+ import android.util.SparseArray;
+ import android.util.SparseIntArray;
+@@ -27,6 +28,8 @@
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ 
++import desu.inugram.helpers.media.UploadPacing;
++
+ public class FileUploadOperation {
+ 
+     private static class UploadCachedResult {
+@@ -48,6 +51,7 @@
+     private static final int maxUploadingSlowNetworkKBytes = 32;
+ 
+     private int maxRequestsCount;
++    private UploadPacing inu_uploadPacing;
+     private int uploadConnectionsCount = 4;
+     private final int[] uploadRequestsPerConnection = new int[ConnectionsManager.UploadConnectionsCountPremium];
+     private int uploadChunkSize = 64 * 1024;
+@@ -328,7 +332,8 @@
                  if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
-                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
+                     maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFilePartsPremium.get();
                  }
--                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
-+                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : (desu.inugram.InuConfig.FASTER_UPLOADS.getValue() ? minUploadChunkSizeBoost : minUploadChunkSize), (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
++                boolean fasterUploads = desu.inugram.InuConfig.FASTER_UPLOADS.getValue();
++                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile || fasterUploads ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                  if (1024 % uploadChunkSize != 0) {
                      int chunkSize = 64;
                      while (uploadChunkSize > chunkSize) {
+@@ -337,6 +342,7 @@
+                     uploadChunkSize = chunkSize;
+                 }
+                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
++                inu_uploadPacing = !slowNetwork && fasterUploads ? new UploadPacing(maxRequestsCount) : null;
+                 // TDLib uploads premium files over 8 sessions.
+                 uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
+ 
+@@ -477,6 +483,9 @@
+                 }
+             }
+ 
++            if (inu_uploadPacing != null && currentUploadRequetsCount >= inu_uploadPacing.getLimit()) {
++                return;
++            }
+             if (estimatedSize != 0) {
+                 if (readBytesCount + uploadChunkSize > availableSize) {
+                     return;
+@@ -577,7 +586,7 @@
+         }
+         final int requestConnectionNum = connectionType >> 16;
+         uploadRequestsPerConnection[requestConnectionNum]++;
+-        long time = System.currentTimeMillis();
++        final long sentAt = inu_uploadPacing != null ? SystemClock.elapsedRealtime() : 0;
+         int[] requestToken = new int[1];
+         requestToken[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(finalRequest, (response, error) -> {
+             if (currentOperationGuid != operationGuid) {
+@@ -610,6 +619,9 @@
+                 if (state != 1) {
+                     return;
+                 }
++                if (inu_uploadPacing != null && currentRequestBytes == uploadChunkSize) {
++                    inu_uploadPacing.onPartUploaded(requestNumFinal, requestNum, SystemClock.elapsedRealtime() - sentAt);
++                }
+                 uploadedBytesCount += currentRequestBytes;
+                 long size;
+                 if (estimatedSize != 0) {

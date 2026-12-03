@@ -1,41 +1,29 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Fri, 9 Oct 2026 02:45:43 +0200
-Subject: customizable edit date mode (send date vs edit date)
-
----
- .../main/java/org/telegram/ui/Cells/ChatMessageCell.java   | 7 ++++---
- .../org/telegram/ui/Components/MessagePrivateSeenView.java | 4 ++--
- 2 files changed, 6 insertions(+), 5 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-index 0000000..0000000 100644
+index 3388600553..6ec76c1590 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-@@ -18537,14 +18537,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
-         } else if (currentMessageObject.isRepostPreview) {
-             timeString = LocaleController.formatSmallDateChat(messageObject.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (messageObject.messageOwner.date) * 1000);
+@@ -15662,13 +15662,13 @@
+         } else if (current.isRepostPreview) {
+             return LocaleController.formatSmallDateChat(message.messageOwner.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
          } else if (edited) {
--            if (desu.inugram.InuConfig.COMPACT_EDITED.getValue()) {
-+            final boolean inu_useEditDate = desu.inugram.helpers.chat.ChatHelper.shouldUseEditedDate(currentAccount);
-+            if (desu.inugram.InuConfig.COMPACT_EDITED.getValue() && !inu_useEditDate) {
-                 timeString = LocaleController.getInstance().getFormatterDay().format((long) (messageObject.messageOwner.date) * 1000);
--            } else if (AppGlobalConfig.getInstance(currentAccount).messagePrimaryEditedDate.get()) {
-+            } else if (inu_useEditDate) {
-                 int editDate = currentMessagesGroup != null ? currentMessagesGroup.getMaxEditDate() : messageObject.messageOwner.edit_date;
-                 if (editDate == 0 && currentMessageObject.isEditing()) {
-                     editDate = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+-            if (AppGlobalConfig.getInstance(current.currentAccount).messagePrimaryEditedDate.get()) {
++            if (desu.inugram.helpers.chat.ChatHelper.shouldUseEditedDate(current.currentAccount)) {
+                 if (editDate == 0 && current.isEditing()) {
+                     editDate = ConnectionsManager.getInstance(current.currentAccount).getCurrentTime();
                  }
--                timeString = LocaleController.formatPmEditedDate(editDate);
-+                timeString = desu.inugram.InuConfig.COMPACT_EDITED.getValue() ? LocaleController.formatDateAudio(editDate, true) : LocaleController.formatPmEditedDate(editDate);
-             } else {
-                 timeString = ((desu.inugram.InuConfig.COMPACT_EDITED.getValue() ? "" : getString(R.string.EditedMessage) + " ") + LocaleController.getInstance().getFormatterDay().format((long) (messageObject.messageOwner.date) * 1000));
+-                return LocaleController.formatPmEditedDate(editDate);
++                return desu.inugram.InuConfig.COMPACT_EDITED.getValue() ? LocaleController.formatDateAudio(editDate, true) : LocaleController.formatPmEditedDate(editDate);
              }
+-            return getString(R.string.EditedMessage) + " " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
++            return (desu.inugram.InuConfig.COMPACT_EDITED.getValue() ? "" : getString(R.string.EditedMessage) + " ") + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+         } else if (current.isSaved && current.messageOwner.fwd_from != null && (current.messageOwner.fwd_from.date != 0 || current.messageOwner.fwd_from.saved_date != 0)
+                 // A widget keeps its time alone in Saved Messages: the pill over its corner stays short.
+                 && !(MessageObject.getMedia(current.messageOwner) instanceof TLRPC.TL_messageMediaWidget)) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePrivateSeenView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePrivateSeenView.java
-index 0000000..0000000 100644
+index 6fd1e6fa8b..df0872a9a3 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePrivateSeenView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePrivateSeenView.java
-@@ -88,7 +88,7 @@ public class MessagePrivateSeenView extends FrameLayout {
+@@ -90,7 +90,7 @@
          addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.LEFT | Gravity.CENTER_VERTICAL, 11, 0, 0, 0));
          int icon;
          if (type == TYPE_EDIT) {
@@ -44,7 +32,7 @@ index 0000000..0000000 100644
                  R.drawable.outline_message_time_24:
                  R.drawable.menu_edited_stamp;
          } else if (type == TYPE_FORWARD) {
-@@ -135,7 +135,7 @@ public class MessagePrivateSeenView extends FrameLayout {
+@@ -137,7 +137,7 @@
              valueLayout.setAlpha(1f);
              loadingView.setAlpha(0f);
              premiumTextView.setVisibility(View.GONE);

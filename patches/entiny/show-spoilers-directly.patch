@@ -1,0 +1,55 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index 97e551d256..e395dbc2f3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -653,6 +653,14 @@
+     }
+ 
+     public boolean hasMediaSpoilers() {
++        // InuConfig.SHOW_SPOILERS_DIRECTLY also covers media spoilers (photos, videos, round
++        // videos) everywhere hasMediaSpoilers() is checked -- channels included, since
++        // ChatMessageCell uses this single choke point for all of them. Sensitive-content
++        // blurring is intentionally left alone; this toggle is a convenience skip, not a content
++        // policy bypass.
++        if (desu.inugram.InuConfig.SHOW_SPOILERS_DIRECTLY.getValue()) {
++            return isHiddenSensitive();
++        }
+         return !isRepostPreview && (messageOwner.media != null && messageOwner.media.spoiler || needDrawBluredPreview() || desu.inugram.helpers.chat.BlockedMessagesHelper.shouldSpoil(this)) || isHiddenSensitive();
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
+index 1a9e84978e..beeb8b4db8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilerEffect.java
+@@ -643,12 +643,18 @@
+      * @param spoilers     Spoilers list to populate
+      */
+     public static void addSpoilers(@Nullable View v, Layout textLayout, @Nullable Stack<SpoilerEffect> spoilersPool, List<SpoilerEffect> spoilers) {
++        if (desu.inugram.InuConfig.SHOW_SPOILERS_DIRECTLY.getValue()) {
++            return;
++        }
+         if (textLayout.getText() instanceof Spanned) {
+             addSpoilers(v, textLayout, (Spanned) textLayout.getText(), spoilersPool, spoilers);
+         }
+     }
+ 
+     public static void addSpoilers(@Nullable View v, Layout textLayout, int left, int right, @Nullable Stack<SpoilerEffect> spoilersPool, List<SpoilerEffect> spoilers) {
++        if (desu.inugram.InuConfig.SHOW_SPOILERS_DIRECTLY.getValue()) {
++            return;
++        }
+         if (textLayout.getText() instanceof Spanned) {
+             addSpoilers(v, textLayout, left, right, (Spanned) textLayout.getText(), spoilersPool, spoilers, null);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilersTextView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilersTextView.java
+index 27260a36ec..4b4c6593dc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilersTextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/spoilers/SpoilersTextView.java
+@@ -217,7 +217,7 @@
+         revealGeneration++;
+         revealPending = false;
+         revealInProgress = false;
+-        isSpoilersRevealed = false;
++        isSpoilersRevealed = desu.inugram.InuConfig.SHOW_SPOILERS_DIRECTLY.getValue();
+         super.setText(text, type);
+     }
+ 

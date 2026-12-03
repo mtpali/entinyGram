@@ -6,7 +6,6 @@ import android.util.Base64
 import androidx.core.content.edit
 import desu.inugram.ui.settings.PasscodeSettingsActivity
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.UserConfig
@@ -141,7 +140,8 @@ object PasscodeHelper {
 
             else -> return false
         }
-        if (host != "inusettings" || key.isNullOrEmpty() || key != getSettingsKey()) return false
+        if (!host.equals("entinySettings", ignoreCase = true) && !host.equals("inusettings", ignoreCase = true)) return false
+        if (key.isNullOrEmpty() || key != getSettingsKey()) return false
         activity.actionBarLayout.presentFragment(PasscodeSettingsActivity())
         return true
     }

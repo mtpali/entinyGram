@@ -2,26 +2,48 @@ package desu.inugram.helpers.dialogs
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.util.Pair
-import android.view.View
 import androidx.core.content.edit
 import androidx.core.graphics.withSave
 import desu.inugram.InuConfig
+import org.telegram.messenger.AccountInstance
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.ChatObject
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.MessagesStorage
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.TLRPC
+import org.telegram.ui.ActionBar.BaseFragment
+import org.telegram.ui.ChatActivity
+import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.FilterTabsView
+import org.telegram.ui.Components.FiltersListBottomSheet
+import org.telegram.ui.Components.Premium.LimitReachedBottomSheet
+import org.telegram.ui.FilterCreateActivity
+import org.telegram.ui.ProfileActivity
 import org.telegram.ui.Stories.recorder.HintView2
 import kotlin.math.ceil
 
 object FolderHelper {
+    @JvmStatic
+    fun canShowTabsAtBottom(): Boolean =
+        !InuConfig.NON_ISLAND_FOLDERS_BAR.value || MainTabsHelper.isMaterial || MainTabsHelper.isHidden
+
+    @JvmStatic
+    fun shouldShowTabsAtBottom(): Boolean = InuConfig.FOLDER_TABS_AT_BOTTOM.value && canShowTabsAtBottom()
+
+    @JvmStatic
+    fun isFolderLimitReached(account: Int): Boolean {
+        val controller = MessagesController.getInstance(account)
+        val count = controller.dialogFilters.size
+        return count - 1 >= controller.config.dialogFiltersLimitDefault.get() && !UserConfig.getInstance(account).isPremium ||
+            count >= controller.config.dialogFiltersLimitPremium.get()
+    }
+
     private val folderIcons = mapOf(
         "\uD83D\uDC31" to R.drawable.filter_cat,
         "\uD83D\uDCD5" to R.drawable.filter_book,
@@ -60,8 +82,86 @@ object FolderHelper {
     @JvmStatic
     fun getIconChoices(): List<Pair<String, Int>> = folderIcons.entries.map { Pair(it.key, it.value) }
 
-    private fun getIconSize(): Int {
-        return if (isIconsOnly()) 28 else 24
+    @JvmStatic
+    fun canSuggestJoinFolder(account: Int, chatId: Long, fragment: BaseFragment?): Boolean {
+        if (fragment == null || !canSuggestOn(fragment, account)) return false
+        val controller = fragment.messagesController
+        if (controller.getChat(chatId) == null) return false
+        val accountInstance = AccountInstance.getInstance(account)
+        val dialog = joinedDialog(controller, chatId)
+        return controller.dialogFilters.any { !it.isDefault && !it.includesDialog(accountInstance, -chatId, dialog) }
+    }
+
+    @JvmStatic
+    fun suggestJoinFolder(account: Int, chatId: Long, fragment: BaseFragment?): Boolean {
+        if (fragment == null || !canSuggestJoinFolder(account, chatId, fragment)) return false
+        showJoinSuggestion(fragment, account, fragment.messagesController.getChat(chatId))
+        return true
+    }
+
+    private fun canSuggestOn(fragment: BaseFragment, account: Int): Boolean =
+        InuConfig.SUGGEST_FOLDER_AFTER_JOIN.value &&
+            (fragment is ChatActivity || fragment is ProfileActivity) && UserConfig.selectedAccount == account &&
+            fragment.isLastFragment && !fragment.isPaused && !fragment.isFinished && !fragment.isInPreviewMode
+
+    // a creator rejoining an empty channel gets no join service message, so the dialog row may not exist yet
+    private fun joinedDialog(controller: MessagesController, chatId: Long): TLRPC.Dialog =
+        controller.dialogs_dict[-chatId] ?: TLRPC.TL_dialog().apply {
+            id = -chatId
+            peer = controller.getPeer(id)
+        }
+
+    private fun showJoinSuggestion(fragment: BaseFragment, account: Int, chat: TLRPC.Chat) {
+        val text = if (ChatObject.isChannelAndNotMegaGroup(chat)) {
+            R.string.InuAddChannelToFolderSuggestion
+        } else {
+            R.string.InuAddGroupToFolderSuggestion
+        }
+        BulletinFactory.of(fragment).createSimpleBulletin(
+            R.raw.folder_in, getString(text), getString(R.string.FilterChoose), 3000,
+        ) {
+            showJoinFolderPicker(fragment, account, chat.id)
+        }.show()
+    }
+
+    private fun showJoinFolderPicker(fragment: BaseFragment, account: Int, chatId: Long) {
+        if (!canSuggestOn(fragment, account)) return
+        val controller = fragment.messagesController
+        if (ChatObject.isNotInChat(controller.getChat(chatId))) return
+        val sheet = FiltersListBottomSheet(fragment, arrayListOf(-chatId), joinedDialog(controller, chatId))
+        sheet.setDelegate { filter, checked ->
+            if (filter == null) {
+                fragment.presentFragment(FilterCreateActivity(null, arrayListOf(-chatId)))
+            } else {
+                toggleJoinedChat(fragment, filter, chatId, checked)
+            }
+        }
+        fragment.showDialog(sheet)
+    }
+
+    private fun toggleJoinedChat(fragment: BaseFragment, filter: MessagesController.DialogFilter, chatId: Long, checked: Boolean) {
+        val alwaysShow = ArrayList(filter.alwaysShow)
+        val neverShow = ArrayList(filter.neverShow)
+        val targetDialogs = if (checked) neverShow else alwaysShow
+        val sourceDialogs = if (checked) alwaysShow else neverShow
+        sourceDialogs.remove(-chatId)
+        if (!targetDialogs.contains(-chatId)) targetDialogs.add(-chatId)
+        val controller = fragment.messagesController
+        val limit = if (fragment.userConfig.isPremium) controller.config.dialogFiltersChatsLimitPremium.get() else controller.config.dialogFiltersChatsLimitDefault.get()
+        if (targetDialogs.size > limit) {
+            // show() instead of fragment.showDialog(), which would dismiss the open folder picker
+            LimitReachedBottomSheet(fragment, fragment.parentActivity, LimitReachedBottomSheet.TYPE_CHATS_IN_FOLDER, fragment.currentAccount, fragment.resourceProvider).show()
+            return
+        }
+        if (checked) filter.pinnedDialogs.delete(-chatId)
+        FilterCreateActivity.saveFilterToServer(
+            filter, filter.flags, filter.name, filter.entities, filter.title_noanimate, filter.color,
+            alwaysShow, neverShow, filter.pinnedDialogs, false, false, true, true, false, fragment, null,
+        )
+    }
+
+    private fun getIconSize(mode: Int): Int {
+        return if (isIconsOnly(mode)) 28 else 24
     }
 
     @JvmStatic
@@ -163,39 +263,45 @@ object FolderHelper {
     }
 
     @JvmStatic
-    fun getContentWidth(title: CharSequence?, textPaint: TextPaint): Int {
-        val mode = InuConfig.FOLDERS_DISPLAY_MODE.value;
-        if (mode == InuConfig.FoldersDisplayModeItem.ICONS_ONLY) return AndroidUtilities.dp(getIconSize().toFloat())
+    fun getContentWidth(mode: Int, title: CharSequence?, textPaint: TextPaint): Int {
+        if (mode == InuConfig.FoldersDisplayModeItem.ICONS_ONLY) return AndroidUtilities.dp(getIconSize(mode).toFloat())
 
         var w = ceil(HintView2.measureCorrectly(title, textPaint)).toInt();
-        if (mode == InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) w += AndroidUtilities.dp((getIconSize() + ICON_GAP).toFloat());
+        if (mode == InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) w += AndroidUtilities.dp((getIconSize(mode) + ICON_GAP).toFloat());
 
         return w
     }
 
     @JvmStatic
-    fun needIcons(): Boolean {
-        return InuConfig.FOLDERS_DISPLAY_MODE.value != InuConfig.FoldersDisplayModeItem.TITLES
+    fun getDisplayMode(folderTabs: Boolean): Int {
+        return if (folderTabs) InuConfig.FOLDERS_DISPLAY_MODE.value else InuConfig.FoldersDisplayModeItem.TITLES
     }
 
     @JvmStatic
-    fun isIconsOnly(): Boolean {
-        return InuConfig.FOLDERS_DISPLAY_MODE.value == InuConfig.FoldersDisplayModeItem.ICONS_ONLY
+    @JvmOverloads
+    fun needIcons(mode: Int = getDisplayMode(true)): Boolean {
+        return mode != InuConfig.FoldersDisplayModeItem.TITLES
     }
 
     @JvmStatic
-    fun isTitleOnly(): Boolean {
-        return InuConfig.FOLDERS_DISPLAY_MODE.value == InuConfig.FoldersDisplayModeItem.TITLES
+    fun isIconsOnly(mode: Int): Boolean {
+        return mode == InuConfig.FoldersDisplayModeItem.ICONS_ONLY
     }
 
     @JvmStatic
-    fun getTextXOffset(): Float {
-        if (InuConfig.FOLDERS_DISPLAY_MODE.value != InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) return 0f
-        return AndroidUtilities.dp((getIconSize() + ICON_GAP).toFloat()).toFloat()
+    fun isTitleOnly(mode: Int): Boolean {
+        return mode == InuConfig.FoldersDisplayModeItem.TITLES
+    }
+
+    @JvmStatic
+    fun getTextXOffset(mode: Int): Float {
+        if (mode != InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) return 0f
+        return AndroidUtilities.dp((getIconSize(mode) + ICON_GAP).toFloat()).toFloat()
     }
 
     @JvmStatic
     fun drawTabIcon(
+        mode: Int,
         canvas: Canvas,
         icon: Drawable?,
         colorFilter: ColorFilter?,
@@ -203,9 +309,9 @@ object FolderHelper {
         viewWidth: Int,
         viewHeight: Int
     ) {
-        if (icon == null || !needIcons()) return
+        if (icon == null || !needIcons(mode)) return
 
-        val iconPx = AndroidUtilities.dp(getIconSize().toFloat())
+        val iconPx = AndroidUtilities.dp(getIconSize(mode).toFloat())
         icon.colorFilter = colorFilter
         icon.setBounds(0, 0, iconPx, iconPx)
         canvas.withSave {
@@ -215,10 +321,15 @@ object FolderHelper {
     }
 
     @JvmStatic
-    fun getTabPadding(): Float {
-        if (isIconsOnly()) return 16f
+    fun getTabPadding(mode: Int): Float {
+        if (isIconsOnly(mode)) return 16f
         return FilterTabsView.TAB_PADDING_WIDTH
     }
+
+    // entiny: tab width is measured before the tab joins the strip, so the default tab cannot be resolved via the view yet
+    @JvmStatic
+    fun isDefaultFilterTab(filters: List<MessagesController.DialogFilter>, tabId: Int): Boolean =
+        tabId >= 0 && tabId < filters.size && filters[tabId].isDefault
 
     @JvmStatic
     fun shouldSkipDefaultTab(totalFilters: Int): Boolean {
@@ -294,9 +405,10 @@ object FolderHelper {
     }
 
     @JvmStatic
-    fun getTabInternalPadding(): Float {
-        if (isIconsOnly()) return FilterTabsView.TAB_INTERNAL_PADDING / 2f
-        if (InuConfig.FOLDERS_DISPLAY_MODE.value == InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) return 8f
+    @JvmOverloads
+    fun getTabInternalPadding(mode: Int = getDisplayMode(true)): Float {
+        if (isIconsOnly(mode)) return FilterTabsView.TAB_INTERNAL_PADDING / 2f
+        if (mode == InuConfig.FoldersDisplayModeItem.TITLES_AND_ICONS) return 8f
         return FilterTabsView.TAB_INTERNAL_PADDING
     }
 
@@ -308,32 +420,10 @@ object FolderHelper {
     const val TAB_BAR_BOTTOM_MARGIN_DP = 6
 
     @JvmStatic
-    fun atBottom(): Boolean = InuConfig.FOLDERS_AT_BOTTOM.value
+    fun atBottom(): Boolean = shouldShowTabsAtBottom()
 
     @JvmStatic
     fun bottomReservedHeightDp(): Int = getTabBarHeightDp() + TAB_BAR_BOTTOM_MARGIN_DP
-
-    @JvmStatic
-    @JvmOverloads
-    fun bottomTabsTranslationY(
-        navigationBarHeight: Int,
-        additionFloatingButtonOffset: Int,
-        additionalFloatingTranslation: Float = 0f,
-        floatingButtonPanOffset: Float = 0f
-    ): Float {
-        val baseOffset = additionFloatingButtonOffset - AndroidUtilities.dp(bottomReservedHeightDp().toFloat())
-        return -navigationBarHeight - baseOffset - floatingButtonPanOffset
-    }
-
-    @JvmStatic
-    fun extendBottomBlur(zone: RectF, tabs: View?, hasBottomBlur: Boolean, width: Int): Boolean {
-        if (!atBottom() || tabs == null || tabs.visibility != View.VISIBLE || tabs.height == 0) return hasBottomBlur
-        val top = tabs.y
-        val bottom = tabs.y + tabs.height
-        if (hasBottomBlur) zone.set(zone.left, minOf(zone.top, top), zone.right, maxOf(zone.bottom, bottom))
-        else zone.set(0f, top, width.toFloat(), bottom)
-        return true
-    }
 
     // entiny: entering a folder can skip the list rebuild, leaving the tab empty until the next switch
     @JvmStatic

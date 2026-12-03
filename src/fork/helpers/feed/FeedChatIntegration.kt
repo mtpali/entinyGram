@@ -1,8 +1,6 @@
 package desu.inugram.helpers.feed
 
-import android.graphics.RectF
 import androidx.collection.LongSparseArray
-import desu.inugram.helpers.dialogs.MainTabsHelper
 import desu.inugram.InuConfig
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
@@ -22,13 +20,13 @@ import org.telegram.ui.Components.BulletinFactory
 class FeedChatIntegration(
     private val currentAccount: Int,
     private val host: Host,
-    private val restoreDrawerScrollPosition: Boolean,
 ) {
     private var channelsChangedCallback: Runnable? = null
     private var destroyed = false
     private var initialScrollApplied = false
     private var pagedownShownByScroll = false
     private var pendingDividerScroll = false
+    private var pendingHideCategoryId: String? = null
     private var pendingHideDialogId = 0L
     private var pendingInitialScrollRestore: ScrollAnchor? = null
     private var reactionsRefreshScheduled = false
@@ -40,6 +38,7 @@ class FeedChatIntegration(
     private var viewportActive = false
     private var preserveScrollLoadIndex = -1
     private var lastPagedownCount = -1
+    private var lastShownPagedownCount = -1
 
     private val settleAtNewestRunnable = Runnable { settleAtNewestNow() }
 
@@ -92,6 +91,8 @@ class FeedChatIntegration(
         fun reloadFeed()
 
         fun requestOlderFeedPage()
+
+        fun requestNewerFeedPage()
 
         fun restoreScrollAnchor(anchor: ScrollAnchor?)
 
@@ -375,7 +376,13 @@ class FeedChatIntegration(
         }
         pendingHideDialogId = 0L
         val feedController = FeedController.getInstance(currentAccount)
-        FeedConfig.getInstance(currentAccount).setExcluded(dialogId, false)
+        val config = FeedConfig.getInstance(currentAccount)
+        val categoryId = pendingHideCategoryId
+        pendingHideCategoryId = null
+        if (categoryId == null) config.setExcluded(dialogId, false)
+        else config.categories.categories.firstOrNull { it.id == categoryId }?.let {
+            config.categories.save(it.copy(channels = it.channels + dialogId))
+        }
         feedController.markConfigApplied()
         feedController.store.setHidden(dialogId, false)
         reconcileWithStore()
@@ -396,7 +403,12 @@ class FeedChatIntegration(
         }
         if (unreadBelow != lastPagedownCount) {
             lastPagedownCount = unreadBelow
-            host.setPagedownCount(unreadBelow)
+        }
+        // entiny: the badge counts every new post of the feed, not just the ones already scrolled past
+        val shownCount = if (unreadBelow > 0) maxOf(unreadBelow, FeedController.getInstance(currentAccount).getUnreadCount()) else 0
+        if (shownCount != lastShownPagedownCount) {
+            lastShownPagedownCount = shownCount
+            host.setPagedownCount(shownCount)
         }
         if (unreadBelow > 0) {
             pagedownShownByScroll = false
@@ -470,7 +482,10 @@ class FeedChatIntegration(
     fun hideChannelWithUndo(dialogId: Long, title: CharSequence?) {
         val feedConfig = FeedConfig.getInstance(currentAccount)
         val feedController = FeedController.getInstance(currentAccount)
-        feedConfig.setExcluded(dialogId, true)
+        val category = feedConfig.categories.selected
+        pendingHideCategoryId = category?.id
+        if (category == null) feedConfig.setExcluded(dialogId, true)
+        else feedConfig.categories.save(category.copy(channels = category.channels - dialogId))
         feedController.markConfigApplied()
         feedController.store.setHidden(dialogId, true)
         pendingHideDialogId = dialogId
@@ -530,6 +545,7 @@ class FeedChatIntegration(
 
     fun onFeedExclusionsChanged() {
         lastPagedownCount = -1
+        lastShownPagedownCount = -1
         updatePagedownCounter()
         NotificationCenter.getInstance(currentAccount).postNotificationName(
             NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE
@@ -560,6 +576,21 @@ class FeedChatIntegration(
         host.notifyMessageRemoved(dividerIndex)
     }
 
+    fun onLoadFailed(loadIndex: Int, newer: Boolean) {
+        consumePreserveScrollLoad(loadIndex)
+        if (destroyed || host.getFragment().isPaused()) return
+        host.showEmptyFeedState()
+        BulletinFactory.of(host.getFragment()).createSimpleBulletin(
+            R.raw.error, LocaleController.getString(R.string.ErrorOccurred), LocaleController.getString(R.string.Retry)
+        ) {
+            if (!destroyed) {
+                if (!hasMaterializedPostRows()) host.reloadFeed()
+                else if (newer) host.requestNewerFeedPage()
+                else host.requestOlderFeedPage()
+            }
+        }.show()
+    }
+
     fun onMessagesLoaded() {
         if (host.getFragment().isPaused() || !host.isListReady() || !hasMaterializedPostRows()) {
             return
@@ -571,7 +602,7 @@ class FeedChatIntegration(
 
         val feedController = FeedController.getInstance(currentAccount)
         val initialUnreadScroll = feedController.consumeInitialUnreadScroll()
-        val savedPosition = if (restoreDrawerScrollPosition) feedController.drawerScrollPosition else null
+        val savedPosition = feedController.savedScrollPosition
         val savedRow = if (savedPosition != null) feedController.getMessage(savedPosition.dialogId, savedPosition.messageId) else null
 
         if (savedRow == null || !host.getMessages().contains(savedRow)) {
@@ -606,6 +637,7 @@ class FeedChatIntegration(
             host.restoreScrollAnchor(anchor)
         }
         lastPagedownCount = -1
+        lastShownPagedownCount = -1
         updatePagedownCounter()
         host.invalidateVisiblePart()
     }
@@ -657,15 +689,6 @@ class FeedChatIntegration(
         }
     }
 
-    fun addTabsGlassPosition(positions: MutableList<RectF>, index: Int, width: Int, height: Int): Int {
-        if (MainTabsHelper.isHidden) return 0
-        val rect = if (index < positions.size) positions[index] else RectF().also { positions.add(it) }
-        val tabs = AndroidUtilities.dp(MainTabsHelper.mainTabsHeightWithMargins.toFloat())
-        rect.set(0f, (height - tabs).toFloat(), width.toFloat(), height.toFloat())
-        rect.inset(0f, -AndroidUtilities.dp(48f).toFloat())
-        return 1
-    }
-
     fun onVisiblePartInvalidated() {
         if (!viewportActive || host.getFragment().isPaused()) {
             return
@@ -674,6 +697,10 @@ class FeedChatIntegration(
         if (restore != null) {
             host.restoreScrollAnchor(restore)
             pendingInitialScrollRestore = null
+        } else if (initialScrollApplied && !pendingDividerScroll && FeedController.getInstance(currentAccount).canPageNewer() &&
+            host.getDistanceToNewerPx() <= NEAR_NEWEST_THRESHOLD
+        ) {
+            host.requestNewerFeedPage()
         }
         maybeScrollToDivider()
         updatePagedownCounter()
@@ -812,6 +839,7 @@ class FeedChatIntegration(
         preserveScrollLoadIndex = -1
         unreadDivider = null
         lastPagedownCount = -1
+        lastShownPagedownCount = -1
         pagedownShownByScroll = false
         totalScrollDy = 0
         pendingHideDialogId = 0L
@@ -822,10 +850,11 @@ class FeedChatIntegration(
     }
 
     fun saveDrawerScrollPosition() {
+        if (!initialScrollApplied || hasPendingInitialPosition()) return
         val anchor = host.captureScrollAnchor()
         val row = anchor?.row ?: return
         FeedController.getInstance(currentAccount)
-            .saveDrawerScrollPosition(row.dialogId, row.realId, anchor.offsetTop)
+            .saveScrollPosition(row.dialogId, row.realId, anchor.offsetTop)
     }
 
     fun scrollToUnreadDividerIfAbove(): Boolean {
@@ -859,6 +888,7 @@ class FeedChatIntegration(
         if (viewportActive == active) {
             return
         }
+        if (!active) saveDrawerScrollPosition()
         viewportActive = active
         if (active) {
             onHostResumed()
@@ -883,11 +913,7 @@ class FeedChatIntegration(
             return
         }
         val rows = host.getMessages()
-        val lastIndexToMark = if (host.canScrollToNewer()) {
-            minOf(lastVisibleIndex, rows.size - 1)
-        } else {
-            rows.size - 1
-        }
+        val lastIndexToMark = minOf(lastVisibleIndex, rows.size - 1)
         if (lastIndexToMark >= 0) {
             val feedController = FeedController.getInstance(currentAccount)
             for (i in 0..lastIndexToMark) {

@@ -1,29 +1,19 @@
 package desu.inugram.helpers
 
-import android.app.NotificationManager
-import android.os.SystemClock
 import androidx.collection.LongSparseArray
 import androidx.core.content.edit
 import desu.inugram.InuConfig
 import desu.inugram.helpers.chat.BlockedMessagesHelper
 import desu.inugram.helpers.security.PasscodeHelper
-import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.NotificationsController
 import org.telegram.messenger.R
-import org.telegram.messenger.UserConfig
 import java.util.concurrent.ConcurrentHashMap
 
 object NotificationsHelper {
     private val prefs by lazy {
         InuPrefs.of("inugram_notifications")
     }
-
-    @Volatile
-    private var perChatCheckedAt = 0L
-
-    @Volatile
-    private var perChatSlotsLeft = false
 
     @JvmStatic
     fun keepAliveForeground(): Boolean = InuConfig.UNIFIED_PUSH.value || InuConfig.FOREGROUND_PUSH_SERVICE.value
@@ -44,34 +34,28 @@ object NotificationsHelper {
         return BlockedMessagesHelper.shouldHide(messageObject)
     }
 
-    // entiny: stock reads a disabled OS channel back as a mute for the whole chat type or chat
+    /** drops a message already shown, like a push the full message or an edit now hides */
     @JvmStatic
-    fun syncSystemChannelMute(): Boolean = InuConfig.NOTIF_CHANNEL_SYNC.value
-
-    // entiny: per-chat channels are capped by the system, so stop before the slot limit is hit
-    @JvmStatic
-    fun perChatChannelsEnabled(manager: NotificationManager): Boolean {
-        if (!InuConfig.PER_CHAT_NOTIF_CHANNELS.value) return false
-        val now = SystemClock.elapsedRealtime()
-        if (now - perChatCheckedAt > PER_CHAT_RECHECK_MS) {
-            perChatCheckedAt = now
-            perChatSlotsLeft = try {
-                (manager.notificationChannels?.size ?: 0) < MAX_OS_NOTIFICATION_CHANNELS
-            } catch (e: Exception) {
-                false
-            }
-        }
-        return perChatSlotsLeft
+    fun removeFromNotifications(messageObject: MessageObject) {
+        val channelId = messageObject.messageOwner.peer_id.channel_id
+        val ids = LongSparseArray<ArrayList<Int>>()
+        ids.put(if (channelId != 0L) -channelId else 0L, arrayListOf(messageObject.id))
+        NotificationsController.getInstance(messageObject.currentAccount).removeDeletedMessagesFromNotifications(ids, false)
     }
 
+    /**
+     * Stock formats the full notification text from the original text, or from the server's own text for a push.
+     * [filtered] is the text the message shows, with spoilers masked.
+     */
     @JvmStatic
-    fun resetDefaultNotificationChannels() {
-        for (a in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
-            val controller = NotificationsController.getInstance(a)
-            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_GROUP)
-            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_PRIVATE)
-            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_CHANNEL)
-        }
+    fun applyFilteredText(messageObject: MessageObject, text: String?, filtered: String?): String? {
+        val rewrite: String? = null
+        if (text == null || filtered == null || rewrite == null && !BlockedMessagesHelper.shouldSpoil(messageObject)) return text
+        val source = listOfNotNull(messageObject.messageOwner.message, rewrite)
+            .filter { it.isNotEmpty() && it in text }
+            .maxByOrNull { it.length } ?: return text
+        val at = text.lastIndexOf(source)
+        return text.replaceRange(at, at + source.length, filtered)
     }
 
     // Stock's `NotificationsController.wearNotificationsIds` (dialogId -> notification id) is the only record of
@@ -145,6 +129,4 @@ object NotificationsHelper {
         }
     }
 
-    private const val MAX_OS_NOTIFICATION_CHANNELS = 4500
-    private const val PER_CHAT_RECHECK_MS = 60000L
 }

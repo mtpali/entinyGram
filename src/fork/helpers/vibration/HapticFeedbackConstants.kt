@@ -3,7 +3,6 @@ package desu.inugram.helpers.vibration
 import desu.inugram.InuConfig
 import android.view.HapticFeedbackConstants as Android
 
-// entiny: stands in for android.view.HapticFeedbackConstants so every performHapticFeedback call can be silenced from one switch
 object HapticFeedbackConstants {
     private const val NONE = -1
 
@@ -14,6 +13,8 @@ object HapticFeedbackConstants {
     @JvmField var TEXT_HANDLE_MOVE = Android.TEXT_HANDLE_MOVE
     @JvmField var CLOCK_TICK = Android.CLOCK_TICK
     @JvmField var VIRTUAL_KEY = Android.VIRTUAL_KEY
+    @JvmField var CONTEXT_CLICK = Android.CONTEXT_CLICK
+    @JvmField var CONFIRM = Android.CONFIRM
 
     @JvmField val FLAG_IGNORE_GLOBAL_SETTING = Android.FLAG_IGNORE_GLOBAL_SETTING
     @JvmField val FLAG_IGNORE_VIEW_SETTING = Android.FLAG_IGNORE_VIEW_SETTING
@@ -28,5 +29,7 @@ object HapticFeedbackConstants {
         TEXT_HANDLE_MOVE = if (off) NONE else Android.TEXT_HANDLE_MOVE
         CLOCK_TICK = if (off) NONE else Android.CLOCK_TICK
         VIRTUAL_KEY = if (off) NONE else Android.VIRTUAL_KEY
+        CONTEXT_CLICK = if (off) NONE else Android.CONTEXT_CLICK
+        CONFIRM = if (off) NONE else Android.CONFIRM
     }
 }

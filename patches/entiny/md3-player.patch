@@ -1,0 +1,174 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 67c4e6a8ac..a242b01463 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -4148,6 +4148,8 @@
+                         if (Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
+                             audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
+                         }
++                    } else if (desu.inugram.helpers.player.Md3PlayerHelper.enabled() && Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
++                        audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
+                     }
+                 }
+                 if (messageObject.forceSeekTo >= 0) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 6d01627917..04fa00648d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -38795,7 +38795,7 @@
+                     cell.resetPressedLink(-1);
+                 }
+                 if (!messageObject.isVoice()) {
+-                    showDialog(new AudioPlayerAlert(getContext(), themeDelegate));
++                    showDialog(desu.inugram.helpers.player.Md3PlayerHelper.create(getContext(), themeDelegate));
+                 }
+             } else if (str.startsWith("tonaddress:")) {
+                 didPressTonAddress(cell, url, str.substring(11));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+index 1d6e3f367f..b09fefbf18 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+@@ -770,9 +770,9 @@
+                     if (messageObject.isMusic()) {
+                         final Activity activity = AndroidUtilities.findActivity(getContext());
+                         if (activity instanceof LaunchActivity) {
+-                            new AudioPlayerAlert(activity, resourcesProvider).show();
++                            desu.inugram.helpers.player.Md3PlayerHelper.create(activity, resourcesProvider).show();
+                         } else if (AndroidUtilities.isContextSafe(LaunchActivity.instance)) {
+-                            new AudioPlayerAlert(LaunchActivity.instance, resourcesProvider).show();
++                            desu.inugram.helpers.player.Md3PlayerHelper.create(LaunchActivity.instance, resourcesProvider).show();
+                         }
+                     } else {
+                         long dialogId = 0;
+@@ -1200,6 +1200,7 @@
+             }
+         }
+         currentStyle = style;
++        desu.inugram.helpers.player.Md3PlayerHelper.onStyle(this, style == STYLE_AUDIO_PLAYER);
+         frameLayout.setWillNotDraw(currentStyle != STYLE_INACTIVE_GROUP_CALL);
+         if (style != STYLE_INACTIVE_GROUP_CALL) {
+             notifyButtonEnabled = false;
+@@ -1302,7 +1303,7 @@
+                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, (isSideMenued ? 64 : 0) + 36, 0));
+                 createPlaybackSpeedButton();
+                 if (playbackSpeedButton != null) {
+-                    playbackSpeedButton.setVisibility(VISIBLE);
++                    playbackSpeedButton.setVisibility(desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this) ? INVISIBLE : VISIBLE);
+                     playbackSpeedButton.setTag(1);
+                 }
+                 closeButton.setContentDescription(getString(R.string.AccDescrClosePlayer));
+@@ -1636,6 +1637,7 @@
+     float micAmplitude;
+ 
+     public int getStyleHeight() {
++        if (desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this)) return desu.inugram.helpers.player.Md3PlayerHelper.BAR_HEIGHT_DP;
+         return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : 36;
+     }
+ 
+@@ -1859,7 +1861,7 @@
+             }
+         }
+         boolean wasVisible = visible;
+-        if (messageObject == null || messageObject.getId() == 0 || messageObject.isVideo()) {
++        if (messageObject == null || messageObject.getId() == 0 || messageObject.isVideo() || desu.inugram.helpers.player.Md3PlayerHelper.hidesContextPlayer(fragment, messageObject)) {
+             lastMessageObject = null;
+             boolean callAvailable = supportsCalls && VoIPService.getSharedInstance() != null && !VoIPService.getSharedInstance().isHangingUp() && VoIPService.getSharedInstance().getCallState() != VoIPService.STATE_WAITING_INCOMING && !GroupCallPip.isShowing();
+             if (!isPlayingVoice() && !callAvailable && chatActivity != null && !GroupCallPip.isShowing()) {
+@@ -1930,7 +1932,8 @@
+                 return;
+             }
+             int prevStyle = currentStyle;
+-            updateStyle(STYLE_AUDIO_PLAYER);
++            updateStyle(STYLE_AUDIO_PLAYER, desu.inugram.helpers.player.Md3PlayerHelper.barChanged(this));
++            desu.inugram.helpers.player.Md3PlayerHelper.syncBar(this, resourcesProvider);
+             if (create && topPadding == 0) {
+                 setTopPadding(AndroidUtilities.dp2(getStyleHeight()));
+                 if (delegate != null) {
+@@ -2688,7 +2691,7 @@
+         }
+         super.dispatchDraw(canvas);
+ 
+-        if (currentStyle == STYLE_AUDIO_PLAYER) {
++        if (currentStyle == STYLE_AUDIO_PLAYER && !desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this)) {
+             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
+             if (playingMessageObject != null) {
+                 final float left = -dpf2(1);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 0b752b54c1..b2daade2be 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -9185,8 +9185,8 @@
+         }
+     }
+ 
+-    private void updateFloatingButtonOffset() {
+-        final float top = -navigationBarHeight - additionFloatingButtonOffset - additionalFloatingTranslation;
++    public void updateFloatingButtonOffset() {
++        final float top = -navigationBarHeight - additionFloatingButtonOffset - Math.max(additionalFloatingTranslation, desu.inugram.helpers.player.Md3PlayerHelper.miniFabInset(this));
+         final float baseTranslationY = top
+             - floatingButtonPanOffset;
+ 
+@@ -14550,7 +14550,7 @@
+         } else if (communityId != 0) {
+             return navigationBarHeight + dp(12 + 48 + 12);
+         } else {
+-            return navigationBarHeight + additionNavigationBarHeight;
++            return navigationBarHeight + additionNavigationBarHeight + desu.inugram.helpers.player.Md3PlayerHelper.miniListPadding(this);
+         }
+     }
+ 
+@@ -14608,7 +14608,7 @@
+         }
+     }
+ 
+-    private void checkUi_chatListViewPaddingsBottom() {
++    public void checkUi_chatListViewPaddingsBottom() {
+         if (viewPages != null) {
+             final int listPaddingBottom = calculateListViewPaddingBottom();
+             for (int i = 0; i < viewPages.length; i++) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 9975aa2c8e..fe771a1b4e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -3188,7 +3188,7 @@
+             } else if (showPlayer) {
+                 if (!actionBarLayout.getFragmentStack().isEmpty()) {
+                     BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
+-                    fragment.showDialog(new AudioPlayerAlert(this, null));
++                    fragment.showDialog(desu.inugram.helpers.player.Md3PlayerHelper.create(this, null));
+                 }
+                 pushOpened = false;
+             } else if (showLocations) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index cd0d1eeea7..90be3f9e74 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -499,6 +499,7 @@
+         fadeView.setBackground(fadeDrawable);
+ 
+         contentView.addView(fadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
++        desu.inugram.helpers.player.Md3PlayerHelper.attachMini(this, contentView);
+ 
+         tabsViewWrapper = new FrameLayout(context) {
+             @Override
+@@ -1201,6 +1202,7 @@
+     }
+ 
+     private void checkUi_fadeView() {
++        if (viewPager != null && updateLayoutWrapper != null) desu.inugram.helpers.player.Md3PlayerHelper.layoutMini(this, navigationBarHeight, updateLayoutWrapper.isUpdateLayoutVisible(), animatorTabsVisible.getFloatValue(), viewPager.getPositionAnimated());
+         if (viewPager == null || fadeView == null || MainTabsHelper.isHidden()) {
+             return;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index efa3287900..57a1088769 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -3910,7 +3910,7 @@
+                             MediaController.getInstance().playMessage(savedMusicList.list.get(0));
+                         }
+                     }
+-                    showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()), dialog -> {
++                    showDialog(desu.inugram.helpers.player.Md3PlayerHelper.create(getContext(), getResourceProvider()), dialog -> {
+                         if (MediaController.getInstance().currentSavedMusicList == savedMusicList && MediaController.getInstance().inu_isMessagePreparedOnly()) {
+                             MediaController.getInstance().cleanup();
+                         }

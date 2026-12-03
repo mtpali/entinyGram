@@ -1,0 +1,33 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index e8c90c103d..930169074b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8462,6 +8462,7 @@
+                     ArrayList<Object> entries = new ArrayList<>();
+                     entries.add(photoEntry);
+                     AndroidUtilities.runOnUIThread(() -> {
++                        photoEntry.caption = getFieldText();
+                         openPhotoViewerForEdit(entries, file);
+                     });
+                 } catch (Throwable e) {
+@@ -8520,12 +8521,20 @@
+                     sending = true;
+                     boolean updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(info.caption);
+                     SendMessagesHelper.prepareSendingMedia(accountInstance, photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, false, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, parentFragment == null ? 0 : parentFragment.getChatMode(), updateStickersOrder, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, 0, false, 0, getSendMonoForumPeerId(), parentFragment != null ? parentFragment.messageSuggestionParams : null);
++                    setFieldText("");
+                     if (delegate != null) {
+                         delegate.onMessageSend(null, true, scheduleDate, scheduleRepeatPeriod, 0);
+                     }
+                 }
+ 
+                 @Override
++                public void onApplyCaption(CharSequence caption) {
++                    if (!sending) {
++                        setFieldText(caption, true);
++                    }
++                }
++
++                @Override
+                 public void willHidePhotoViewer() {
+                     if (!sending) {
+                         try {

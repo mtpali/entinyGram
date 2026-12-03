@@ -1,0 +1,44 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 5bd77d1dc0..f1ff3178b7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1736,6 +1736,7 @@
+     private final static int chat_menu_search = -1;
+     private final static int chat_menu_options = -2;
+     public final static int clear_history = 15;
++    private final static int inu_add_to_folder = 9101;
+     public final static int delete_chat = 16;
+     public final static int share_contact = 17;
+     private final static int mute = 18;
+@@ -4033,6 +4034,8 @@
+                             BulletinFactory.of(ChatActivity.this).createDownloadBulletin(isMusic ? BulletinFactory.FileType.AUDIOS : BulletinFactory.FileType.UNKNOWNS, count, themeDelegate).show();
+                         }
+                     });
++                } else if (id == inu_add_to_folder) {
++                    desu.inugram.helpers.dialogs.ChatFolderHelper.show(ChatActivity.this);
+                 } else if (id == chat_enc_timer) {
+                     if (getParentActivity() == null) {
+                         return;
+@@ -4655,6 +4658,9 @@
+             if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY) {
+                 headerItem.lazilyAddSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
+             }
++            if (desu.inugram.helpers.dialogs.ChatFolderHelper.canShow(this)) {
++                headerItem.lazilyAddSubItem(inu_add_to_folder, R.drawable.msg_addfolder, LocaleController.getString(R.string.FilterAddTo));
++            }
+             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
+                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,
+                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
+index 8275cbbe12..1ee075be50 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
+@@ -89,7 +89,7 @@
+     private final BaseFragment fragment;
+     private final TLRPC.Dialog inu_dialog;
+ 
+-    public FiltersListBottomSheet(DialogsActivity baseFragment, ArrayList<Long> selectedDialogs) {
++    public FiltersListBottomSheet(BaseFragment baseFragment, ArrayList<Long> selectedDialogs) {
+         this(baseFragment, selectedDialogs, null);
+     }
+ 

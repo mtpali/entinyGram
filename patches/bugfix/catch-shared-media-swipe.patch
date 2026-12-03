@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Sat, 4 Jul 2026 22:52:54 +0400
-Subject: properly handle swipes while switching tabs in shared media panel
-
----
- .../ui/Components/SharedMediaLayout.java      | 70 +++++++++++++++++--
- 1 file changed, 66 insertions(+), 4 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
-index 0000000..0000000 100644
+index aeff5bc810..4c68283993 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
-@@ -1578,6 +1578,7 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -1628,6 +1628,7 @@
      private boolean maybeStartTracking;
      private int startedTrackingX;
      private int startedTrackingY;
@@ -19,16 +10,16 @@ index 0000000..0000000 100644
      private VelocityTracker velocityTracker;
  
      protected boolean isActionModeShowed;
-@@ -5688,7 +5689,7 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -5487,7 +5488,7 @@
          maybeStartTracking = false;
          startedTracking = true;
          onTabScroll(true);
 -        startedTrackingX = (int) ev.getX();
 +        startedTrackingX = (int) (ev.getX() + inu_additionalOffset);
-         actionBar.setEnabled(false);
+         setHeaderEnabled(false);
          scrollSlidingTextTabStrip.setEnabled(false);
          mediaPages[1].selectedType = id;
-@@ -5823,11 +5824,57 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -5614,11 +5615,57 @@
  
      private boolean disableScrolling;
  
@@ -47,7 +38,7 @@ index 0000000..0000000 100644
 +        if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && tabsAnimationInProgress
 +                && !isInPinchToZoomTouchMode
 +                && (profileActivity.getParentLayout() == null || !profileActivity.getParentLayout().checkTransitionAnimation())
-+                && ev.getY() >= dp(48 + 42)) {
++                && ev.getY() >= pagesTabsTop + dp(48 + 42)) {
 +            if (velocityTracker == null) {
 +                velocityTracker = VelocityTracker.obtain();
 +            } else {
@@ -87,10 +78,10 @@ index 0000000..0000000 100644
          if (profileActivity.getParentLayout() != null && !profileActivity.getParentLayout().checkTransitionAnimation() && !checkTabsAnimationInProgress() && !isInPinchToZoomTouchMode) {
              if (ev != null) {
                  if (velocityTracker == null) {
-@@ -5840,13 +5887,14 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -5631,13 +5678,14 @@
                  }
              }
-             if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && ev.getY() >= dp(48 + 42)) {
+             if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && ev.getY() >= pagesTabsTop + dp(48 + 42)) {
 +                inu_additionalOffset = 0;
                  startedTrackingPointerId = ev.getPointerId(0);
                  maybeStartTracking = true;
@@ -103,7 +94,7 @@ index 0000000..0000000 100644
                  int dy = Math.abs((int) ev.getY() - startedTrackingY);
                  if (startedTracking && (animatingForward && dx > 0 || !animatingForward && dx < 0)) {
                      if (!prepareForMoving(ev, dx < 0)) {
-@@ -5857,6 +5905,10 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -5648,6 +5696,10 @@
                          mediaPages[1].setTranslationX(animatingForward ? mediaPages[0].getMeasuredWidth() : -mediaPages[0].getMeasuredWidth());
                          selectTabWithId(mediaPages[1].selectedType, 0);
                          onTabProgress(getTabProgress());
@@ -114,7 +105,7 @@ index 0000000..0000000 100644
                      }
                  }
                  if (maybeStartTracking && !startedTracking) {
-@@ -5922,7 +5974,17 @@ public class SharedMediaLayout extends FrameLayout implements NotificationCenter
+@@ -5713,7 +5765,17 @@
          if (startedTracking) {
              float x = mediaPages[0].getX();
              tabsAnimation = new AnimatorSet();

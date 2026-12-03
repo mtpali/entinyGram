@@ -1,18 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Fri, 17 Jul 2026 21:18:03 +0400
-Subject: system-level transient audio focus when playing videos
-
----
- .../main/java/org/telegram/ui/Components/VideoPlayer.java | 8 ++++++++
- .../src/main/java/org/telegram/ui/PhotoViewer.java        | 1 +
- 2 files changed, 9 insertions(+)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java
-index 0000000..0000000 100644
+index f61ce4746e..f88ab4f709 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java
-@@ -1327,6 +1327,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
+@@ -1335,6 +1335,7 @@
  
      public void releasePlayer(boolean async) {
          activePlayers.remove(playerId);
@@ -20,7 +10,7 @@ index 0000000..0000000 100644
          if (player != null) {
              player.release();
              player = null;
-@@ -1612,6 +1613,12 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
+@@ -1628,6 +1629,12 @@
      }
  
  
@@ -33,7 +23,7 @@ index 0000000..0000000 100644
      private boolean handleAudioFocus = false;
      public void handleAudioFocus(boolean handleAudioFocus) {
          this.handleAudioFocus = handleAudioFocus;
-@@ -1655,6 +1662,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
+@@ -1673,6 +1680,7 @@
      @Override
      public void onPlayerStateChanged(boolean playWhenReady, int playbackState) {
          maybeReportPlayerState();
@@ -42,14 +32,14 @@ index 0000000..0000000 100644
              NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.playerDidStartPlaying, this);
          }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-index 0000000..0000000 100644
+index 01610a8678..7c9aa40ecc 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-@@ -10546,6 +10546,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -10636,6 +10636,7 @@
                      }
                  };
                  videoPlayer.setOnQualityChangeListener(this::updateQualityItems);
 +                videoPlayer.inu_setTransientAudioFocus(SharedConfig.pauseMusicOnMedia && currentMessageObject != null && currentMessageObject.isVideo());
-                 if (PipUtils.checkPermissions(parentActivity) == PipPermissions.PIP_GRANTED_PIP) {
-                     pipSource = new PipSource.Builder(parentActivity, this)
-                         .setTagPrefix("photo-viewer-" + videoPlayer.playerId)
+                 newPlayerCreated = true;
+             }
+             if (videoTextureView != null) {

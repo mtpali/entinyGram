@@ -1,6 +1,9 @@
 package desu.inugram.helpers.chat
 
+import desu.inugram.helpers.archive.ArchiveChatHistory
+import desu.inugram.helpers.archive.ArchiveCache
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -20,13 +23,13 @@ import desu.inugram.helpers.menu.reorderByMenu
 import desu.inugram.helpers.security.GhostHelper
 import desu.inugram.helpers.translate.TranslateHelper
 import desu.inugram.ui.showInputDialog
-import desu.inugram.ui.AyuMessageHistoryActivity
 import desu.inugram.helpers.menu.reorderByKeys
 import java.util.WeakHashMap
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.LocaleController
+import org.telegram.messenger.MediaController
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
@@ -52,7 +55,6 @@ import org.telegram.ui.Components.ChatActivityEnterView
 import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.SharedMediaLayout
-import org.telegram.ui.Components.TranslateAlert2
 import org.telegram.ui.ManageLinksActivity
 import org.telegram.ui.MessageSendPreview
 import org.telegram.ui.RestrictedLanguagesSelectActivity
@@ -60,26 +62,7 @@ import org.telegram.ui.StatisticActivity
 
 object ChatActionsHelper {
     const val ACTION_OPEN_IN_DISCUSSION = 504
-    const val ACTION_SHOW_PINNED_PANEL = 506
     const val ACTION_PINNED_UNPIN_ALL = 507
-    const val ACTION_RECENT_ACTIONS = 513
-    const val ACTION_GO_TO_BEGINNING = 514
-    const val ACTION_GO_TO_MESSAGE = 515
-    const val ACTION_STATISTICS = 517
-    const val ACTION_ADMINISTRATORS = 518
-    const val ACTION_PERMISSIONS = 519
-    const val ACTION_INVITE_LINKS = 520
-    const val ACTION_TYPING_SPOOF = 521
-    const val ACTION_REGEX_CHAT_FILTERS = 522
-    const val ACTION_GHOST_MODE = 540
-    const val ACTION_LINKED_CHAT = 523
-    const val ACTION_HIDE_TITLE = 524
-    const val ACTION_CLEAR_DELETED = 525
-    const val ACTION_DELETED_MESSAGES = 541
-    const val ACTION_CHAT_EXPORT = 543
-    const val ACTION_CHAT_MARK_READ = 545
-    const val ACTION_CHAT_DELETE_MY_MESSAGES = 546
-    const val ACTION_EDITED_MESSAGES = 547
 
     const val ACTION_SELECT_RANGE = 1500
     const val ACTION_SELECTION_MENU = 1501
@@ -89,39 +72,57 @@ object ChatActionsHelper {
     const val ACTION_SEL_PIN = 1505
     const val ACTION_SEL_UNPIN = 1506
     const val ACTION_SEL_FORWARD_NO_QUOTE = 1507
+    const val ACTION_SEL_DOWNLOADS = 1508
+    const val ACTION_SEL_SELECT_ALL = 1509
+    private const val SELECT_ALL_LIMIT = 100
     private const val SELECTION_RENDER_DEBOUNCE_MS = 32L
 
     private const val SUBMENU_HEADER_CELLS = 2
 
-    private fun addArchiveItems(activity: ChatActivity, headerItem: ActionBarMenuItem) {
-        val archives = listOf(
-            Triple(ACTION_DELETED_MESSAGES, R.drawable.msg_delete, R.string.InuDeletedArchive),
-            Triple(ACTION_EDITED_MESSAGES, R.drawable.msg_edit, R.string.InuEditedArchive),
-        )
-        if (!InuConfig.GROUP_CHAT_ARCHIVES.value) {
-            for ((id, icon, title) in archives) headerItem.lazilyAddSubItem(id, icon, LocaleController.getString(title))
-            return
-        }
-        val enabled = InuConfig.CHAT_MENU_ITEMS.value.filter { it.enabled }.map { it.item }
-        val visible = archives.filter { ChatMenuConfig.Item.forId(it.first) in enabled }
-        if (visible.isEmpty()) return
+    private fun addEntinyItems(activity: ChatActivity, headerItem: ActionBarMenuItem) {
+        val visible = InuConfig.CHAT_MENU_ITEMS.value
+            .filter { it.enabled && it.item.isEntinyMenuItem && it.item.isFeatureOn }
+            .filter { isEntinyItemAvailable(it.item, activity) }
+        if (visible.isEmpty() || InuConfig.CHAT_MENU_ITEMS.value.none { it.enabled && it.item == ChatMenuConfig.Item.ENTINY_MENU }) return
         val popup = headerItem.getPopupLayout()
         val submenu = ItemOptions.swipeback(popup, activity.resourceProvider)
         submenu.add(R.drawable.ic_ab_back, LocaleController.getString(R.string.Back)) {
             popup.swipeBack?.closeForeground()
         }
         submenu.addGap()
-        for ((id, icon, title) in visible) {
-            submenu.add(icon, LocaleController.getString(title)) {
-                activity.presentFragment(if (id == ACTION_EDITED_MESSAGES) {
-                    AyuMessageHistoryActivity.forEditedMessagesInDialog(activity.currentAccount, activity.dialogId)
-                } else {
-                    AyuMessageHistoryActivity.forDeletedMessagesInDialog(activity.currentAccount, activity.dialogId)
-                })
+        for (entry in visible) {
+            val item = entry.item
+            submenu.add(item.iconRes, LocaleController.getString(item.labelRes)) {
+                handleClick(item.id, activity)
                 headerItem.closeSubMenu()
             }
+            if (item == ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES) {
+                submenu.last?.let { revealItems[activity] = it }
+            }
         }
-        headerItem.inu_lazilyAddSwipeBackItem(visible.first().first, R.drawable.msg_archive, null, "entinygram", submenu.linearLayout)
+        headerItem.inu_lazilyAddSwipeBackItem(
+            ChatMenuConfig.Item.ENTINY_MENU.id,
+            R.drawable.icon_settings_inu,
+            null,
+            LocaleController.getString(R.string.InuChatMenuEntinyGram),
+            submenu.linearLayout,
+        )
+        updateRevealItem(activity)
+    }
+
+    private fun isEntinyItemAvailable(item: ChatMenuConfig.Item, activity: ChatActivity): Boolean {
+        val notEncrypted = activity.currentEncryptedChat == null && activity.dialogId != 0L
+        return when (item) {
+            ChatMenuConfig.Item.GHOST_MODE ->
+                activity.dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId &&
+                    (GhostHelper.isGhostActive() || !GhostHelper.isChannelDialog(activity.dialogId))
+            ChatMenuConfig.Item.TYPING_SPOOF -> notEncrypted &&
+                TypingSpoofHelper.canSpoofTyping(activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_MARK_READ -> notEncrypted && GhostHelper.shouldSuppressRead(activity.dialogId)
+            ChatMenuConfig.Item.REGEX_CHAT_FILTERS,
+            ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES -> activity.currentEncryptedChat == null
+            else -> true
+        }
     }
 
     @JvmStatic
@@ -146,113 +147,140 @@ object ChatActionsHelper {
     }
 
     @JvmStatic
+    fun hideNotifyBell(): Boolean = InuConfig.NOTIFY_BELL_IN_MENU.value
+
+    private fun canPostToChannel(chat: TLRPC.Chat?): Boolean =
+        chat != null && ChatObject.isChannel(chat) && !chat.megagroup &&
+            (chat.creator || chat.admin_rights?.post_messages == true)
+
+    @JvmStatic
     fun addItems(activity: ChatActivity, headerItem: ActionBarMenuItem) {
         if (activity.currentEncryptedChat == null) {
             headerItem.lazilyAddSubItem(
-                ACTION_SHOW_PINNED_PANEL, R.drawable.msg_pin,
+                ChatMenuConfig.Item.SHOW_PINNED_PANEL.id, R.drawable.msg_pin,
                 LocaleController.getString(R.string.InuShowPinnedPanel),
             )
-            headerItem.setSubItemShown(ACTION_SHOW_PINNED_PANEL, false)
+            headerItem.setSubItemShown(ChatMenuConfig.Item.SHOW_PINNED_PANEL.id, false)
         }
         if (canViewAdminLog(activity.currentChat)) {
             headerItem.lazilyAddSubItem(
-                ACTION_RECENT_ACTIONS, R.drawable.msg_log,
+                ChatMenuConfig.Item.RECENT_ACTIONS.id, R.drawable.msg_log,
                 LocaleController.getString(R.string.EventLog),
             )
         }
         headerItem.lazilyAddSubItem(
-            ACTION_GO_TO_BEGINNING, R.drawable.msg_go_up,
+            ChatMenuConfig.Item.GO_TO_BEGINNING.id, R.drawable.msg_go_up,
             LocaleController.getString(R.string.InuJumpToBeginning),
         )
         headerItem.lazilyAddSubItem(
-            ACTION_GO_TO_MESSAGE, R.drawable.msg_message,
+            ChatMenuConfig.Item.GO_TO_MESSAGE.id, R.drawable.msg_message,
             LocaleController.getString(R.string.InuGoToMessage),
         )
         val linkedSource = activity.currentChat
         if (linkedSource != null && linkedSource.has_link && activity.chatMode == 0 && !activity.isThreadChat && activity.currentEncryptedChat == null) {
             val toGroup = ChatObject.isChannelAndNotMegaGroup(linkedSource)
             headerItem.lazilyAddSubItem(
-                ACTION_LINKED_CHAT, if (toGroup) R.drawable.msg_groups else R.drawable.msg_channel,
+                ChatMenuConfig.Item.LINKED_CHAT.id, if (toGroup) R.drawable.msg_groups else R.drawable.msg_channel,
                 LocaleController.getString(if (toGroup) R.string.InuLinkedGroup else R.string.InuLinkedChannel),
             )
         }
         headerItem.lazilyAddSubItem(
-            ACTION_HIDE_TITLE, R.drawable.inu_tabler_eye_off,
+            ChatMenuConfig.Item.HIDE_TITLE.id, R.drawable.entiny_eye_off,
             LocaleController.getString(R.string.InuHideTitle),
-        )
-        headerItem.lazilyAddSubItem(
-            ACTION_CLEAR_DELETED, R.drawable.inu_tabler_trash_x,
-            LocaleController.getString(R.string.InuClearDeletedHere),
         )
         if (ChatObject.isBoostSupported(activity.currentChat) && ChatObject.hasAdminRights(activity.currentChat)) {
             headerItem.lazilyAddSubItem(
-                ACTION_STATISTICS, R.drawable.msg_stats,
+                ChatMenuConfig.Item.STATISTICS.id, R.drawable.msg_stats,
                 LocaleController.getString(R.string.Statistics),
             )
         }
         val chat = activity.currentChat
         if (chat != null && (!chat.broadcast || ChatObject.hasAdminRights(chat))) {
             headerItem.lazilyAddSubItem(
-                ACTION_ADMINISTRATORS, R.drawable.msg_admins,
+                ChatMenuConfig.Item.ADMINISTRATORS.id, R.drawable.msg_admins,
                 LocaleController.getString(R.string.ChannelAdministrators),
             )
             headerItem.lazilyAddSubItem(
-                ACTION_PERMISSIONS, R.drawable.msg_permissions,
+                ChatMenuConfig.Item.PERMISSIONS.id, R.drawable.msg_permissions,
                 LocaleController.getString(R.string.ChannelPermissions),
             )
         }
         if (canViewInviteLinks(activity)) {
             headerItem.lazilyAddSubItem(
-                ACTION_INVITE_LINKS, R.drawable.msg_link2,
+                ChatMenuConfig.Item.INVITE_LINKS.id, R.drawable.msg_link2,
                 LocaleController.getString(R.string.InviteLinks),
             )
         }
-        if (activity.currentEncryptedChat == null && TypingSpoofHelper.canSpoofTyping(activity.currentAccount, activity.dialogId)) {
-            headerItem.lazilyAddSubItem(
-                ACTION_TYPING_SPOOF, R.drawable.input_mic,
-                LocaleController.getString(R.string.InuTypingSpoof),
-            )
-        }
-        if (activity.currentEncryptedChat == null) {
-            headerItem.lazilyAddSubItem(
-                ACTION_REGEX_CHAT_FILTERS, R.drawable.msg_block2,
-                LocaleController.getString(R.string.InuRegexChatFilters),
-            )
-        }
-        addArchiveItems(activity, headerItem)
-        if (activity.dialogId != 0L && activity.dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId && !GhostHelper.isChannelDialog(activity.dialogId)) {
-            headerItem.lazilyAddSubItem(
-                ACTION_GHOST_MODE, R.drawable.inu_ghost,
-                LocaleController.getString(R.string.InuGhostMode),
-            )
-        }
+        addEntinyItems(activity, headerItem)
         val dialogId = activity.dialogId
         val notEncrypted = activity.currentEncryptedChat == null && dialogId != 0L
         if (InuConfig.CHAT_EXPORT.value && notEncrypted) {
             headerItem.lazilyAddSubItem(
-                ACTION_CHAT_EXPORT, R.drawable.msg_share,
+                ChatMenuConfig.Item.CHAT_EXPORT.id, R.drawable.msg_share_solar,
                 LocaleController.getString(R.string.InuChatExport),
             )
         }
-
-        if (notEncrypted && GhostHelper.shouldSuppressRead(dialogId)) {
+        if (InuConfig.NOTIFY_BELL_IN_MENU.value && canPostToChannel(activity.currentChat)) {
             headerItem.lazilyAddSubItem(
-                ACTION_CHAT_MARK_READ, R.drawable.msg_markread,
-                LocaleController.getString(R.string.InuMarkChatAsRead),
+                ChatMenuConfig.Item.SILENT_BROADCAST.id, R.drawable.input_notify_on,
+                LocaleController.getString(R.string.InuSilentBroadcast),
             )
         }
+        if (BusinessBotHelper.menuAvailable(activity)) {
+            headerItem.lazilyAddSubItem(
+                ChatMenuConfig.Item.BUSINESS_BOT.id, R.drawable.msg_bot,
+                LocaleController.getString(R.string.InuBusinessBot),
+            )
+        }
+        headerItem.lazilyAddSubItem(
+            ChatMenuConfig.Item.CHAT_PROXY.id, R.drawable.outline_shield_check,
+            LocaleController.getString(R.string.ProxySettings),
+        )
         if (notEncrypted && !ChatObject.isChannelAndNotMegaGroup(activity.currentChat) && dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId) {
             headerItem.lazilyAddSubItem(
-                ACTION_CHAT_DELETE_MY_MESSAGES, R.drawable.msg_delete,
+                ChatMenuConfig.Item.CHAT_DELETE_MY_MESSAGES.id, R.drawable.msg_delete,
                 LocaleController.getString(R.string.InuDeleteMyMessages),
+            )
+        }
+        if (notEncrypted && dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId) {
+            headerItem.lazilyAddSubItem(
+                ChatMenuConfig.Item.CHAT_DELETE_MY_REACTIONS.id, R.drawable.msg_reactions2,
+                LocaleController.getString(R.string.InuDeleteMyReactions),
+            )
+        }
+        if (notEncrypted) {
+            headerItem.lazilyAddSubItem(
+                ChatMenuConfig.Item.CHAT_FORWARD_ALL.id, R.drawable.msg_forward,
+                LocaleController.getString(R.string.InuForwardAll),
             )
         }
     }
 
 
     private val selectionMenus = WeakHashMap<ChatActivity, SelectionMenu>()
+    private val revealItems = WeakHashMap<ChatActivity, ActionBarMenuSubItem>()
+
+    @JvmStatic
+    fun updateRevealItem(activity: ChatActivity) {
+        val item = revealItems[activity] ?: return
+        val revealed = BlockedMessagesHelper.isRevealed(activity.currentAccount, activity.dialogId)
+        val shown = revealed || BlockedMessagesHelper.hasFiltered(activity.messages) ||
+            BlockedMessagesHelper.manualHiddenCount(activity.currentAccount, activity.dialogId) > 0
+        item.setTextAndIcon(
+            LocaleController.getString(if (revealed) R.string.InuHideFilteredMessages else R.string.InuShowFilteredMessages),
+            if (revealed) R.drawable.menu_hide_gift else R.drawable.msg_message,
+        )
+        item.visibility = if (shown) View.VISIBLE else View.GONE
+        val hasOtherItems = InuConfig.CHAT_MENU_ITEMS.value.any {
+            it.enabled && it.item.isEntinyMenuItem && it.item != ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES &&
+                isEntinyItemAvailable(it.item, activity)
+        }
+        val folderEnabled = InuConfig.CHAT_MENU_ITEMS.value.any { it.enabled && it.item == ChatMenuConfig.Item.ENTINY_MENU }
+        activity.headerItem?.setSubItemShown(ChatMenuConfig.Item.ENTINY_MENU.id, folderEnabled && (shown || hasOtherItems))
+    }
 
     fun onFragmentDestroy(activity: ChatActivity) {
+        if (revealItems.remove(activity) != null) BlockedMessagesHelper.setRevealed(activity.currentAccount, activity.dialogId, false)
         selectionMenus.remove(activity)
     }
 
@@ -285,23 +313,23 @@ object ChatActionsHelper {
     @JvmStatic
     fun handleClick(id: Int, activity: ChatActivity): Boolean {
         when (id) {
-            ACTION_SHOW_PINNED_PANEL -> showPinnedPanel(activity)
-            ACTION_RECENT_ACTIONS -> {
+            ChatMenuConfig.Item.SHOW_PINNED_PANEL.id -> showPinnedPanel(activity)
+            ChatMenuConfig.Item.RECENT_ACTIONS.id -> {
                 val chat = activity.currentChat
                 if (chat != null) activity.presentFragment(ChannelAdminLogActivity(chat))
             }
 
-            ACTION_GO_TO_BEGINNING -> ChatHelper.jumpToBeginning(activity)
-            ACTION_GO_TO_MESSAGE -> showGoToMessageDialog(activity)
-            ACTION_DELETED_MESSAGES -> activity.presentFragment(AyuMessageHistoryActivity.forDeletedMessagesInDialog(activity.currentAccount, activity.dialogId))
-            ACTION_EDITED_MESSAGES -> activity.presentFragment(AyuMessageHistoryActivity.forEditedMessagesInDialog(activity.currentAccount, activity.dialogId))
-            ACTION_STATISTICS -> {
+            ChatMenuConfig.Item.GO_TO_BEGINNING.id -> ChatHelper.jumpToBeginning(activity)
+            ChatMenuConfig.Item.GO_TO_MESSAGE.id -> showGoToMessageDialog(activity)
+            ChatMenuConfig.Item.DELETED_MESSAGES.id -> ArchiveChatHistory.open(activity, activity.dialogId, ArchiveChatHistory.KIND_DELETED)
+            ChatMenuConfig.Item.EDITED_MESSAGES.id -> ArchiveChatHistory.open(activity, activity.dialogId, ArchiveChatHistory.KIND_EDITED)
+            ChatMenuConfig.Item.STATISTICS.id -> {
                 val chat = activity.currentChat
                 if (chat != null) activity.presentFragment(StatisticActivity.create(chat, false))
             }
 
-            ACTION_ADMINISTRATORS -> openChatUsers(activity, ChatUsersActivity.TYPE_ADMIN)
-            ACTION_PERMISSIONS -> run {
+            ChatMenuConfig.Item.ADMINISTRATORS.id -> openChatUsers(activity, ChatUsersActivity.TYPE_ADMIN)
+            ChatMenuConfig.Item.PERMISSIONS.id -> run {
                 val chat = activity.currentChat
                 if (chat != null) openChatUsers(
                     activity,
@@ -313,7 +341,7 @@ object ChatActionsHelper {
                 )
             }
 
-            ACTION_INVITE_LINKS -> {
+            ChatMenuConfig.Item.INVITE_LINKS.id -> {
                 val chat = activity.currentChat
                 val info = activity.currentChatInfo
                 if (chat != null && info != null) {
@@ -323,23 +351,39 @@ object ChatActionsHelper {
                 }
             }
 
+            ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES.id -> {
+                val account = activity.currentAccount
+                val dialogId = activity.dialogId
+                if (BlockedMessagesHelper.manualHiddenCount(account, dialogId) > 0) {
+                    BlockedMessagesHelper.restoreManual(activity.chatAdapter, account, dialogId)
+                }
+                if (BlockedMessagesHelper.isRevealed(account, dialogId) || BlockedMessagesHelper.hasFiltered(activity.messages)) {
+                    BlockedMessagesHelper.setRevealed(account, dialogId, !BlockedMessagesHelper.isRevealed(account, dialogId))
+                }
+                updateRevealItem(activity)
+            }
             ACTION_PINNED_UNPIN_ALL -> activity.bottomOverlayChatText?.callOnClick()
             ACTION_OPEN_IN_DISCUSSION -> openInDiscussionGroup(activity)
-            ACTION_LINKED_CHAT -> openLinkedChat(activity)
-            ACTION_HIDE_TITLE -> toggleHideTitle(activity)
-            ACTION_CLEAR_DELETED -> confirmClearDeleted(activity)
-            ACTION_TYPING_SPOOF -> showTypingSpoofSelector(activity)
+            ChatMenuConfig.Item.LINKED_CHAT.id -> openLinkedChat(activity)
+            ChatMenuConfig.Item.HIDE_TITLE.id -> toggleHideTitle(activity)
+            ChatMenuConfig.Item.CLEAR_DELETED.id -> confirmClearDeleted(activity)
+            ChatMenuConfig.Item.TYPING_SPOOF.id -> showTypingSpoofSelector(activity)
             // same handlers as the profile menu, keyed by its ids
-            ACTION_CHAT_EXPORT -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_EXPORT_CHAT, null, activity.currentAccount, activity.dialogId)
-            ACTION_CHAT_MARK_READ -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_MARK_AS_READ, null, activity.currentAccount, activity.dialogId)
-            ACTION_CHAT_DELETE_MY_MESSAGES -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_DELETE_MY_MESSAGES, null, activity.currentAccount, activity.dialogId)
-            ACTION_REGEX_CHAT_FILTERS -> activity.presentFragment(desu.inugram.ui.settings.RegexChatFilterSettingsActivity(activity.dialogId))
-            ACTION_GHOST_MODE -> GhostHelper.showChatOverridesDialog(activity, activity.currentAccount, activity.dialogId) {
-                GhostHelper.applyChatTitleGhost(activity, activity.avatarContainer?.titleTextView)
-            }
+            ChatMenuConfig.Item.CHAT_EXPORT.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_EXPORT_CHAT, null, activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_PROXY.id -> activity.presentFragment(org.telegram.ui.ProxyListActivity())
+            ChatMenuConfig.Item.BUSINESS_BOT.id -> BusinessBotHelper.toggle(activity)
+            ChatMenuConfig.Item.SILENT_BROADCAST.id -> activity.chatActivityEnterView?.inu_toggleSilent()
+            ChatMenuConfig.Item.CHAT_LOCAL_NAME.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_EDIT_LOCAL_NAME, null, activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_MARK_READ.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_MARK_AS_READ, null, activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_DELETE_MY_MESSAGES.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_DELETE_MY_MESSAGES, null, activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_DELETE_MY_REACTIONS.id -> SelfReactionWipeHelper.confirmAndDelete(activity, activity.currentAccount, activity.dialogId)
+            ChatMenuConfig.Item.CHAT_FORWARD_ALL.id -> ForwardAllHelper.confirmAndPick(activity)
+            ChatMenuConfig.Item.REGEX_CHAT_FILTERS.id -> activity.presentFragment(desu.inugram.ui.settings.RegexChatFilterSettingsActivity(activity.dialogId))
+            ChatMenuConfig.Item.GHOST_MODE.id -> GhostHelper.showChatOverridesDialog(activity, activity.currentAccount, activity.dialogId)
 
             ACTION_SELECT_RANGE -> fillSelectionGaps(activity)
-            ACTION_SEL_SAVE, ACTION_SEL_FORWARD_NO_QUOTE, ACTION_SEL_GALLERY ->
+            ACTION_SEL_SELECT_ALL -> selectAllLoaded(activity)
+            ACTION_SEL_SAVE, ACTION_SEL_FORWARD_NO_QUOTE, ACTION_SEL_GALLERY, ACTION_SEL_DOWNLOADS ->
                 return selectionMenus[activity]?.let { handleSelectionClick(it, id) } ?: false
             ACTION_SEL_TRANSLATE -> translateSelection(activity)
             ACTION_SEL_PIN -> pinSelection(activity)
@@ -370,7 +414,7 @@ object ChatActionsHelper {
             .setTitle(LocaleController.getString(R.string.InuClearDeletedHere))
             .setMessage(LocaleController.getString(R.string.InuClearDeletedHereAlert))
             .setPositiveButton(LocaleController.getString(R.string.ClearButton).uppercase()) { _, _ ->
-                SavedMessagesHelper.clearCache(activity.currentAccount, listOf(activity.dialogId), true) {
+                ArchiveCache.clearCache(activity.currentAccount, listOf(activity.dialogId), true) {
                     BulletinFactory.of(activity)
                         .createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.InuClearDeletedCacheDone))
                         .show()
@@ -490,13 +534,13 @@ object ChatActionsHelper {
     fun updateShowPinnedMenuItem(activity: ChatActivity, hasPinnedMessages: Boolean) {
         val headerItem = activity.headerItem ?: return
         if (!hasPinnedMessages) {
-            headerItem.setSubItemShown(ACTION_SHOW_PINNED_PANEL, false)
+            headerItem.setSubItemShown(ChatMenuConfig.Item.SHOW_PINNED_PANEL.id, false)
             return
         }
         val prefs = MessagesController.getNotificationsSettings(activity.currentAccount)
         val hidden = prefs.getInt(stockPinKey(activity.dialogId), 0) == activity.pinnedMessageIds[0] ||
             isPinnedHiddenForever(activity.currentAccount, activity.dialogId)
-        headerItem.setSubItemShown(ACTION_SHOW_PINNED_PANEL, hidden)
+        headerItem.setSubItemShown(ChatMenuConfig.Item.SHOW_PINNED_PANEL.id, hidden)
     }
 
     // --- selection action mode ---
@@ -548,6 +592,7 @@ object ChatActionsHelper {
             { forwardSelectionNoQuote(activity) },
         )
         addSelectionItems(menu)
+        menu.overflow.addSubItem(ACTION_SEL_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
         selectionMenus[activity] = menu
         activity.actionModeViews.add(overflow)
     }
@@ -595,8 +640,16 @@ object ChatActionsHelper {
                 ChatHelper.pendingHideAuthor = true
             },
         )
-        overflow.setDelegate { id -> handleSelectionClick(menu, id) }
+        overflow.setDelegate { id ->
+            if (id == ACTION_SEL_SELECT_ALL) {
+                layout.inu_selectAllLoaded()
+                true
+            } else {
+                handleSelectionClick(menu, id)
+            }
+        }
         addSelectionItems(menu)
+        overflow.addSubItem(ACTION_SEL_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
         return menu
     }
 
@@ -621,8 +674,13 @@ object ChatActionsHelper {
         }
         overflow.addSubItem(
             ACTION_SEL_GALLERY,
-            R.drawable.msg_download,
+            R.drawable.msg_gallery,
             LocaleController.getString(R.string.SaveToGallery),
+        )
+        overflow.addSubItem(
+            ACTION_SEL_DOWNLOADS,
+            R.drawable.msg_download,
+            LocaleController.getString(R.string.SaveToDownloads),
         )
         if (menu.chat != null) {
             overflow.addSubItem(
@@ -643,15 +701,10 @@ object ChatActionsHelper {
             ACTION_SEL_SAVE -> saveSelectionToSavedMessages(menu)
             ACTION_SEL_FORWARD_NO_QUOTE -> menu.forwardWithoutQuote.run()
             ACTION_SEL_GALLERY -> saveSelectionToGallery(menu)
+            ACTION_SEL_DOWNLOADS -> saveSelectionToDownloads(menu)
             else -> return false
         }
         return true
-    }
-
-    @JvmStatic
-    fun shouldAnimateEditButton(activity: ChatActivity): Boolean {
-        val item = activity.actionBar?.createActionMode()?.getItem(ACTION_SELECT_RANGE) ?: return true
-        return item.visibility != View.VISIBLE
     }
 
     @JvmStatic
@@ -671,12 +724,14 @@ object ChatActionsHelper {
         val messages = collectSelected(menu)
         var hasText = false
         var hasMedia = false
+        var hasFiles = false
         var canPin = false
         var canUnpin = false
         var allForwardable = true
         for (msg in messages) {
             if (!msg.messageOwner?.message.isNullOrEmpty()) hasText = true
             if (msg.isPhoto || msg.isVideo) hasMedia = true
+            if (msg.isDocument || msg.isMusic) hasFiles = true
             if (chat != null && canPinMessage(chat, msg)) {
                 if (isPinnedMessage(chat, msg)) {
                     canUnpin = true
@@ -691,20 +746,23 @@ object ChatActionsHelper {
         val canForward = messages.isNotEmpty() && allForwardable && !noForwards
         val canSave = canForward && menu.dialogId != UserConfig.getInstance(account).clientUserId
         val canTranslate = chat != null && hasText && InuConfig.IN_PLACE_TRANSLATION.value
+        val canSaveToGallery = hasMedia && canForward
+        val canSaveToDownloads = hasFiles && canForward
         overflow.setSubItemShown(ACTION_SEL_SAVE, canSave)
         overflow.setSubItemShown(ACTION_SEL_FORWARD_NO_QUOTE, canForward)
-        overflow.setSubItemShown(ACTION_SEL_GALLERY, hasMedia)
+        overflow.setSubItemShown(ACTION_SEL_GALLERY, canSaveToGallery)
+        overflow.setSubItemShown(ACTION_SEL_DOWNLOADS, canSaveToDownloads)
         if (chat != null) {
             overflow.setSubItemShown(ACTION_SEL_TRANSLATE, canTranslate)
             overflow.setSubItemShown(ACTION_SEL_PIN, canPin)
             overflow.setSubItemShown(ACTION_SEL_UNPIN, canUnpin)
         }
-        val anyShown = canSave || canForward || canTranslate || hasMedia || canPin || canUnpin
+        val anyShown = messages.none { it.isSendError } && (canSave || canForward || canTranslate || canSaveToGallery || canSaveToDownloads || canPin || canUnpin || chat == null)
         overflow.visibility = if (anyShown) View.VISIBLE else View.GONE
     }
 
 
-    private inline fun forEachSelectedMessage(selected: Array<SparseArray<MessageObject>>, action: (MessageObject) -> Unit) {
+    internal inline fun forEachSelectedMessage(selected: Array<SparseArray<MessageObject>>, action: (MessageObject) -> Unit) {
         // index 1 (merged dialog) first, then 0; SparseArray iteration is id-ascending within each
         for (a in 1 downTo 0) {
             val arr = selected[a]
@@ -767,9 +825,7 @@ object ChatActionsHelper {
         }
     }
 
-    private fun saveSelectionToGallery(menu: SelectionMenu) {
-        val fragment = menu.fragment
-        val parent = fragment.parentActivity ?: return
+    private fun requestStoragePermissionIfNeeded(parent: Activity): Boolean {
         if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) &&
             parent.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -777,8 +833,30 @@ object ChatActionsHelper {
                 arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
                 BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE,
             )
-            return
+            return true
         }
+        return false
+    }
+
+    private fun saveSelectionToDownloads(menu: SelectionMenu) {
+        val fragment = menu.fragment
+        val parent = fragment.parentActivity ?: return
+        if (requestStoragePermissionIfNeeded(parent)) return
+        val files = collectSelected(menu).filter { it.isDocument || it.isMusic }
+        if (files.isEmpty()) return
+        val type = if (files.all { it.isMusic }) BulletinFactory.FileType.AUDIOS else BulletinFactory.FileType.UNKNOWNS
+        MediaController.saveFilesFromMessages(parent, fragment.accountInstance, ArrayList(files)) { count ->
+            if (count > 0 && fragment.parentActivity != null) {
+                BulletinFactory.of(fragment).createDownloadBulletin(type, count, fragment.resourceProvider).show()
+            }
+        }
+        menu.clearSelection.run()
+    }
+
+    private fun saveSelectionToGallery(menu: SelectionMenu) {
+        val fragment = menu.fragment
+        val parent = fragment.parentActivity ?: return
+        if (requestStoragePermissionIfNeeded(parent)) return
         var photos = 0
         var videos = 0
         for (msg in collectSelected(menu)) {
@@ -929,7 +1007,7 @@ object ChatActionsHelper {
         }
     }
 
-    private data class GapInfo(val targetIndex: Int, val minId: Int, val maxId: Int)
+    private data class GapInfo(val targetIndex: Int, val from: Int, val to: Int)
 
     private fun gapInfo(activity: ChatActivity): GapInfo? {
         val a = activity.selectedMessagesIds[0].size()
@@ -940,15 +1018,16 @@ object ChatActionsHelper {
             else -> return null
         }
         val arr = activity.selectedMessagesIds[targetIndex]
-        var minId = Int.MAX_VALUE
-        var maxId = Int.MIN_VALUE
-        for (i in 0 until arr.size()) {
-            val id = arr.keyAt(i)
-            if (id < minId) minId = id
-            if (id > maxId) maxId = id
+        var from = -1
+        var to = -1
+        activity.messages.forEachIndexed { i, msg ->
+            if ((if (msg.dialogId == activity.dialogId) 0 else 1) == targetIndex && arr.indexOfKey(msg.id) >= 0) {
+                if (from < 0) from = i
+                to = i
+            }
         }
-        if (minId >= maxId) return null
-        return GapInfo(targetIndex, minId, maxId)
+        if (from < 0 || from == to) return null
+        return GapInfo(targetIndex, from, to)
     }
 
     private inline fun forEachGapMessage(
@@ -957,13 +1036,13 @@ object ChatActionsHelper {
         action: (MessageObject) -> Boolean,
     ) {
         val arr = activity.selectedMessagesIds[info.targetIndex]
-        val dialogId = activity.dialogId
-        for (msg in activity.messages) {
-            val msgIndex = if (msg.dialogId == dialogId) 0 else 1
-            if (msgIndex != info.targetIndex) continue
+        for (i in info.from + 1 until info.to) {
+            val msg = activity.messages[i]
+            if ((if (msg.dialogId == activity.dialogId) 0 else 1) != info.targetIndex) continue
             val id = msg.id
-            if (id <= info.minId || id >= info.maxId) continue
+            if (id == 0 || id < 0 && !msg.isSendError) continue
             if (arr.indexOfKey(id) >= 0) continue
+            if (BlockedMessagesHelper.shouldHide(msg)) continue
             if (!action(msg)) return
         }
     }
@@ -976,6 +1055,26 @@ object ChatActionsHelper {
             false
         }
         return found
+    }
+
+    private fun selectAllLoaded(activity: ChatActivity) {
+        val dialogId = activity.dialogId
+        val picked = ArrayList<MessageObject>()
+        var count = activity.selectedMessagesIds[0].size() + activity.selectedMessagesIds[1].size()
+        for (msg in activity.messages) {
+            if (count >= SELECT_ALL_LIMIT) break
+            if (msg.isDateObject || msg.id <= 0 || msg.messageOwner is TLRPC.TL_messageService) continue
+            val arr = activity.selectedMessagesIds[if (msg.dialogId == dialogId) 0 else 1]
+            if (arr.indexOfKey(msg.id) >= 0) continue
+            picked.add(msg)
+            count++
+        }
+        if (picked.isEmpty()) return
+        for (i in picked.indices) {
+            activity.addToSelectedMessages(picked[i], false, i == picked.size - 1)
+        }
+        activity.updateActionModeTitle()
+        activity.updateVisibleRows()
     }
 
     private fun fillSelectionGaps(activity: ChatActivity) {

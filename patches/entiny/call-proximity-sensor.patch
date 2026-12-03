@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
+index 107ea73951..ac1c5d6a86 100755
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPService.java
+@@ -5274,6 +5274,10 @@
+ 	@Override
+ 	public void onSensorChanged(SensorEvent event) {
+ 		lastSensorEvent = event;
++		if (desu.inugram.InuConfig.DISABLE_CALL_PROXIMITY.getValue()) {
++			checkIsNear(false);
++			return;
++		}
+ 		if (unmutedByHold || remoteVideoState == Instance.VIDEO_STATE_ACTIVE || videoState[CAPTURE_DEVICE_CAMERA] == Instance.VIDEO_STATE_ACTIVE) {
+ 			return;
+ 		}

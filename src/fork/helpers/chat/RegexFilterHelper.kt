@@ -22,9 +22,17 @@ object RegexFilterHelper {
         val enabled: Boolean,
         val caseInsensitive: Boolean,
         val reversed: Boolean,
+        val action: Int = ACTION_BLOCK,
+        val name: String = "",
     )
 
-    private const val MATCH_CACHE_PER_DIALOG = 20_000
+    const val ACTION_BLOCK = 0
+    const val ACTION_CLEAN = 1
+
+    @Volatile @JvmField var cleanVersion = 0
+
+    private const val MATCH_CACHE_PER_DIALOG = 4_000
+    private const val MATCH_CACHE_DIALOGS = 8
     private const val OLD_DEFAULT_PATTERN = "(?i)(реклама|промокод|казино|знижка|ставк|підпишись|referral|crypto|binance|buy now)"
 
     private data class MatchCacheEntry(val textHash: Int, val matched: Boolean)
@@ -38,7 +46,9 @@ object RegexFilterHelper {
     @Volatile private var chatFilters: Map<Long, List<FilterEntry>>? = null
     @Volatile private var exclusions: Map<Long, Set<String>>? = null
     private val compiledPatterns = HashMap<String, Pattern?>()
-    private val matchCache = HashMap<Long, BoundedCache>()
+    private val matchCache = object : LinkedHashMap<Long, BoundedCache>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, BoundedCache>?): Boolean = size > MATCH_CACHE_DIALOGS
+    }
 
     @JvmStatic
     fun isEnabled(): Boolean = InuConfig.REGEX_FILTER_ENABLED.value
@@ -55,7 +65,8 @@ object RegexFilterHelper {
         val hasCaption = !caption.isNullOrEmpty()
 
         // entiny: cheap hash check before entity scan — cache miss pays the extractLinkUrls cost
-        val quickHash = 31 * (if (hasText) msgText.hashCode() else 0) + (if (hasCaption) caption.hashCode() else 0)
+        val quickHash = 31 * (if (hasText) msgText.hashCode() else 0) + (if (hasCaption) caption.hashCode() else 0) +
+            (if (InuConfig.REGEX_FILTER_BUTTONS.value) 17 else 0)
         val dialogId = messageObject.dialogId
         synchronized(lock) {
             matchCache[dialogId]?.get(messageObject.id)?.let {
@@ -64,8 +75,9 @@ object RegexFilterHelper {
         }
 
         val linkUrls = extractLinkUrls(messageObject.messageOwner)
+        val buttonText = extractButtonText(messageObject.messageOwner)
         val hasLinks = !linkUrls.isNullOrEmpty()
-        if (!hasText && !hasCaption && !hasLinks) {
+        if (!hasText && !hasCaption && !hasLinks && buttonText == null) {
             synchronized(lock) { matchCache.getOrPut(dialogId) { BoundedCache(MATCH_CACHE_PER_DIALOG) }[messageObject.id] = MatchCacheEntry(quickHash, false) }
             return false
         }
@@ -73,6 +85,7 @@ object RegexFilterHelper {
             if (hasText) append(msgText).append('\n')
             if (hasCaption) append(caption).append('\n')
             if (hasLinks) append(linkUrls)
+            if (buttonText != null) append(buttonText)
         }
         val result = matches(text, dialogId)
         synchronized(lock) {
@@ -95,6 +108,18 @@ object RegexFilterHelper {
         return if (urls.isEmpty()) null else urls.joinToString("\n")
     }
 
+    private fun extractButtonText(message: TLRPC.Message): String? {
+        if (!InuConfig.REGEX_FILTER_BUTTONS.value) return null
+        val rows = (message.reply_markup as? TLRPC.TL_replyInlineMarkup)?.rows ?: return null
+        val out = StringBuilder()
+        for (row in rows) for (button in row.buttons) {
+            button.text?.let { out.append(it).append('\n') }
+            @Suppress("DEPRECATION")
+            button.url?.let { out.append(it).append('\n') }
+        }
+        return if (out.isEmpty()) null else out.toString()
+    }
+
     private fun matches(text: CharSequence, dialogId: Long?): Boolean {
         ensureLoaded()
         if (dialogId != null) {
@@ -109,7 +134,7 @@ object RegexFilterHelper {
     }
 
     private fun isMatch(filter: FilterEntry, text: CharSequence): Boolean {
-        if (!filter.enabled) return false
+        if (!filter.enabled || filter.action == ACTION_CLEAN) return false
         val pattern = getCompiledPattern(filter) ?: return false
         val matched = try {
             pattern.matcher(text).find()
@@ -134,6 +159,17 @@ object RegexFilterHelper {
         return compiled
     }
 
+    fun cleanPatterns(dialogId: Long): List<Pattern> {
+        ensureLoaded()
+        val excludedIds = exclusions!![dialogId].orEmpty()
+        val out = ArrayList<Pattern>()
+        for (filter in chatFilters!![dialogId].orEmpty() + globalFilters!!.filter { it.id !in excludedIds }) {
+            if (!filter.enabled || filter.action != ACTION_CLEAN) continue
+            getCompiledPattern(filter)?.let { out.add(it) }
+        }
+        return out
+    }
+
     @JvmStatic
     fun getGlobalFilters(): List<FilterEntry> {
         ensureLoaded()
@@ -154,18 +190,38 @@ object RegexFilterHelper {
 
     @JvmStatic
     @JvmOverloads
-    fun addFilter(pattern: String, dialogId: Long?, caseInsensitive: Boolean = true, reversed: Boolean = false): FilterEntry {
+    fun addFilter(pattern: String, dialogId: Long?, caseInsensitive: Boolean = true, reversed: Boolean = false, action: Int = ACTION_BLOCK, name: String = ""): FilterEntry {
         ensureLoaded()
-        val entry = FilterEntry(UUID.randomUUID().toString(), pattern, dialogId, true, caseInsensitive, reversed)
+        val entry = FilterEntry(UUID.randomUUID().toString(), pattern, dialogId, true, caseInsensitive, reversed, action, name)
         saveAll(allFilters() + entry)
         return entry
     }
 
+    class Check(val pattern: Pattern?, val error: String?, val matchesEmpty: Boolean)
+
+    fun check(pattern: String, caseInsensitive: Boolean): Check {
+        val flags = if (caseInsensitive) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
+        return try {
+            val compiled = Pattern.compile(pattern, flags)
+            Check(compiled, null, compiled.matcher("").find())
+        } catch (e: java.util.regex.PatternSyntaxException) {
+            Check(null, if (e.index >= 0) "${e.description} (${e.index})" else e.description, false)
+        } catch (e: Exception) {
+            Check(null, e.message ?: "?", false)
+        }
+    }
+
     @JvmStatic
-    fun updateFilter(id: String, pattern: String, enabled: Boolean, caseInsensitive: Boolean, reversed: Boolean) {
+    fun setEnabled(id: String, enabled: Boolean) {
+        ensureLoaded()
+        saveAll(allFilters().map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    @JvmStatic
+    fun updateFilter(id: String, pattern: String, enabled: Boolean, caseInsensitive: Boolean, reversed: Boolean, action: Int = ACTION_BLOCK, name: String = "") {
         ensureLoaded()
         val updated = allFilters().map {
-            if (it.id == id) it.copy(pattern = pattern, enabled = enabled, caseInsensitive = caseInsensitive, reversed = reversed) else it
+            if (it.id == id) it.copy(pattern = pattern, enabled = enabled, caseInsensitive = caseInsensitive, reversed = reversed, action = action, name = name) else it
         }
         saveAll(updated)
     }
@@ -221,6 +277,8 @@ object RegexFilterHelper {
                         enabled = obj.optBoolean("enabled", true),
                         caseInsensitive = obj.optBoolean("caseInsensitive", true),
                         reversed = obj.optBoolean("reversed", false),
+                        action = obj.optInt("action", ACTION_BLOCK),
+                        name = obj.optString("name"),
                     )
                 )
             }
@@ -272,7 +330,6 @@ object RegexFilterHelper {
         if (globalFilters != null && chatFilters != null && exclusions != null) return
         synchronized(lock) {
             if (globalFilters != null && chatFilters != null && exclusions != null) return
-            migrateLegacyIfNeeded()
             val parsed = parseFilters(InuConfig.REGEX_FILTERS_JSON.value)
             // entiny: drop the aggressive default filter older builds created for everyone
             val all = parsed.filter { it.pattern != OLD_DEFAULT_PATTERN }
@@ -281,15 +338,6 @@ object RegexFilterHelper {
             chatFilters = all.filter { it.dialogId != null }.groupBy { it.dialogId!! }
             exclusions = parseExclusions(InuConfig.REGEX_FILTER_EXCLUSIONS_JSON.value)
         }
-    }
-
-    private fun migrateLegacyIfNeeded() {
-        if (InuConfig.REGEX_FILTERS_MIGRATED.value) return
-        InuConfig.REGEX_FILTERS_MIGRATED.value = true
-        val legacyPattern = InuConfig.REGEX_FILTER_PATTERNS.value
-        if (legacyPattern.isBlank()) return
-        val entry = FilterEntry(UUID.randomUUID().toString(), legacyPattern, null, true, true, false)
-        InuConfig.REGEX_FILTERS_JSON.value = JSONArray().put(entryToJson(entry)).toString()
     }
 
     private fun parseFilters(raw: String): List<FilterEntry> {
@@ -306,6 +354,8 @@ object RegexFilterHelper {
                         enabled = obj.optBoolean("enabled", true),
                         caseInsensitive = obj.optBoolean("caseInsensitive", true),
                         reversed = obj.optBoolean("reversed", false),
+                        action = obj.optInt("action", ACTION_BLOCK),
+                        name = obj.optString("name"),
                     )
                 )
             }
@@ -322,6 +372,8 @@ object RegexFilterHelper {
         put("enabled", entry.enabled)
         put("caseInsensitive", entry.caseInsensitive)
         put("reversed", entry.reversed)
+        if (entry.action != ACTION_BLOCK) put("action", entry.action)
+        if (entry.name.isNotEmpty()) put("name", entry.name)
     }
 
     private fun parseExclusions(raw: String): Map<Long, Set<String>> {
@@ -350,6 +402,7 @@ object RegexFilterHelper {
             chatFilters = entries.filter { it.dialogId != null }.groupBy { it.dialogId!! }
             compiledPatterns.clear()
             matchCache.clear()
+            cleanVersion++
             BlockedMessagesHelper.invalidateVisible()
         }
         notifyChanged()
@@ -369,12 +422,15 @@ object RegexFilterHelper {
         synchronized(lock) {
             exclusions = map
             matchCache.clear()
+            cleanVersion++
             BlockedMessagesHelper.invalidateVisible()
         }
         notifyChanged()
     }
 
     fun notifyChanged() {
+        cleanVersion++
+        BlockedMessagesHelper.notifyChanged(UserConfig.selectedAccount)
         BlockedMessagesHelper.refreshOpenChats()
         NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(
             NotificationCenter.updateInterfaces,

@@ -1,0 +1,35 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+index 628e37a7a8..dde35dfb00 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+@@ -1412,7 +1412,15 @@
+     }
+ 
+     public int getNextPageId(boolean forward) {
+-        return positionToId.get(currentPosition + (forward ? 1 : -1), -1);
++        int nextPos = currentPosition + (forward ? 1 : -1);
++        if (nextPos < 0 || nextPos >= tabs.size()) {
++            if (desu.inugram.InuConfig.FOLDERS_INFINITE_SWIPE.getValue() && !tabs.isEmpty()) {
++                nextPos = forward ? 0 : tabs.size() - 1;
++                return positionToId.get(nextPos, -1);
++            }
++            return -1;
++        }
++        return positionToId.get(nextPos, -1);
+     }
+ 
+     public void removeTabs() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 6ab2db4e71..7ba7604f01 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -13957,6 +13957,9 @@
+             return true;
+         }
+ 
++        if (desu.inugram.InuConfig.FOLDERS_INFINITE_SWIPE.getValue() && filterTabsView != null && filterTabsView.getTabsCount() >= 2) {
++            return false;
++        }
+         final boolean isFirstTab = filterTabsView == null || filterTabsView.getTabsCount() < 2 || filterTabsView.getCurrentTabId() == filterTabsView.getFirstTabId();
+         final boolean isLastTab = filterTabsView == null || filterTabsView.getTabsCount() < 2 || filterTabsView.getCurrentTabId() == filterTabsView.getLastTabId();
+         final int chatSwipeAction = SharedConfig.getChatSwipeAction(currentAccount);

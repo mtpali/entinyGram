@@ -56,7 +56,8 @@ class DeviceSpoofSettingsActivity : SettingsPageActivity() {
     }
 
     private fun presetLabel(): String =
-        DevicePresets.find(InuConfig.DEVICE_SPOOF_PRESET.value)?.name ?: getString(R.string.InuDeviceSpoofPresetCustom)
+        if (InuConfig.DEVICE_SPOOF_PRESET.value == DevicePresets.RANDOM_ID) getString(R.string.InuDeviceSpoofPresetRandom)
+        else DevicePresets.find(InuConfig.DEVICE_SPOOF_PRESET.value)?.name ?: getString(R.string.InuDeviceSpoofPresetCustom)
 
     private fun valueOrNotSet(value: String): String =
         value.ifBlank { getString(R.string.InuDeviceSpoofNotSet) }
@@ -77,12 +78,15 @@ class DeviceSpoofSettingsActivity : SettingsPageActivity() {
 
             BUTTON_PRESET -> {
                 val presets = DevicePresets.all
-                val labels = presets.map { it.name } + getString(R.string.InuDeviceSpoofPresetCustom) + getString(R.string.InuDeviceSpoofPresetReal)
-                val current = presets.indexOfFirst { it.id == InuConfig.DEVICE_SPOOF_PRESET.value }.let { if (it < 0) presets.size else it }
+                val labels = presets.map { it.name } + getString(R.string.InuDeviceSpoofPresetRandom) + getString(R.string.InuDeviceSpoofPresetCustom) + getString(R.string.InuDeviceSpoofPresetReal)
+                val saved = InuConfig.DEVICE_SPOOF_PRESET.value
+                val current = if (saved == DevicePresets.RANDOM_ID) presets.size
+                else presets.indexOfFirst { it.id == saved }.let { if (it < 0) presets.size + 1 else it }
                 RadioItemOptions.show(this, view, labels, current) { which ->
                     when {
                         which < presets.size -> InuConfig.DEVICE_SPOOF_PRESET.value = presets[which].id
-                        which == presets.size -> InuConfig.DEVICE_SPOOF_PRESET.value = DevicePresets.CUSTOM_ID
+                        which == presets.size -> InuConfig.DEVICE_SPOOF_PRESET.value = DevicePresets.RANDOM_ID
+                        which == presets.size + 1 -> InuConfig.DEVICE_SPOOF_PRESET.value = DevicePresets.CUSTOM_ID
                         else -> InuConfig.DEVICE_SPOOF.value = false
                     }
                     listView?.adapter?.update(true)
@@ -119,7 +123,7 @@ class DeviceSpoofSettingsActivity : SettingsPageActivity() {
                     return@runOnUIThread
                 }
                 val real = DeviceIdentity(Build.MANUFACTURER + Build.MODEL, "SDK " + Build.VERSION.SDK_INT, null)
-                val expected = DeviceIdentityProvider.resolve(real)
+                val expected = DeviceIdentityProvider.resolveFor(currentAccount, real)
                 val matches = current.device_model == expected.deviceModel && current.system_version == expected.systemVersion
                 val verdict = getString(if (matches) R.string.InuDeviceSpoofVerifyMatch else R.string.InuDeviceSpoofVerifyMismatch)
                 val message = LocaleController.formatString(
@@ -166,9 +170,27 @@ class DeviceSpoofSettingsActivity : SettingsPageActivity() {
         val PAGE = SearchRegistry.Page(
             slug = "device-spoof",
             titleRes = R.string.InuDeviceSpoof,
-            iconRes = R.drawable.msg_newphone,
+            iconRes = R.drawable.entiny_device_spoof,
             factory = ::DeviceSpoofSettingsActivity,
             entries = listOf(
+                SearchRegistry.Entry("device-spoof-model", R.string.InuDeviceSpoofModel, BUTTON_MODEL,
+                    visible = { InuConfig.DEVICE_SPOOF.value && DevicePresets.find(InuConfig.DEVICE_SPOOF_PRESET.value) == null },
+                ),
+                SearchRegistry.Entry("device-spoof-system", R.string.InuDeviceSpoofSystem, BUTTON_SYSTEM,
+                    visible = { InuConfig.DEVICE_SPOOF.value && DevicePresets.find(InuConfig.DEVICE_SPOOF_PRESET.value) == null },
+                ),
+                SearchRegistry.Entry("device-spoof-apply", R.string.InuDeviceSpoofApply, BUTTON_APPLY,
+                    visible = { InuConfig.DEVICE_SPOOF.value },
+                ),
+                SearchRegistry.Entry("device-spoof-verify", R.string.InuDeviceSpoofVerify, BUTTON_VERIFY,
+                    visible = { InuConfig.DEVICE_SPOOF.value },
+                ),
+                SearchRegistry.Entry("device-spoof-hide-tz", R.string.InuDeviceSpoofHideTz, TOGGLE_HIDE_TZ,
+                    visible = { InuConfig.DEVICE_SPOOF.value },
+                ),
+                SearchRegistry.Entry("device-spoof-hide-installer", R.string.InuDeviceSpoofHideInstaller, TOGGLE_HIDE_INSTALLER,
+                    visible = { InuConfig.DEVICE_SPOOF.value },
+                ),
                 SearchRegistry.Entry("device-spoof-toggle", R.string.InuDeviceSpoof, TOGGLE_SPOOF),
                 SearchRegistry.Entry("device-spoof-preset", R.string.InuDeviceSpoofPreset, BUTTON_PRESET),
                 SearchRegistry.Entry("device-spoof-app", R.string.InuDeviceSpoofApp, BUTTON_APP),

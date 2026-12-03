@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Fri, 9 Oct 2026 01:37:52 +0200
-Subject: fix tgnet clock offset and stale requests after session reset
-
----
- TMessagesProj/jni/tgnet/ConnectionsManager.cpp | 16 +++++++++++++++-
- 1 file changed, 15 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
-index 0000000..0000000 100644
+index 3b6897e749..571accff52 100644
 --- a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
 +++ b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
-@@ -976,6 +976,13 @@ void ConnectionsManager::onConnectionDataReceived(Connection *connection, Native
+@@ -977,6 +977,13 @@
              if (processedStatus == 2) {
                  if (object == nullptr) {
                      connection->recreateSession();
@@ -25,7 +16,7 @@ index 0000000..0000000 100644
                      connection->reconnect();
                      return;
                  } else {
-@@ -1152,6 +1159,13 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
+@@ -1168,6 +1175,13 @@
              if (processedStatus == 2) {
                  if (innerMessage->unparsedBody != nullptr) {
                      connection->recreateSession();
@@ -39,7 +30,7 @@ index 0000000..0000000 100644
                      connection->reconnect();
                      return;
                  }
-@@ -1589,7 +1603,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
+@@ -1606,7 +1620,7 @@
                  }
  
                  if (realId != 0) {

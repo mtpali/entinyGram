@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index 13d704c2ac..135c87506f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -5050,6 +5050,7 @@
+                     newMsg.from_id.channel_id = sendToPeer.channel_id;
+                 } else if (fromPeer != null) {
+                     newMsg.from_id = fromPeer;
++                    newMsg.flags |= TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
+                     if (rank != null) {
+                         newMsg.post_author = rank;
+                         newMsg.flags |= 65536;

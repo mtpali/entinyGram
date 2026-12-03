@@ -21,7 +21,6 @@ object VibrationHelper {
     @JvmStatic
     fun blocked(): Boolean = InuConfig.FORCE_NO_VIBRATION.value
 
-    // entiny: a null Vibrator crashes OEM haptic hooks (miui HapticFeedbackUtil), so hide it only from our own callers
     @JvmStatic
     fun service(name: String?, service: Any?): Any? {
         if (name != Context.VIBRATOR_SERVICE || !blocked()) return service

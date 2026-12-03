@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/AppGlobalConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/AppGlobalConfig.java
+index d9862e959a..285fd78f82 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/AppGlobalConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/AppGlobalConfig.java
+@@ -194,7 +194,7 @@
+     public final ConfigBoolean walletAvailable = new ConfigBoolean() {
+         @Override
+         public boolean get() {
+-            return inu_walletAvailableUnfiltered.get() && !desu.inugram.helpers.security.ParanoiaHelper.shouldHideWallet();
++            return !desu.inugram.helpers.security.ParanoiaHelper.shouldHideWallet();
+         }
+ 
+         @Override
