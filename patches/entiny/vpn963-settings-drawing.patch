@@ -1,0 +1,71 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java
+index bdde83bc8f..7fbd1b4645 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java
+@@ -2843,7 +2843,7 @@
+ 
+     @Override
+     public boolean drawChild(Canvas canvas, View child, long drawingTime) {
+-        if (hasSections() && !ignoreClipChild) {
++        if (sectionsItemDecoration != null && !ignoreClipChild) {
+             canvas.save();
+             clipChild(canvas, child);
+             boolean r = super.drawChild(canvas, child, drawingTime);
+@@ -3623,7 +3623,7 @@
+         final Utilities.CallbackReturn<View, Boolean> isSectionView =
+                 view -> !(view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell ||
+                         view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell ||
+-                        view instanceof CollapseTextCell) && !false && !Objects.equals(view.getTag(), TAG_NOT_SECTION);
++                        view instanceof CollapseTextCell) && !Objects.equals(view.getTag(), TAG_NOT_SECTION);
+         final Pair<Utilities.CallbackReturn<View, Boolean>, Utilities.CallbackReturn<Integer, Boolean>> callbacks =
+                 cachedIsViewTypeShadow(this, isSectionView);
+         setSections(callbacks.first, callbacks.second, padding, roundRadius, topPadding);
+@@ -3973,7 +3973,9 @@
+     }
+ 
+     private void clipChild(Canvas canvas, View child) {
+-        if (child == null || !shouldClipChildToSection(child) || !sectionsItemDecoration.isSectionItem.run(child))
++        final ListSectionsDecoration decoration = sectionsItemDecoration;
++        if (decoration == null || child == null || !shouldClipChildToSection(child) ||
++                !decoration.isSectionItem.run(child))
+             return;
+ 
+         boolean prev, next;
+@@ -4268,4 +4270,4 @@
+             return new float[]{drawFrom, drawTo, topRadius, bottomRadius, alpha};
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index e56f2b8599..2b2e175cf7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -814,10 +814,8 @@
+         // inu: everything from here down to the version cell is one reorderable/hideable pool
+         // (InuConfig.PROFILE_SETTINGS_ROWS). Separators added here are rebuilt per stock group
+         // by ProfileSettingsHelper.reorder after the user's order is applied.
+-        {
+-            items.add(SettingCell.Factory.of(99, IconBackgroundColors.ENTINY.top, IconBackgroundColors.ENTINY.bottom, R.drawable.icon_settings_inu, getString(R.string.InuSettings), getString(R.string.InuSettingsInfo)));
+-            items.add(UItem.asShadow(null));
+-        }
++        items.add(SettingCell.Factory.of(99, IconBackgroundColors.ENTINY.top, IconBackgroundColors.ENTINY.bottom, R.drawable.icon_settings_inu, getString(R.string.InuSettings), getString(R.string.InuSettingsInfo)));
++        items.add(UItem.asShadow(null));
+ 
+         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
+         if (walletAbove && getMessagesController().config.walletAvailable.get()) {
+@@ -825,13 +823,6 @@
+             items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+             items.add(UItem.asShadow(null));
+         }
+-        // inu: everything from here down to the version cell is one reorderable/hideable pool
+-        // (InuConfig.PROFILE_SETTINGS_ROWS). Separators added here are rebuilt per stock group
+-        // by ProfileSettingsHelper.reorder after the user's order is applied.
+-
+-        items.add(SettingCell.Factory.of(99, IconBackgroundColors.ENTINY.top, IconBackgroundColors.ENTINY.bottom, R.drawable.icon_settings_inu, getString(R.string.InuSettings), getString(R.string.InuSettingsInfo)));
+-        items.add(UItem.asShadow(null));
+-
+         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
+         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
+         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));

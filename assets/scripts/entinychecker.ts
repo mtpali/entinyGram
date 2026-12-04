@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { rootDir, worktreeDir } from './config.js'
 import { success, warn } from './lib.js'
 
@@ -8,11 +8,43 @@ interface SlugHit {
   slug: string
   file: string
   line: number
-  kind: 'Entry' | 'Page'
+  kind: 'Entry' | 'Page' | 'Alias'
 }
 
 const ENTRY_RE = /SearchRegistry\.Entry\(\s*"([^"]+)"/g
 const PAGE_RE = /SearchRegistry\.Page\(\s*[\s\S]*?slug\s*=\s*"([^"]+)"/g
+const PAGE_REGISTRATION_RE = /^[ \t]*([\w.]+\.(?:PAGE|page)),[ \t]*$/gm
+const SCHEMA_PAGE_RE = /\bval \w+ = schema\(\s*"([^"]+)"/g
+const SCHEMA_PREF_RE = /(?<![.\w])(?:toggle|choice|slider)\(\s*InuConfig\.(\w+)/g
+const SCHEMA_ROW_RE = /\b(?:group|custom|reorder)\(\s*"([^"]+)"|\bslug\s*=\s*"([^"]+)"/g
+
+async function readSchemaSlugs(): Promise<SlugHit[]> {
+  const file = 'src/fork/ui/settings/Schemas.kt'
+  const [source, config] = await Promise.all([
+    fs.readFile(join(rootDir, file), 'utf8'),
+    fs.readFile(join(rootDir, 'src/fork/InuConfig.kt'), 'utf8'),
+  ])
+  const types = new Map([...config.matchAll(/\bclass (\w+)\s*:\s*\w+Item\(\s*"([^"]+)"/g)].map(m => [m[1], m[2]]))
+  const keys = new Map([...config.matchAll(/\bval (\w+)\s*=\s*(?:object\s*:\s*)?(\w+Item)\(\s*(?:"([^"]+)"|\))/g)]
+    .map(m => [m[1], m[3] ?? types.get(m[2])]))
+  const hits: SlugHit[] = []
+  const record = (slug: string, position: number, kind: SlugHit['kind']) =>
+    hits.push({ slug, file, line: source.slice(0, position).split('\n').length, kind })
+
+  for (const match of source.matchAll(SCHEMA_PAGE_RE)) record(match[1], match.index, 'Page')
+  for (const match of source.matchAll(SCHEMA_ROW_RE)) record(match[1] ?? match[2], match.index, 'Entry')
+  for (const match of source.matchAll(SCHEMA_PREF_RE)) {
+    const key = keys.get(match[1])
+    if (!key) throw new Error(`Cannot determine settings search slug for InuConfig.${match[1]}`)
+    record(key.replaceAll('_', '-'), match.index, 'Entry')
+  }
+  const declared = new Set(hits.map(hit => hit.slug))
+  for (const match of source.matchAll(/"([^"]+)" to listOf\(([^)]*)\)/g)) {
+    if (!declared.has(match[1])) continue
+    for (const alias of match[2].matchAll(/"([^"]+)"/g)) record(alias[1], match.index, 'Alias')
+  }
+  return hits
+}
 
 async function walk(dir: string, out: string[], exts: string[] = ['.kt']) {
   for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
@@ -175,9 +207,23 @@ async function main() {
     } catch (_) {}
   }
 
-  const hits: SlugHit[] = []
+  const hits = await readSchemaSlugs()
+  const registryFile = 'src/fork/SearchRegistry.kt'
+  const registry = await fs.readFile(join(rootDir, registryFile), 'utf8')
+  const registered = new Set<string>()
+  for (const match of registry.matchAll(PAGE_REGISTRATION_RE)) {
+    if (registered.has(match[1])) {
+      const line = registry.slice(0, match.index).split('\n').length
+      warn(`Duplicate settings page registration ${match[1]} at ${registryFile}:${line}`)
+      process.exitCode = 1
+    }
+    registered.add(match[1])
+  }
+  const registeredClasses = new Set([...registered].filter(ref => ref.endsWith('.PAGE'))
+    .map(ref => ref.split('.').at(-2)))
 
   for (const file of files) {
+    if (!registeredClasses.has(basename(file, '.kt'))) continue
     const content = await fs.readFile(file, 'utf8')
     const relPath = relative(rootDir, file).replaceAll('\\', '/')
 
@@ -194,6 +240,14 @@ async function main() {
         })
       }
     }
+    if (content.includes('SearchRegistry.Page(')) {
+      for (const match of content.matchAll(/\baliases\s*=\s*listOf\(([^)]*)\)/g)) {
+        const line = content.slice(0, match.index).split('\n').length
+        for (const alias of match[1].matchAll(/"([^"]+)"/g)) {
+          hits.push({ slug: alias[1], file: relPath, line, kind: 'Alias' })
+        }
+      }
+    }
   }
 
   const bySlug = new Map<string, SlugHit[]>()
@@ -206,7 +260,7 @@ async function main() {
   const duplicates = [...bySlug.entries()].filter(([, list]) => list.length > 1)
 
   if (duplicates.length === 0) {
-    success(`No duplicate SearchRegistry slugs across ${hits.length} entries in ${files.length} files`)
+    success(`No duplicate SearchRegistry slugs across ${hits.length} registered names`)
   } else {
     warn(`Found ${duplicates.length} duplicate SearchRegistry slug(s):`)
     for (const [slug, list] of duplicates) {

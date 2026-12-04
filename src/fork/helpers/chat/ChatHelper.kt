@@ -166,6 +166,7 @@ object ChatHelper {
     const val OPTION_ADD_FILTER = 524
     const val OPTION_MARK_VIEWED = 526
     const val OPTION_SAVE_ONE_TIME = 527
+    const val OPTION_FORWARD_PRO = 528
     const val OPTION_SHARE_ONE_TIME = 529
     const val OPTION_FORWARD_ONE_TIME = 530
     const val OPTION_SET_REMINDER = 531
@@ -572,6 +573,12 @@ object ChatHelper {
             items.add(LocaleController.getString(R.string.InuForwardNoQuote))
             options.add(OPTION_FORWARD_NO_QUOTE)
             icons.add(R.drawable.msg_forward_noquote)
+
+            if (allowSendActions && !noforwards && isMenuItemEnabled(MessageMenuConfig.Item.FORWARD_PRO)) {
+                items.add(LocaleController.getString(R.string.InuForwardPro))
+                options.add(OPTION_FORWARD_PRO)
+                icons.add(R.drawable.msg_forward)
+            }
         }
 
         if (allowSendActions && isMenuItemEnabled(MessageMenuConfig.Item.REPEAT) &&
@@ -1047,6 +1054,8 @@ object ChatHelper {
                 activity.processSelectedOption(ChatActivity.OPTION_FORWARD)
                 pendingHideAuthor = true
             }
+
+            OPTION_FORWARD_PRO -> ForwardProHelper.openEditorDialog(activity, selectedObject, selectedObjectGroup)
 
             OPTION_REPLY_IN_DMS -> {
                 if (!replyInDms(activity, selectedObject)) {

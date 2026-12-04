@@ -15,8 +15,9 @@ most things are toggleable in `Settings → Telegram Settings`, with sensible op
 - **Prepared texts**: an offline Text tab beside Emoji, GIFs and Stickers; add, edit and delete texts per account, then insert at the cursor for review before sending — *inspired by the NagramXF quick-reply workflow*.
 - **Composer tabs**: centered labels and the last chosen tab restored after reopening or restarting, including explicit reselection after a restricted-chat fallback; Text is the initial default.
 - **Profile icons** retain profile transitions and independent drawable click targets.
-- **Forward Pro topics**: clear forum-topic selection and delivery to the selected topic, including edited messages and albums; sender attribution starts off.
+- **Forward Pro** is available in the message menu and its customization list. It supports edits, albums and delivery to a selected forum topic. Sender attribution starts off.
 - **VPN963 settings**: English and Persian, Default icon pack, and a Telegram channel shortcut.
+- **Settings startup**: unique search links and safe section drawing when opening Telegram and VPN963 settings.
 - **Media defaults**: automatic downloads, pinned-message alerts, raise-to-listen and recording interruptions start off; power-saving options start off.
 - **Download folder**: Telegram; full numbers display without rounding by default.
 - **Original filenames**: downloads and saved media, including already cached files, retain their original names when available; name collisions get a numbered suffix without replacing or reusing another file.

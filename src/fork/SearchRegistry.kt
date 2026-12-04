@@ -78,7 +78,6 @@ object SearchRegistry {
             BookmarksManagerActivity.PAGE,
             AntiDeletionSettingsActivity.PAGE,
             RegexFilterSettingsActivity.PAGE,
-            TranslatorSettingsActivity.PAGE,
             BackupSettingsActivity.PAGE,
             FeedExcludedChannelsSettingsActivity.PAGE,
         )
