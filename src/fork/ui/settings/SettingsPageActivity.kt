@@ -40,6 +40,7 @@ import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.RecyclerListView
 import org.telegram.ui.Components.UItem
+import org.telegram.ui.Components.UniversalAdapter
 import org.telegram.ui.Components.UniversalFragment
 import org.telegram.ui.Components.UniversalRecyclerView
 import org.telegram.ui.LaunchActivity
@@ -285,7 +286,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
         experimental: Boolean = false
     ): UItem {
         val rawText = LocaleController.getString(textRes)
-        val text = if (experimental) addExperimentalSpan(rawText) else rawText
+        val text = SettingsBadge.title(rawText, experimental = experimental)
         val subtext = if (infoRes == 0) null else LocaleController.getString(infoRes)
         return UItem(UniversalAdapter.VIEW_TYPE_ICON_TEXT_CHECK, false).also {
             it.id = id

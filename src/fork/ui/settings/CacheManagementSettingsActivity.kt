@@ -144,7 +144,6 @@ class CacheManagementSettingsActivity : SettingsPageActivity() {
         Kind.MEDIA -> Theme.key_statisticChartLine_lightblue
         Kind.PRESENCE -> Theme.key_statisticChartLine_blue
         Kind.RECENT -> Theme.key_statisticChartLine_cyan
-        Kind.PILLS -> Theme.key_statisticChartLine_golden
         Kind.TEMP -> Theme.key_statisticChartLine_lightgreen
         Kind.LOGS -> Theme.key_statisticChartLine_indigo
     }

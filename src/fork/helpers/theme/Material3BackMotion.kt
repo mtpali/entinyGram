@@ -22,6 +22,8 @@ object Material3BackMotion {
     const val SCRIM_ALPHA_BYTE = 77
     const val SCRIM_FADE = 0.5f
 
+    val GESTURE: Interpolator = PathInterpolator(0.1f, 0.1f, 0f, 1f)
+
     val EMPHASIZED: Interpolator = PathInterpolator(
         Path().apply {
             moveTo(0f, 0f)

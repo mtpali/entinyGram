@@ -43,7 +43,6 @@
     <string name="InuAppIconDescDefault">The classic entinyGram dish</string>
     <string name="InuAppIconLicenseInugram">Icon from **mtpali/NagramXF**. Based on Telegram.</string>
     <string name="InuAppIconLicenseTelegram">Icon by **Telegram**. All rights reserved.</string>
-    <string name="InuAppIconsConcepts">Concepts</string>
     <string name="InuAppIconsKeep">Keep current icon</string>
     <string name="InuAppIconsSelect">Apply icon</string>
     <string name="InuAppIconStock">Stock</string>
@@ -1772,4 +1771,11 @@
     <string name="InuNotificationIconInfo">On Xiaomi (MIUI/HyperOS) the system may replace this icon with the app icon, so the choice might not be visible there</string>
     <string name="InuPerChatNotifChannels">Separate channel for every chat</string>
     <string name="InuPerChatNotifChannelsInfo">Creates an individual system notification channel per chat instead of one shared channel per type, so muting one channel or topic cannot silence the others. Existing channels are recreated.</string>
+    <string name="InuDatacenterLeakGuardBlocked">Blocked by leak protection</string>
+    <string name="InuDatacenterStatusAbout">Check the status and round-trip latency of Telegram\'s **datacenters**.</string>
+    <string name="InuDatacenterYourDc">Your DC</string>
+    <string name="InuDonateButton">Support</string>
+    <string name="InuDonateHide">Hide</string>
+    <string name="InuDonateText">entinyGram is free and open source, with no ads. Keeping it up to date with every new Telegram version takes my time. If the community wants that, you can support it.</string>
+    <string name="InuDonateTitle">Want stable updates?</string>
 </resources>

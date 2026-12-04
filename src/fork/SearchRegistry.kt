@@ -4,7 +4,6 @@ import android.content.Intent
 import desu.inugram.helpers.security.PasscodeHelper
 import desu.inugram.ui.BookmarksManagerActivity
 import desu.inugram.ui.settings.AdditionalSettingsActivity
-import desu.inugram.ui.settings.TranslatorSettingsActivity
 import desu.inugram.ui.settings.AntiDeletionSettingsActivity
 import desu.inugram.ui.settings.BackupSettingsActivity
 import desu.inugram.ui.settings.CacheManagementSettingsActivity

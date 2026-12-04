@@ -3,7 +3,6 @@ package desu.inugram.helpers
 import android.view.View
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
-import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.Components.BulletinFactory
@@ -20,11 +19,7 @@ object SettingsSearchHelper {
         entry: Any,
         listView: UniversalRecyclerView,
     ) {
-        val link = when (entry) {
-            is ProfileActivity.SearchAdapter.SearchResult -> entry.link
-            is MessagesController.FaqSearchResult -> entry.url
-            else -> null
-        }
+        val link = (entry as? ProfileActivity.SearchAdapter.SearchResult)?.link
         ItemOptions.makeOptions(fragment, view)
             .addIf(!link.isNullOrEmpty(), R.drawable.msg_link2, LocaleController.getString(R.string.CopyLink)) {
                 AndroidUtilities.addToClipboard(link)

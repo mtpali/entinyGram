@@ -56,6 +56,7 @@ import java.io.File
 import java.util.Calendar
 import kotlin.math.roundToInt
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.DispatchQueue
 import org.telegram.messenger.AppGlobalConfig
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.BuildVars

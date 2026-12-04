@@ -373,7 +373,6 @@ object ChatActionsHelper {
             ChatMenuConfig.Item.CHAT_PROXY.id -> activity.presentFragment(org.telegram.ui.ProxyListActivity())
             ChatMenuConfig.Item.BUSINESS_BOT.id -> BusinessBotHelper.toggle(activity)
             ChatMenuConfig.Item.SILENT_BROADCAST.id -> activity.chatActivityEnterView?.inu_toggleSilent()
-            ChatMenuConfig.Item.CHAT_LOCAL_NAME.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_EDIT_LOCAL_NAME, null, activity.currentAccount, activity.dialogId)
             ChatMenuConfig.Item.CHAT_MARK_READ.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_MARK_AS_READ, null, activity.currentAccount, activity.dialogId)
             ChatMenuConfig.Item.CHAT_DELETE_MY_MESSAGES.id -> ProfileHelper.handleMenuClick(ProfileHelper.ACTION_DELETE_MY_MESSAGES, null, activity.currentAccount, activity.dialogId)
             ChatMenuConfig.Item.CHAT_DELETE_MY_REACTIONS.id -> SelfReactionWipeHelper.confirmAndDelete(activity, activity.currentAccount, activity.dialogId)

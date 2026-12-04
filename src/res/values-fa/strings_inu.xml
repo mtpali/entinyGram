@@ -42,7 +42,6 @@
     <string name="InuAppIconDescDefault">بشقاب کلاسیک entinyGram</string>
     <string name="InuAppIconLicenseInugram">Icon from **mtpali/NagramXF**. Based on Telegram.</string>
     <string name="InuAppIconLicenseTelegram">نماد از **Telegram**. همه حقوق محفوظ است.</string>
-    <string name="InuAppIconsConcepts">طرح‌های مفهومی</string>
     <string name="InuAppIconsKeep">حفظ آیکون فعلی</string>
     <string name="InuAppIconsSelect">اعمال آیکون</string>
     <string name="InuAppIconStock">پایه</string>
@@ -1772,4 +1771,11 @@
     <string name="InuNotificationIconInfo">در Xiaomi (MIUI/HyperOS) ممکن است سیستم این آیکون را با آیکون برنامه جایگزین کند، پس انتخاب شما آنجا دیده نشود</string>
     <string name="InuPerChatNotifChannels">کانال جداگانه برای هر گفتگو</string>
     <string name="InuPerChatNotifChannelsInfo">به‌جای یک کانال مشترک برای هر نوع، برای هر گفتگو یک کانال اعلان سیستمی جداگانه می‌سازد تا بی‌صدا کردن یک کانال یا موضوع بقیه را ساکت نکند. کانال‌های موجود دوباره ساخته می‌شوند.</string>
+    <string name="InuDatacenterLeakGuardBlocked">مسدود شده توسط محافظت از نشت</string>
+    <string name="InuDatacenterStatusAbout">وضعیت و تأخیر رفت‌وبرگشت **مراکز داده** تلگرام را بررسی کنید.</string>
+    <string name="InuDatacenterYourDc">مرکز داده شما</string>
+    <string name="InuDonateButton">حمایت</string>
+    <string name="InuDonateHide">پنهان</string>
+    <string name="InuDonateText">entinyGram رایگان و متن‌باز است و تبلیغات ندارد. به‌روز نگه داشتنش با هر نسخه جدید تلگرام وقت من را می‌گیرد. اگر جامعه این را می‌خواهد، می‌توانید از آن حمایت کنید.</string>
+    <string name="InuDonateTitle">به‌روزرسانی‌های پایدار می‌خواهید؟</string>
 </resources>

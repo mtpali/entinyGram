@@ -3674,3 +3674,8 @@ message = "Prepare the fork sources for pluginless compilation."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:08:29+03:30"
 message = "Fix the application Gradle script syntax."
+
+[patches."entiny/vpn963-fork-fields.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:20:53+03:30"
+message = "Restore fork fields for settings and navigation."

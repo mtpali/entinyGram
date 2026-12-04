@@ -31,7 +31,7 @@ import kotlin.math.ceil
 object FolderHelper {
     @JvmStatic
     fun canShowTabsAtBottom(): Boolean =
-        !InuConfig.NON_ISLAND_FOLDERS_BAR.value || MainTabsHelper.isMaterial || MainTabsHelper.isHidden
+        !InuConfig.NON_ISLAND_FOLDERS_BAR.value || MainTabsHelper.isHidden
 
     @JvmStatic
     fun shouldShowTabsAtBottom(): Boolean = InuConfig.FOLDER_TABS_AT_BOTTOM.value && canShowTabsAtBottom()

@@ -1,5 +1,7 @@
 package desu.inugram.helpers
 
+import android.app.NotificationManager
+import android.os.SystemClock
 import androidx.collection.LongSparseArray
 import androidx.core.content.edit
 import desu.inugram.InuConfig
@@ -8,6 +10,7 @@ import desu.inugram.helpers.security.PasscodeHelper
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.NotificationsController
 import org.telegram.messenger.R
+import org.telegram.messenger.UserConfig
 import java.util.concurrent.ConcurrentHashMap
 
 object NotificationsHelper {
@@ -56,6 +59,35 @@ object NotificationsHelper {
             .maxByOrNull { it.length } ?: return text
         val at = text.lastIndexOf(source)
         return text.replaceRange(at, at + source.length, filtered)
+    }
+
+    @JvmStatic
+    fun syncSystemChannelMute(): Boolean = InuConfig.NOTIF_CHANNEL_SYNC.value
+
+    // entiny: per-chat channels are capped by the system, so stop before the slot limit is hit
+    @JvmStatic
+    fun perChatChannelsEnabled(manager: NotificationManager): Boolean {
+        if (!InuConfig.PER_CHAT_NOTIF_CHANNELS.value) return false
+        val now = SystemClock.elapsedRealtime()
+        if (now - perChatCheckedAt > PER_CHAT_RECHECK_MS) {
+            perChatCheckedAt = now
+            perChatSlotsLeft = try {
+                (manager.notificationChannels?.size ?: 0) < MAX_OS_NOTIFICATION_CHANNELS
+            } catch (e: Exception) {
+                false
+            }
+        }
+        return perChatSlotsLeft
+    }
+
+    @JvmStatic
+    fun resetDefaultNotificationChannels() {
+        for (a in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+            val controller = NotificationsController.getInstance(a)
+            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_GROUP)
+            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_PRIVATE)
+            controller.deleteNotificationChannelGlobal(NotificationsController.TYPE_CHANNEL)
+        }
     }
 
     // Stock's `NotificationsController.wearNotificationsIds` (dialogId -> notification id) is the only record of

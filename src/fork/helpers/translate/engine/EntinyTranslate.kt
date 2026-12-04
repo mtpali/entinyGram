@@ -52,7 +52,7 @@ object EntinyTranslate {
                 NotificationCenter.getGlobalInstance().postNotificationName(
                     NotificationCenter.showBulletin,
                     Bulletin.TYPE_ERROR,
-                    "${TranslationProviders.missingConfiguration(provider)}\n${LocaleController.getString(R.string.InuTranslateProviderNotConfigured)}",
+                    "${provider.displayName()}\n${LocaleController.getString(R.string.InuTranslateProviderNotConfigured)}",
                 )
             }
             return null
