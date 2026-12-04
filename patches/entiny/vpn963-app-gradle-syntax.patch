@@ -1,0 +1,9 @@
+diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
+index 4c0cb113f6..1d5d7904e5 100644
+--- a/TMessagesProj_App/build.gradle
++++ b/TMessagesProj_App/build.gradle
+@@ -162,4 +162,3 @@
+ }
+ 
+ apply plugin: 'com.google.gms.google-services'
+-}

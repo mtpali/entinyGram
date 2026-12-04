@@ -3669,3 +3669,8 @@ message = "Remove plugin-only build wiring and restore stock setting hooks."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:01:31+03:30"
 message = "Prepare the fork sources for pluginless compilation."
+
+[patches."entiny/vpn963-app-gradle-syntax.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:08:29+03:30"
+message = "Fix the application Gradle script syntax."
