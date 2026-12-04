@@ -3684,3 +3684,13 @@ message = "Restore fork fields for settings and navigation."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:26:05+03:30"
 message = "Repair Java references after the VPN963 port."
+
+[patches."entiny/vpn963-standard-ui.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:33:03+03:30"
+message = "Use standard colors and navigation after removing Material controls."
+
+[patches."entiny/vpn963-java-ui.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:42:59+03:30"
+message = "Resolve Java references to removed Android UI controls."

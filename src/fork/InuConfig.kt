@@ -174,6 +174,8 @@ object InuConfig {
 
     @JvmField
     val DISABLE_ROUNDING = BoolItem("disable_rounding", true)
+
+    @JvmField
     val HIDE_DIVIDERS = BoolItem("hide_dividers", false)
     @JvmField val COMPACT_SETTINGS = BoolItem("compact_settings", false)
 

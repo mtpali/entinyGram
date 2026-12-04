@@ -2,6 +2,7 @@ package desu.inugram.helpers.network
 
 import android.os.SystemClock
 import desu.inugram.InuConfig
+import desu.inugram.helpers.proxy.Obfuscated2
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.Utilities
 import java.io.DataInputStream

@@ -42,7 +42,6 @@ import org.telegram.ui.Components.DialogsActivityTopPanelLayout
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor
 import org.telegram.ui.Components.chat.ViewPositionWatcher
-import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl
 import java.util.function.BooleanSupplier
 import kotlin.math.ceil
 import kotlin.math.max
@@ -411,15 +410,11 @@ object NonIslandHelper {
     }
 
     @JvmStatic
-    fun moveFilterTabBarToBottom(tabsView: FilterTabsView, aboveMaterialTabs: Boolean) {
+    fun moveFilterTabBarToBottom(tabsView: FilterTabsView) {
         (tabsView.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.BOTTOM
         val background = tabsView.inu_classicBackground ?: return
         background.drawBottomDivider = false
         background.drawTopDivider = true
-        if (aboveMaterialTabs) {
-            background.colorKey = Theme.key_glass_targetMainTabs
-            background.blurredColorProvider = BlurredBackgroundProviderImpl.mainTabs(background.resourcesProvider)
-        }
         tabsView.inu_indicatorAtTop = true
         val rad = AndroidUtilities.dpf2(3f)
         (tabsView.selectorDrawable as GradientDrawable).cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, rad, rad, rad, rad)
