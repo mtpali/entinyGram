@@ -3694,3 +3694,8 @@ message = "Use standard colors and navigation after removing Material controls."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:42:59+03:30"
 message = "Resolve Java references to removed Android UI controls."
+
+[patches."entiny/vpn963-section-drawing.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:52:32+03:30"
+message = "Remove the unreachable Material section drawing branch."
