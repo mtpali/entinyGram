@@ -1,0 +1,165 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index 1f2c92184d..4fd822c8f7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -2488,6 +2488,7 @@
+             } else {
+                 glassDrawable.setBounds(left, t, right, b);
+             }
++            glassDrawable.draw(canvas);
+         }
+         if (glassDrawableBack != null && hasBackButton && !inu_nonIsland) {
+             glassDrawableBack.setBounds(0, t, s + p * 2 + inu_backPillExtra(), b);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/BitmapSectionsItemDecoration.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/BitmapSectionsItemDecoration.java
+index cb5b4f4098..a37a464193 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/BitmapSectionsItemDecoration.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/BitmapSectionsItemDecoration.java
+@@ -193,7 +193,7 @@
+         try {
+             canvas.clipRect(position);
+             capturingSections = true;
+-            (canvas);
++            drawSectionsBackgrounds(canvas);
+         } finally {
+             capturingSections = false;
+             canvas.restore();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index d10a4e5bb9..e7c3924ded 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -12707,11 +12707,6 @@
+                         animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_Y, 0.1f));
+                         animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.ALPHA, 0.0f));
+                     }
+-                    if (isIosAttachInSendSlot()) {
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+-                    }
+                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_X, 1.0f));
+                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 1.0f));
+                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.ALPHA, 1.0f));
+@@ -12911,11 +12906,6 @@
+                         animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.SCALE_Y, 0.1f));
+                         animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.ALPHA, 0.0f));
+                     }
+-                    if (isIosAttachInSendSlot()) {
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
+-                        animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+-                    }
+                     if (slowModeButton.getVisibility() == VISIBLE) {
+                         animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_X, 0.1f));
+                         animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 0.1f));
+@@ -15216,7 +15206,15 @@
+ 
+     @Override
+     public void updateColors() {
+-        updateColorsExtra();
++        if (dotPaint != null) {
++            dotPaint.setColor(getThemedColor(Theme.key_chat_emojiPanelNewTrending));
++        }
++        if (slowModeButton != null) {
++            slowModeButton.setTextColor(getThemedColor(Theme.key_glass_defaultIcon));
++        }
++        if (stickersArrow != null) {
++            stickersArrow.setColor(getThemedColor(Theme.key_glass_defaultIcon));
++        }
+         checkIosIconVibrant(); // [INPUT-ICON-VIBRANT]
+         if (dictation != null) { // [DICTATION]
+             dictation.updateColors();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateActivity.java
+index 5ad2ee0479..5e47b3d104 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateActivity.java
+@@ -146,6 +146,7 @@
+     private final int chatAddType;
+     private final boolean allowPremium;
+     private final boolean allowMiniApps;
++    private final boolean inu_allowChannels;
+     private GroupCreateSpan selectedPremium;
+     private GroupCreateSpan selectedMiniApps;
+     private LongSparseArray<GroupCreateSpan> selectedContacts = new LongSparseArray<>();
+@@ -238,6 +239,7 @@
+         chatAddType = args.getInt("chatAddType", 0);
+         allowPremium = args.getBoolean("allowPremium", false);
+         allowMiniApps = args.getBoolean("allowMiniapps", false);
++        inu_allowChannels = args.getBoolean("inu_allowChannels", false);
+         chatId = args.getLong("chatId");
+         channelId = args.getLong("channelId");
+         if (isAlwaysShare || isNeverShare || addToGroup) {
+@@ -1224,7 +1226,7 @@
+                             continue;
+                         }
+                         TLRPC.Chat chat = getMessagesController().getChat(-dialog.id);
+-                        if (chat == null || chat.migrated_to != null || ChatObject.isChannel(chat) && !chat.megagroup) {
++                        if (chat == null || chat.migrated_to != null || ChatObject.isChannel(chat) && !chat.megagroup && !inu_allowChannels) {
+                             continue;
+                         }
+                         contacts.add(chat);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 1d2da164e9..a3aadc48af 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -6285,7 +6285,7 @@
+     private int getActionsExtraHeight(boolean withPills) {
+         if (userId != 0 && imageUpdater != null && !myProfile)
+             return 0;
+-        return dp(inu_profileActionsHeight + (withPills && (hasMusic || hasBalance) ? 25 : 0));
++        return dp(74 + (withPills && (hasMusic || hasBalance) ? 25 : 0));
+     }
+ 
+     private int getHeaderExtraHeight() {
+@@ -11886,16 +11886,17 @@
+             return;
+         }
+         final int newTop = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
++        final int actionsHeight = dp(74);
+         actionsView.isOpeningLayout = openAnimationInProgress || ProfileHelper.reduceMotion();
+ 
+         if (openAnimationInProgress && playProfileAnimation == 2 && avatarContainer != null) {
+             float vh = avatarContainer.getHeight() * avatarContainer.getScaleY();
+             actionsView.clipHeight = avatarContainer.getY() + vh;
+             actionsView.setAlpha(avatarAnimationProgress);
+-            actionsView.updatePosition(listView.getMeasuredWidth() + dp(inu_materialProfileActions && (hasMusic || hasBalance) ? 25 : 0), actionsHeight);
++            actionsView.updatePosition(listView.getMeasuredWidth(), actionsHeight);
+         } else {
+             actionsView.clipHeight = -1;
+-            float bottom = extraHeight + newTop - dp(!inu_materialProfileActions && (hasMusic || hasBalance) ? 25 : 0);
++            float bottom = extraHeight + newTop - dp(hasMusic || hasBalance ? 25 : 0);
+             float height = Math.min(actionsHeight, bottom - newTop);
+             actionsView.updatePosition(bottom - height + ProfileHelper.expandedActionsOffset(playProfileAnimation, avatarAnimationProgress, currentExpandAnimatorValue, openAnimationInProgress), height);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 6abf7153e8..e56f2b8599 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1404,13 +1404,6 @@
+ 
+             @Override
+             public void draw(@NonNull Canvas canvas) {
+-                if (inu_monetColor != 0) {
+-                    paint.setShader(null);
+-                    paint.setColor(inu_monetColor);
+-                    android.graphics.Rect b = getBounds();
+-                    canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), Math.min(b.width(), b.height()) / 2f, paint);
+-                    return;
+-                }
+                 final float r = dp(10);
+                 AndroidUtilities.rectTmp.set(getBounds());
+                 matrix.reset();
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+index 13af1ec92f..1304a4ebe5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+@@ -271,9 +271,8 @@
+             if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
+                 return;
+             }
+-            actionBar.setCenterTitleAndGlass(false);
+             actionBar.setExtraHeight(dp(6));
+-            actionBar.doNotDrawCenterGlass = true;
++            actionBar.setDrawGlassTitle(false);
+             actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+         }
+     }

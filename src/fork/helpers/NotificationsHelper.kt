@@ -14,9 +14,18 @@ import org.telegram.messenger.UserConfig
 import java.util.concurrent.ConcurrentHashMap
 
 object NotificationsHelper {
+    private const val MAX_OS_NOTIFICATION_CHANNELS = 4500
+    private const val PER_CHAT_RECHECK_MS = 60_000L
+
     private val prefs by lazy {
         InuPrefs.of("inugram_notifications")
     }
+
+    @Volatile
+    private var perChatCheckedAt = -PER_CHAT_RECHECK_MS
+
+    @Volatile
+    private var perChatSlotsLeft = false
 
     @JvmStatic
     fun keepAliveForeground(): Boolean = InuConfig.UNIFIED_PUSH.value || InuConfig.FOREGROUND_PUSH_SERVICE.value

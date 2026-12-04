@@ -10,11 +10,11 @@ most things are toggleable in `Settings → Telegram Settings`, with sensible op
 
 ## entinyGram additions
 
-- **VPN963 13.0.2**: updated Telegram base; plugin installation and execution are removed.
+- **VPN963 13.4.0** uses the Telegram base from entinyGram `v13.4.0-release.1` with the pluginless patch stack.
 
 - **Prepared texts**: an offline Text tab beside Emoji, GIFs and Stickers; add, edit and delete texts per account, then insert at the cursor for review before sending — *inspired by the NagramXF quick-reply workflow*.
 - **Composer tabs**: centered labels and the last chosen tab restored after reopening or restarting, including explicit reselection after a restricted-chat fallback; Text is the initial default.
-- **Profile icons**: retain profile transitions and independent drawable click targets on Telegram 13.0.2.
+- **Profile icons** retain profile transitions and independent drawable click targets.
 - **Forward Pro topics**: clear forum-topic selection and delivery to the selected topic, including edited messages and albums; sender attribution starts off.
 - **VPN963 settings**: English and Persian, Default icon pack, and a Telegram channel shortcut.
 - **Media defaults**: automatic downloads, pinned-message alerts, raise-to-listen and recording interruptions start off; power-saving options start off.

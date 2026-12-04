@@ -3679,3 +3679,8 @@ message = "Fix the application Gradle script syntax."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:20:53+03:30"
 message = "Restore fork fields for settings and navigation."
+
+[patches."entiny/vpn963-java-compatibility.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:26:05+03:30"
+message = "Repair Java references after the VPN963 port."
