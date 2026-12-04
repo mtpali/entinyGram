@@ -1132,29 +1132,9 @@
     <string name="InuPlayOriginalVideoInfo">به‌جای جریان فشرده‌شده توسط سرور از فایل اصلی پخش می‌کند. داده بیشتری مصرف می‌شود.</string>
     <string name="InuPlayOriginalVideoInline">همچنین در پخش خودکار گفتگو</string>
     <string name="InuPlayOriginalVideoInlineInfo">برای ویدیوهایی که در گفتگو خودکار پخش می‌شوند نیز از فایل اصلی استفاده می‌کند.</string>
-    <plurals name="InuPluginAssetsCount">
-        <item quantity="one">%1$d فایل</item>
-        <item quantity="other">%1$d فایل</item>
-    </plurals>
-    <plurals name="InuPluginScopesMore">
-        <item quantity="one">و %1$d مورد دیگر</item>
-        <item quantity="other">و %1$d مورد دیگر</item>
-    </plurals>
-    <plurals name="InuPluginsDevPushed">
-        <item quantity="one">%d افزونه ارسال شد</item>
-        <item quantity="other">%d افزونه ارسال شد</item>
-    </plurals>
-    <plurals name="InuPluginsRemoveAllConfirm">
-        <item quantity="one">%d افزونهٔ نصب‌شده همراه با همهٔ داده‌هایش حذف شود؟ این کار قابل بازگشت نیست.</item>
-        <item quantity="other">همهٔ %d افزونهٔ نصب‌شده همراه با همهٔ داده‌هایشان حذف شوند؟ این کار قابل بازگشت نیست.</item>
-    </plurals>
     <string name="InuSafeMode">حالت ایمن</string>
     <string name="InuSafeModeActive">قلم‌های سفارشی و بسته‌های نماد در این نشست خاموش‌اند. برای روشن شدن دوبارهٔ آن‌ها برنامه را دوباره راه‌اندازی کنید.</string>
     <string name="InuSafeModeFroze">برنامه در آخرین راه‌اندازی هنگ کرد یا از کار افتاد، بنابراین قلم‌های سفارشی و بسته‌های نماد در این نشست خاموش‌اند. برای روشن شدن دوبارهٔ آن‌ها برنامه را دوباره راه‌اندازی کنید.</string>
-    <plurals name="InuPluginUpdatePermissionsKept">
-        <item quantity="one">بررسی %1$d مجوز که پیش‌تر داده شده</item>
-        <item quantity="other">بررسی %1$d مجوز که پیش‌تر داده شده‌اند</item>
-    </plurals>
     <string name="InuPoweredByProvider">ترجمه‌ها توسط %1$s انجام می‌شوند.</string>
     <string name="InuPredictiveBack">بازگشت پیش‌بینانه</string>
     <string name="InuPredictiveBackMaterial3">Material 3</string>

@@ -22,7 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** Decided once per process. Plugins, custom fonts and icon packs stay off for its whole life. */
+/** Decided once per process. Custom fonts and icon packs stay off for its whole life. */
 object SafeModeHelper {
     enum class Reason { REQUESTED, FROZE }
 

@@ -158,7 +158,6 @@ object BlockedMessagesHelper {
         return false
     }
 
-    /** a message a plugin hides is spoilered wherever it still shows, like a quote of it */
     @JvmStatic
     fun shouldSpoil(messageObject: MessageObject?): Boolean {
         if (messageObject == null || isRevealed(messageObject.currentAccount, messageObject.dialogId)) return false

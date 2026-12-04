@@ -10,7 +10,7 @@ most things are toggleable in `Settings → Telegram Settings`, with sensible op
 
 ## entinyGram additions
 
-- **VPN963 13.4.0** uses the Telegram base from entinyGram `v13.4.0-release.1` with the pluginless patch stack.
+- **VPN963 13.4.0** uses the Telegram base from entinyGram `v13.4.0-release.1`. The app's plugin installation, development provider, SDK, and execution engine are removed.
 
 - **Prepared texts**: an offline Text tab beside Emoji, GIFs and Stickers; add, edit and delete texts per account, then insert at the cursor for review before sending — *inspired by the NagramXF quick-reply workflow*.
 - **Composer tabs**: centered labels and the last chosen tab restored after reopening or restarting, including explicit reselection after a restricted-chat fallback; Text is the initial default.

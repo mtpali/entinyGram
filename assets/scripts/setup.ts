@@ -113,7 +113,6 @@ if (ci) {
   }
 }
 
-const configuredBuild = await writeExcludedFile('inu-build.properties', 'inu.pluginless=true\n')
 const taggedCache = await writeExcludedFile('CACHEDIR.TAG', [
   'Signature: 8a477f597d28d172789f06886806bc55',
   '# This file is a cache directory tag created by inugram setup.',
@@ -127,6 +126,6 @@ await ensureAdGuardFilter()
 await ensureGitExclude(worktreeDir, '.kotlin')
 await ensureGitExclude(worktreeDir, '.cxx')
 await cd(worktreeDir)`git config submodule.TMessagesProj/jni/wallet-engine.ignore dirty`
-const linkedAny = await linkForkSource(worktreeDir, true)
+const linkedAny = await linkForkSource(worktreeDir)
 const generatedAny = await generateIconDrawables(worktreeDir)
-success(configuredBuild || taggedCache || linkedAny || generatedAny || syncedSubmodules || patchedSubmodules ? 'Setup complete' : 'Up to date')
+success(taggedCache || linkedAny || generatedAny || syncedSubmodules || patchedSubmodules ? 'Setup complete' : 'Up to date')

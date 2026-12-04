@@ -139,7 +139,7 @@ object Schemas {
                 },
                 click = { page, _ ->
                     fun pick() {
-                        CurrencyPickerActivity.present(page, InuConfig.CURRENCY_LENS_TARGET.value) { code ->
+                        CurrencyLensPickerActivity.present(page, InuConfig.CURRENCY_LENS_TARGET.value) { code ->
                             InuConfig.CURRENCY_LENS_TARGET.value = code
                             page.refresh()
                         }

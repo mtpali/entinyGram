@@ -1132,29 +1132,9 @@
     <string name="InuPlayOriginalVideoInfo">Start from the original file instead of the stream compressed by the server. Uses more traffic.</string>
     <string name="InuPlayOriginalVideoInline">Also in chat autoplay</string>
     <string name="InuPlayOriginalVideoInlineInfo">Use the original file for videos that autoplay inline as well.</string>
-    <plurals name="InuPluginAssetsCount">
-        <item quantity="one">%1$d file</item>
-        <item quantity="other">%1$d files</item>
-    </plurals>
     <string name="InuSafeMode">Safe mode</string>
     <string name="InuSafeModeActive">Custom fonts and icon packs are off in this session. Restart the app to turn them back on.</string>
     <string name="InuSafeModeFroze">The app froze or crashed on the last start, so custom fonts and icon packs are off in this session. Restart the app to turn them back on.</string>
-    <plurals name="InuPluginScopesMore">
-        <item quantity="one">and %1$d more</item>
-        <item quantity="other">and %1$d more</item>
-    </plurals>
-    <plurals name="InuPluginsDevPushed">
-        <item quantity="one">%d plugin pushed</item>
-        <item quantity="other">%d plugins pushed</item>
-    </plurals>
-    <plurals name="InuPluginsRemoveAllConfirm">
-        <item quantity="one">Remove %d installed plugin, along with all of its data? This cannot be undone.</item>
-        <item quantity="other">Remove all %d installed plugins, along with all of their data? This cannot be undone.</item>
-    </plurals>
-    <plurals name="InuPluginUpdatePermissionsKept">
-        <item quantity="one">Review %1$d already granted permission</item>
-        <item quantity="other">Review %1$d already granted permissions</item>
-    </plurals>
     <string name="InuPoweredByProvider">Translations are powered by %1$s.</string>
     <string name="InuPredictiveBack">Predictive back</string>
     <string name="InuPredictiveBackMaterial3">Material 3</string>

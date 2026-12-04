@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { applyPatch, command, formatManifest, git, jj, patchFingerprint, readStackState, stackBookmark, stackChanges, writeStackState, type PatchMetadata } from './patch-stack.js'
 
-export async function importPatchCommits(repo: string, base: string, patches: Map<string, PatchMetadata>, pluginless = false) {
+export async function importPatchCommits(repo: string, base: string, patches: Map<string, PatchMetadata>) {
   const scratch = await fs.mkdtemp(join(tmpdir(), 'entiny-patch-index-'))
   const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
   let parent = base
@@ -12,7 +12,7 @@ export async function importPatchCommits(repo: string, base: string, patches: Ma
     command(repo, 'git', ['read-tree', base], { env })
     for (const [path, metadata] of patches) {
       try {
-        await applyPatch(repo, path, env, pluginless)
+        await applyPatch(repo, path, env)
       } catch (error) {
         throw new Error('Could not import ' + path, { cause: error })
       }

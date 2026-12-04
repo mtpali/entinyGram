@@ -12,7 +12,7 @@ import org.telegram.ui.Components.UniversalAdapter
 import java.util.Locale
 
 // entiny: full-screen searchable currency picker; replaces the old chained RadioItemOptions modals for rate pairs.
-class CurrencyPickerActivity : SettingsPageActivity() {
+class CurrencyLensPickerActivity : SettingsPageActivity() {
 
     var currentCode: String = ""
 
@@ -68,7 +68,7 @@ class CurrencyPickerActivity : SettingsPageActivity() {
 
         @JvmStatic
         fun present(from: BaseFragment, current: String?, onPicked: (String) -> Unit) {
-            val picker = CurrencyPickerActivity().apply {
+            val picker = CurrencyLensPickerActivity().apply {
                 currentCode = current.orEmpty()
             }
             Companion.onPicked = onPicked

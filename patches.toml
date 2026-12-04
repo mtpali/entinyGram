@@ -3699,3 +3699,8 @@ message = "Resolve Java references to removed Android UI controls."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T08:52:32+03:30"
 message = "Remove the unreachable Material section drawing branch."
+
+[patches."entiny/vpn963-remove-app-plugins.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T09:56:36+03:30"
+message = "Remove the app plugin development provider and build switches."

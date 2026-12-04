@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,13 +7,10 @@ import { glob } from 'tinyglobby'
 import { $, chalk, quote } from 'zx'
 import {
   forkSyncFiles,
-  nativeVendorDir,
   rootDir,
-  skippedSubmodules,
   submodulePatches,
   upstreamCommitFile,
   upstreamUrl,
-  vendoredCrates,
 } from './config.js'
 
 $.verbose = false
@@ -168,9 +164,8 @@ export async function syncSubmodules(repoDir: string, excludedSubmodules: string
   }
 
   step(`Syncing ${stale.length} submodule(s), this will take a while`)
-  const skips = ['-c', 'core.longpaths=true', ...skippedSubmodules.flatMap(name => ['-c', `submodule.${name}.update=none`])]
   const depth = shallow ? ['--depth', '1'] : ['--filter=blob:none']
-  await git`git ${skips} submodule update --init --recursive ${depth} -- ${paths}`
+  await git`git -c core.longpaths=true submodule update --init --recursive ${depth} -- ${paths}`
   return true
 }
 
@@ -220,35 +215,6 @@ async function getSubmodulePatchState(dir: string, patches: string[]) {
   }
 }
 
-export async function prepareVendoredCrates() {
-  let preparedAny = false
-
-  for (const crate of vendoredCrates) {
-    const dir = join(nativeVendorDir, `${crate.name}-${crate.version}`)
-    const stampFile = join(dir, '.inu-stamp')
-    const patch = await fs.readFile(crate.patch)
-    const stamp = createHash('sha256').update(crate.sha256).update(patch).digest('hex')
-    if (await fs.readFile(stampFile, 'utf8').catch(() => null) === stamp) continue
-
-    step(`Vendoring ${crate.name} ${crate.version}`)
-    const url = `https://static.crates.io/crates/${crate.name}/${crate.name}-${crate.version}.crate`
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`Failed to download ${url}: ${res.status} ${res.statusText}`)
-    const archive = Buffer.from(await res.arrayBuffer())
-    const actual = createHash('sha256').update(archive).digest('hex')
-    if (actual !== crate.sha256) throw new Error(`${crate.name} ${crate.version}: sha256 ${actual}, expected ${crate.sha256}`)
-
-    await fs.rm(dir, { recursive: true, force: true })
-    await ensureDir(nativeVendorDir)
-    await $({ cwd: nativeVendorDir, input: archive })`tar -xzf -`
-    await $({ cwd: dir })`patch -s -p1 -i ${crate.patch}`
-    await fs.writeFile(stampFile, stamp)
-    preparedAny = true
-  }
-
-  return preparedAny
-}
-
 export function hasGitRepo(repoDir: string) {
   return existsSync(join(repoDir, '.git'))
 }
@@ -277,14 +243,8 @@ interface ResolvedLink {
   type: 'dir' | 'file'
 }
 
-async function linkForkEntry(repoDir: string, entry: ResolvedLink, skip = false) {
+async function linkForkEntry(repoDir: string, entry: ResolvedLink) {
   const targetPath = join(repoDir, entry.repoRelativeTarget)
-  if (skip) {
-    const stat = await fs.lstat(targetPath).catch(() => null)
-    if (!stat?.isSymbolicLink() || resolve(dirname(targetPath), await fs.readlink(targetPath)) !== entry.sourcePath) return false
-    await fs.unlink(targetPath)
-    return true
-  }
   await ensureGitExclude(repoDir, entry.repoRelativeTarget)
   const created = await ensureSymlink(targetPath, entry.sourcePath, entry.type)
   if (created) {
@@ -310,7 +270,7 @@ async function pruneDeadForkLinks(dir: string) {
   return pruned
 }
 
-export async function linkForkSource(repoDir: string, pluginless = false) {
+export async function linkForkSource(repoDir: string) {
   let dirty = false
   const oldSourceRoot = join(repoDir, 'TMessagesProj/src/main/kotlin/desu/inugram')
   const oldSourceStat = await fs.lstat(oldSourceRoot).catch(() => null)
@@ -326,7 +286,7 @@ export async function linkForkSource(repoDir: string, pluginless = false) {
         sourcePath: resolve(rootDir, entry.source),
         repoRelativeTarget: entry.target,
         type: 'dir',
-      }, pluginless && entry.pluginsOnly)
+      })
       dirty ||= created
       continue
     }
@@ -338,7 +298,7 @@ export async function linkForkSource(repoDir: string, pluginless = false) {
         sourcePath,
         repoRelativeTarget: join(entry.target, basename(sourcePath)),
         type: 'file',
-      }, pluginless && entry.pluginsOnly)
+      })
       dirty ||= created
     }
   }

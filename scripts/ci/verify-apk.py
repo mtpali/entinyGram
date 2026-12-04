@@ -37,6 +37,8 @@ for alias in ("AquaIcon", "VintageIcon", "DisguiseIcon"):
         raise SystemExit(f"Removed launcher alias is still present: {alias}")
 if "desu.inugram.helpers.update." in manifest:
     raise SystemExit("Removed updater component is still registered")
+if "PluginDropProvider" in manifest or ".plugindev" in manifest or ":plugin_analyzer" in manifest:
+    raise SystemExit("A plugin component is still registered")
 locales_line = re.search(r"^locales: (.*)$", badging, re.M)
 if not locales_line:
     raise SystemExit("Could not inspect APK locales")
@@ -70,6 +72,7 @@ with zipfile.ZipFile(apk) as archive:
             raise SystemExit(f"Removed preference is still compiled: {preference.decode()}")
     removed = [
         b"Ldesu/inugram/helpers/plugins/", b"Ldesu/inugram/core/plugins/",
+        b"Ldesu/inugram/helpers/PluginDropProvider;",
         b"Ldesu/inugram/ui/settings/PluginsActivity;",
         b"Ldesu/inugram/helpers/theme/M3SliderHelper;",
         b"Ldesu/inugram/helpers/player/Md3PlayerHelper;",
@@ -106,7 +109,7 @@ if re.search(r":drawable/(?:phosphor_|vkui_|pillstack_)", resources):
     raise SystemExit("Removed icon-pack or Pill Stack artwork is still packaged")
 if re.search(r":(?:string/Inu(?:Paranoia|DisguiseName)|drawable/inu_shortcut_paranoia)", resources):
     raise SystemExit("Removed Paranoia Mode resources are still packaged")
-if re.search(r":string/InuPlugins", resources):
+if re.search(r":(?:string|plurals)/InuPlugin", resources):
     raise SystemExit("Plugin interface resources are still packaged")
 for component in ("org.telegram.messenger.GcmPushListenerService", "com.google.firebase.MESSAGING_EVENT", "FirebaseInitProvider"):
     if component not in manifest:
