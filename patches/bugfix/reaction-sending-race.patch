@@ -1,21 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Tue, 6 Oct 2026 18:10:07 +0400
-Subject: fix reactions silently disappearing right after being sent
-
----
- .../ChatMessagesMetadataController.java       |  7 ++++++
- .../org/telegram/messenger/MessageObject.java | 19 ++++++++++++++
- .../messenger/MessagesController.java         | 25 +++++++++++++++++++
- .../messenger/SendMessagesHelper.java         |  1 +
- .../java/org/telegram/ui/ChatActivity.java    |  1 +
- 5 files changed, 53 insertions(+)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ChatMessagesMetadataController.java b/TMessagesProj/src/main/java/org/telegram/messenger/ChatMessagesMetadataController.java
-index 0000000..0000000 100644
+index 5abd2ed61c..cfb9f16da6 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/ChatMessagesMetadataController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/ChatMessagesMetadataController.java
-@@ -170,6 +170,13 @@ public class ChatMessagesMetadataController {
+@@ -170,6 +170,13 @@
          }
      }
  
@@ -30,10 +17,10 @@ index 0000000..0000000 100644
          for (int i = 0; i < reactionsRequests.size(); i++) {
              chatActivity.getConnectionsManager().cancelRequest(reactionsRequests.get(i), false);
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-index 0000000..0000000 100644
+index 556db15624..e69a8c8313 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-@@ -768,11 +768,30 @@ public class MessageObject {
+@@ -774,11 +774,30 @@
          return null;
      }
  
@@ -65,10 +52,10 @@ index 0000000..0000000 100644
              for (int i = 0; i < messageOwner.reactions.results.size(); i++) {
                  TLRPC.ReactionCount reactionCount = messageOwner.reactions.results.get(i);
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index 0000000..0000000 100644
+index 5a6f7ca0e4..91af178904 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-@@ -17779,6 +17779,29 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -15885,6 +15885,32 @@
          }
      }
  
@@ -88,6 +75,9 @@ index 0000000..0000000 100644
 +                if (updates.get(b) instanceof TL_update.TL_updateMessageReactions) {
 +                    TL_update.TL_updateMessageReactions update = (TL_update.TL_updateMessageReactions) updates.get(b);
 +                    if (message.id == update.msg_id && dialogId == MessageObject.getPeerId(update.peer)) {
++                        if (desu.inugram.helpers.chat.ReactionDebugHelper.isEnabled()) {
++                            FileLog.d("InuRx merge edit reactions did=" + dialogId + " mid=" + message.id + " edit=" + desu.inugram.helpers.chat.ReactionDebugHelper.describe(message.reactions) + " update=" + desu.inugram.helpers.chat.ReactionDebugHelper.describe(update.reactions));
++                        }
 +                        MessageObject.updateReactions(message, update.reactions);
 +                    }
 +                }
@@ -98,7 +88,7 @@ index 0000000..0000000 100644
      public static long getUpdateChannelId(TLRPC.Update update) {
          if (update instanceof TL_update.TL_updateNewChannelMessage) {
              return ((TL_update.TL_updateNewChannelMessage) update).message.peer_id.channel_id;
-@@ -18119,6 +18142,7 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -16225,6 +16251,7 @@
              }
              if (!needGetDiff) {
                  getMessagesStorage().putUsersAndChats(updates.users, updates.chats, true, true);
@@ -106,7 +96,7 @@ index 0000000..0000000 100644
                  Collections.sort(updates.updates, updatesComparator);
                  for (int a = 0; a < updates.updates.size(); a++) {
                      TLRPC.Update update = updates.updates.get(a);
-@@ -18414,6 +18438,7 @@ public class MessagesController extends BaseController implements NotificationCe
+@@ -16520,6 +16547,7 @@
              }
              return true;
          }
@@ -115,10 +105,10 @@ index 0000000..0000000 100644
          boolean printChanged = false;
  
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
-index 0000000..0000000 100644
+index 858914a37a..27d1b36030 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
-@@ -3983,6 +3983,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
+@@ -4007,6 +4007,7 @@
          if (messageObject == null || parentFragment == null) {
              return;
          }
@@ -127,10 +117,10 @@ index 0000000..0000000 100644
          if (messageObject.messageOwner.isThreadMessage && messageObject.messageOwner.fwd_from != null) {
              req.peer = getMessagesController().getInputPeer(messageObject.getFromChatId());
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index 25bd9eaca4..452ac8912a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -33189,6 +33189,7 @@ public class ChatActivity extends BaseFragment implements
+@@ -34789,6 +34789,7 @@
          }
  
          ReactionsEffectOverlay.removeCurrent(false);

@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index f1ff3178b7..c6158e5206 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -40157,7 +40157,7 @@
+                 }
+             }
+             int index = album.indexOf(message);
+-            PhotoViewer.getInstance().openPhoto(album, index < 0 ? 0 : index, 0, 0, 0, photoViewerProvider);
++            opened = PhotoViewer.getInstance().openPhoto(album, index < 0 ? 0 : index, 0, 0, 0, photoViewerProvider);
+         } else if (chatMode == MODE_SCHEDULED && (message.isVideo() || message.type == MessageObject.TYPE_PHOTO)) {
+             PhotoViewer.getInstance().setParentChatActivity(ChatActivity.this);
+             ArrayList<MessageObject> arrayList = new ArrayList<>();

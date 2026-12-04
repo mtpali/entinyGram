@@ -1,31 +1,129 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Mon, 18 May 2026 21:24:46 +0400
-Subject: strip tracking parameters from urls
-
----
- .../telegram/messenger/browser/Browser.java   |  1 +
- .../ui/Components/EditTextCaption.java        | 24 ++++++++++++++++---
- .../java/org/telegram/ui/LaunchActivity.java  |  2 +-
- 3 files changed, 23 insertions(+), 4 deletions(-)
-
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index 27d1b36030..77530016ec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -4445,6 +4445,7 @@
+     }
+ 
+     public void sendMessage(SendMessageParams sendMessageParams) {
++        desu.inugram.helpers.UrlCleanerHelper.markPendingRedirects(sendMessageParams);
+         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
+                 sendMessageParams.sendMessageChatArguments : SendMessageChatArguments.EMPTY;
+         String message = sendMessageParams.message;
+@@ -7742,6 +7743,9 @@
+         for (int a = 0, size = msgObjs.size(); a < size; a++) {
+             putToSendingMessages(msgObjs.get(a).messageOwner, scheduled);
+         }
++        if (desu.inugram.helpers.UrlCleanerHelper.holdSend(currentAccount, request, msgObjs, scheduled, () -> performSendMessageRequestMulti(request, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled))) {
++            return;
++        }
+         if (!StarsController.getInstance(currentAccount).beforeSendingFinalRequest(request, msgObjs, () -> performSendMessageRequestMulti(request, msgObjs, originalPaths, parentObjects, delayedMessage, scheduled))) {
+             return;
+         }
+@@ -8133,6 +8137,9 @@
+         }
+         final TLRPC.Message newMsgObj = msgObj.messageOwner;
+         putToSendingMessages(newMsgObj, scheduled);
++        if (desu.inugram.helpers.UrlCleanerHelper.holdSend(currentAccount, req, Collections.singletonList(msgObj), scheduled, () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled))) {
++            return;
++        }
+         if (!StarsController.getInstance(currentAccount).beforeSendingFinalRequest(req, msgObj, () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled))) {
+             return;
+         }
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java b/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
-index 0000000..0000000 100644
+index 82702082b2..f6be4372ab 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
-@@ -292,6 +292,7 @@ public class Browser {
+@@ -364,6 +364,13 @@
+     }
+ 
+     public static void openUrl(final Context context, Uri uri, boolean _allowCustom, boolean tryTelegraph, boolean forceNotInternalForApps, Progress inCaseLoading, String browser, boolean allowIntent, boolean allowInAppBrowser, boolean forceRequest, boolean keepWebAuthTokens) {
++        if (context != null && uri != null && desu.inugram.helpers.UrlCleanerHelper.openResolvingRedirects(context, uri, inCaseLoading, resolved -> inu_openUrl(context, resolved, _allowCustom, tryTelegraph, forceNotInternalForApps, null, browser, allowIntent, allowInAppBrowser, forceRequest, keepWebAuthTokens))) {
++            return;
++        }
++        inu_openUrl(context, uri, _allowCustom, tryTelegraph, forceNotInternalForApps, inCaseLoading, browser, allowIntent, allowInAppBrowser, forceRequest, keepWebAuthTokens);
++    }
++
++    private static void inu_openUrl(final Context context, Uri uri, boolean _allowCustom, boolean tryTelegraph, boolean forceNotInternalForApps, Progress inCaseLoading, String browser, boolean allowIntent, boolean allowInAppBrowser, boolean forceRequest, boolean keepWebAuthTokens) {
          if (context == null || uri == null) {
              return;
+         }
+@@ -371,6 +378,7 @@
+         if (!keepWebAuthTokens) {
+             uri = withoutWebAuthTokens(uri);
          }
 +        uri = desu.inugram.helpers.UrlCleanerHelper.clean(uri);
          final int currentAccount = UserConfig.selectedAccount;
          boolean[] forceBrowser = new boolean[]{false};
          boolean internalUri = isInternalUri(uri, forceBrowser);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 80b7f17cd3..379c2dfebd 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -14972,6 +14972,9 @@
+     }
+ 
+     public void searchLinks(final CharSequence charSequence, final boolean force, final boolean inu_force) {
++        if (desu.inugram.helpers.UrlCleanerHelper.hasPendingRedirects(charSequence)) {
++            return;
++        }
+         if (currentEncryptedChat != null && getMessagesController().secretWebpagePreview == 0 || !inu_force && editingMessageObject != null && (!editingMessageObject.isWebpage() || editingMessageObject.messageOwner.media.webpage instanceof TLRPC.TL_webPagePending)) {
+             return;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index f098f0a575..c6cbb3e42f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8463,6 +8463,7 @@
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+             messageEditText.setLocalePreferredLineHeightForMinimumUsed(false);
+         }
++        messageEditText.inu_resolveRedirectsInBackground = true;
+         messageEditText.setDelegate(() -> {
+             messageEditText.invalidateEffects();
+             if (delegate != null) {
+@@ -11942,6 +11943,9 @@
+                 sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                 return;
+             }
++            if (DialogObject.isEncryptedDialog(dialog_id) && desu.inugram.helpers.UrlCleanerHelper.sendAfterRedirectsResolved(messageEditText, () -> sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, false))) {
++                return;
++            }
+             CharSequence message = messageEditText == null ? "" : messageEditText.getTextToUse();
+             if (parentFragment != null) {
+                 TLRPC.Chat chat = parentFragment.getCurrentChat();
+@@ -12204,6 +12208,9 @@
+         if (editingMessageObject == null) {
+             return;
+         }
++        if (desu.inugram.helpers.UrlCleanerHelper.sendAfterRedirectsResolved(messageEditText, this::doneEditingMessage)) {
++            return;
++        }
+ 
+         if (editingMessageObject.needResendWhenEdit() && !ChatObject.canManageMonoForum(currentAccount, editingMessageObject.getDialogId())) {
+             final MessageSuggestionParams params = parentFragment != null && parentFragment.messageSuggestionParams != null ?
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
-index 0000000..0000000 100644
+index bda83c8f52..885fa6b52a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
-@@ -351,7 +351,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -76,6 +76,7 @@
+     private boolean copyPasteShowed;
+     private int hintColor;
+     private EditTextCaptionDelegate delegate;
++    public boolean inu_resolveRedirectsInBackground;
+     private int selectionStart = -1;
+     private int selectionEnd = -1;
+     private boolean allowTextEntitiesIntersection;
+@@ -137,7 +138,7 @@
+         delegate = editTextCaptionDelegate;
+     }
+ 
+-    protected void notifySpansChanged() {
++    public void notifySpansChanged() {
+         if (delegate != null) {
+             delegate.onSpansChanged();
+         }
+@@ -353,7 +354,7 @@
                      }
                  }
                  try {
@@ -34,7 +132,7 @@ index 0000000..0000000 100644
                  } catch (Exception ignore) {}
                  if (delegate != null) {
                      delegate.onSpansChanged();
-@@ -393,6 +393,17 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -395,6 +396,17 @@
              protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                  super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(64), MeasureSpec.EXACTLY));
              }
@@ -47,12 +145,12 @@ index 0000000..0000000 100644
 +
 +            @Override
 +            public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo outAttrs) {
-+                return desu.inugram.helpers.UrlCleanerHelper.wrapInputConnection(super.onCreateInputConnection(outAttrs));
++                return desu.inugram.helpers.UrlCleanerHelper.wrapInputConnection(super.onCreateInputConnection(outAttrs), this);
 +            }
          };
          final String def = initial == null ? "" : initial;
          editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-@@ -445,7 +456,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -447,7 +459,7 @@
                  FileLog.e(e);
              }
              if (text != null) {
@@ -61,7 +159,7 @@ index 0000000..0000000 100644
                  editText.setSelection(0, editText.getText().length());
              }
              checkPaste.run();
-@@ -470,7 +481,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -472,7 +484,7 @@
                  FileLog.e(e);
              }
              if (text != null) {
@@ -70,7 +168,15 @@ index 0000000..0000000 100644
                  editText.setSelection(0, editText.getText().length());
              }
          }
-@@ -1030,6 +1041,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -961,6 +973,7 @@
+         canvas.save();
+         canvas.translate(0, offsetY);
+         super.onDraw(canvas);
++        desu.inugram.helpers.UrlCleanerHelper.drawPendingRedirects(this, canvas);
+         try {
+             if (captionLayout != null && userNameLength == length()) {
+                 Paint paint = getPaint();
+@@ -1036,6 +1049,7 @@
                      String html = clipData.getItemAt(0).getHtmlText();
                      SpannableStringBuilder pasted = new SpannableStringBuilder(CopyUtilities.fromHTML(html));
                      Emoji.replaceEmoji(pasted, getPaint().getFontMetricsInt(), false, null);
@@ -78,7 +184,15 @@ index 0000000..0000000 100644
                      AnimatedEmojiSpan[] spans = pasted.getSpans(0, pasted.length(), AnimatedEmojiSpan.class);
                      if (spans != null) {
                          for (int k = 0; k < spans.length; ++k) {
-@@ -1055,6 +1067,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -1054,6 +1068,7 @@
+                     } else {
+                         QuoteSpan.normalizeQuotes(pasted);
+                     }
++                    if (desu.inugram.helpers.UrlCleanerHelper.insertResolvingRedirects(this, pasted, start, end)) return true;
+                     setText(getText().replace(start, end, pasted));
+                     setSelection(start + pasted.length(), start + pasted.length());
+                     return true;
+@@ -1061,6 +1076,7 @@
                      FileLog.e(e);
                  }
              }
@@ -86,21 +200,21 @@ index 0000000..0000000 100644
          } else if (id == android.R.id.copy) {
              int start = Math.max(0, getSelectionStart());
              int end = Math.min(getText().length(), getSelectionEnd());
-@@ -1087,4 +1100,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -1093,4 +1109,9 @@
          }
          return super.onTextContextMenuItem(id);
      }
 +
 +    @Override
 +    public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo outAttrs) {
-+        return desu.inugram.helpers.UrlCleanerHelper.wrapInputConnection(super.onCreateInputConnection(outAttrs));
++        return desu.inugram.helpers.UrlCleanerHelper.wrapInputConnection(super.onCreateInputConnection(outAttrs), this);
 +    }
  }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-index 0000000..0000000 100644
+index e0be5277a1..01a2a56652 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-@@ -1687,7 +1687,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+@@ -1744,7 +1744,7 @@
                              if ((text.startsWith("http://") || text.startsWith("https://")) && !TextUtils.isEmpty(subject)) {
                                  text = subject + "\n" + text;
                              }

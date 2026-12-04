@@ -48,7 +48,6 @@ object TranslateHelper {
         return true
     }
     private const val ORIGINAL_SEPARATOR = "\n\n--------\n\n"
-    private const val LEGACY_TARGET_LANGUAGE_PREF = "translate_to_language"
 
     private val manual = ConcurrentHashMap<Long, MutableSet<Int>>()
     private val bodies = ConcurrentHashMap<Long, ConcurrentHashMap<Int, TLRPC.TL_textWithEntities>>()
@@ -57,34 +56,19 @@ object TranslateHelper {
     private val webPagesLangs = ConcurrentHashMap<Long, ConcurrentHashMap<Int, Pair<String?, String>>>()
     private val originals = ConcurrentHashMap<Long, ConcurrentHashMap<Int, String>>()
 
-    // entiny: single source of truth for "what is the global translate-to language" - both
-    // TranslationTargetActivity and TranslatorSettingsActivity used to reimplement this, and their
-    // near-duplicate versions were how the settings regression below happened.
-    //
-    // Empty string means "Follow app language". TRANSLATE_TARGET_LANGUAGE_MIGRATED gates a
-    // ONE-TIME adoption of stock's legacy per-session "translate to" pick (the
-    // "translate_to_language" pref TranslateAlert2 itself writes on every in-chat pick) into our
-    // persistent setting. Without the gate, simply opening a translator settings screen after ever
-    // translating a single message anywhere would silently replace "Follow app language" with
-    // whatever language happened to be picked in that unrelated in-chat dialog, every time.
     @JvmStatic
-    fun resolveTargetLanguage(): String {
-        val stored = InuConfig.TRANSLATE_TARGET_LANGUAGE.value
-        if (stored.isNotEmpty()) return stored
-        if (InuConfig.TRANSLATE_TARGET_LANGUAGE_MIGRATED.value) return ""
-        InuConfig.TRANSLATE_TARGET_LANGUAGE_MIGRATED.value = true
-        if (!MessagesController.getGlobalMainSettings().contains(LEGACY_TARGET_LANGUAGE_PREF)) return ""
-        val legacy = TranslateAlert2.getToLanguage().orEmpty()
-        if (legacy.isEmpty()) return ""
-        InuConfig.TRANSLATE_TARGET_LANGUAGE.value = legacy
-        return legacy
-    }
+    fun resolveTargetLanguage(): String = InuConfig.TRANSLATE_TARGET_LANGUAGE.value
 
     // entiny: the actual per-translate target language - same fallback chain, repeated verbatim
     // across ChatActionsHelper/TranslateHelper/InstantViewHelper before being collected here
     @JvmStatic
     fun currentTargetLanguage(): String =
         InuConfig.TRANSLATE_TARGET_LANGUAGE.value.ifEmpty { TranslateAlert2.getToLanguage() }
+
+    // entiny: what text typed in the input is translated into, apart from the language incoming messages are read in
+    @JvmStatic
+    fun outgoingTargetLanguage(): String =
+        InuConfig.INPUT_TRANSLATE_LANGUAGE.value.ifEmpty { currentTargetLanguage().orEmpty() }
 
     @JvmStatic
     fun isWebPageTranslating(msg: MessageObject?): Boolean {
@@ -155,15 +139,18 @@ object TranslateHelper {
         group: MessageObject.GroupedMessages?,
         fromLang: String?,
         toLang: String?,
+        provider: String? = null,
     ): Boolean {
         if (!InuConfig.IN_PLACE_TRANSLATION.value) return false
+        if (activity.chatMode == ChatActivity.inu_MODE_ARCHIVE) return false
         if (selected == null || toLang == null) return false
         if (selected.isPoll) return false
 
         val target = group?.captionMessage?.takeIf { !it.messageOwner?.message.isNullOrEmpty() } ?: selected
         val owner = target.messageOwner ?: return false
+        if (target.id < 0) return false
 
-        val hasRichMessage = target.type == MessageObject.TYPE_ARTICLE && owner.rich_message != null && target.id >= 0
+        val hasRichMessage = target.type == MessageObject.TYPE_ARTICLE && owner.rich_message != null
         val hasBody = !hasRichMessage && !owner.message.isNullOrEmpty()
         val webPage = if (InuConfig.TRANSLATE_WEB_PREVIEWS.value) getWebPage(target) else null
         val hasWebPage = webPage != null && (
@@ -175,9 +162,9 @@ object TranslateHelper {
 
         activity.dimBehindView(false)
         recordTranslationBaseline(target)
-        if (hasBody) startBodyTranslate(activity, target, owner, fromLang, toLang)
-        if (hasWebPage) startWebPageTranslate(activity, target, webPage!!, toLang)
-        if (hasRichMessage) startRichMessageTranslate(activity, target, owner, fromLang, toLang)
+        if (hasBody) startBodyTranslate(activity, target, owner, fromLang, toLang, provider)
+        if (hasWebPage) startWebPageTranslate(activity, target, webPage!!, toLang, provider)
+        if (hasRichMessage) startRichMessageTranslate(activity, target, owner, fromLang, toLang, provider)
         return true
     }
 
@@ -185,6 +172,7 @@ object TranslateHelper {
         activity: ChatActivity,
         selected: MessageObject?,
         group: MessageObject.GroupedMessages?,
+        provider: String? = null,
     ) {
         if (selected == null) return
         val parent = activity.parentActivity ?: return
@@ -195,7 +183,7 @@ object TranslateHelper {
         val messageIdToTranslate = intArrayOf(selected.id)
 
         val inputPeer = if (selected.isPoll || selected.isVoiceTranscriptionOpen || selected.isSponsored ||
-            selected.scheduled || activity.chatMode == ChatActivity.MODE_QUICK_REPLIES
+            selected.scheduled || activity.chatMode == ChatActivity.MODE_QUICK_REPLIES || activity.chatMode == ChatActivity.inu_MODE_ARCHIVE
         ) {
             null
         } else {
@@ -220,14 +208,15 @@ object TranslateHelper {
         if (richMessage != null) {
             val fromLang = selected.messageOwner?.originalLanguage
             val toLangValue = if (fromLang != null && fromLang == toLang) toLangDefault else toLang
-            if (startTranslate(activity, selected, group, fromLang, toLangValue)) {
+            if (startTranslate(activity, selected, group, fromLang, toLangValue, provider)) {
                 updateTranslateHint()
                 return
             }
             val alert = TranslateAlert2.showAlert(
                 parent, activity, account, inputPeer, messageIdToTranslate[0],
                 fromLang, toLangValue, richMessage, noforwards, null,
-            ) { activity.dimBehindView(false) }
+                { activity.dimBehindView(false) }, provider,
+            )
             alert?.setDimBehind(false)
             updateTranslateHint()
             return
@@ -245,13 +234,13 @@ object TranslateHelper {
                     .show()
                 return
             }
-            if (!startTranslate(activity, selected, group, fromLang ?: "und", toLangValue)) {
+            if (!startTranslate(activity, selected, group, fromLang ?: "und", toLangValue, provider)) {
                 activity.dimBehindView(false)
                 val alert = TranslateAlert2.showAlert(
                     parent, activity, account, inputPeer, messageIdToTranslate[0], selected.summarized,
                     fromLang ?: "und", toLangValue, text, selected.messageOwner?.entities,
-                    noforwards, null,
-                ) { activity.dimBehindView(false) }
+                    noforwards, null, { activity.dimBehindView(false) }, provider,
+                )
                 alert.setDimBehind(false)
             }
             updateTranslateHint()
@@ -336,6 +325,7 @@ object TranslateHelper {
         owner: TLRPC.Message,
         fromLang: String?,
         toLang: String,
+        provider: String?,
     ) {
         // entiny: stock's own pushToTranslate no-ops for a not-yet-sent (negative id) message, but
         // does so *after* our caller already marked it "translating" - guard here instead, or the
@@ -357,15 +347,15 @@ object TranslateHelper {
         }
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messageTranslating, target)
 
-        controller.pushToTranslate(target, toLang) { isTranscription, id, text, lang ->
-            if (id != target.id) return@pushToTranslate
+        controller.inu_pushToTranslate(target, toLang, provider) { isTranscription, id, text, lang ->
+            if (id != target.id) return@inu_pushToTranslate
             if (text == null || text.text.isNullOrEmpty()) {
                 manual[dialogId]?.remove(target.id)
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messageTranslated, target)
                 BulletinFactory.of(activity)
                     .createErrorBulletin(LocaleController.getString(R.string.TranslationFailedAlert1))
                     .show()
-                return@pushToTranslate
+                return@inu_pushToTranslate
             }
             owner.translatedToLanguage = lang
             if (isTranscription) {
@@ -386,6 +376,7 @@ object TranslateHelper {
         owner: TLRPC.Message,
         fromLang: String?,
         toLang: String,
+        provider: String?,
     ) {
         val account = activity.currentAccount
         val dialogId = target.dialogId
@@ -394,14 +385,14 @@ object TranslateHelper {
             owner.originalLanguage = fromLang
         }
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messageTranslating, target)
-        MessagesController.getInstance(account).translateController.pushRichMessageToTranslate(target, toLang) { id, rich, lang ->
+        MessagesController.getInstance(account).translateController.inu_pushRichMessageToTranslate(target, toLang, provider) { id, rich, lang ->
             if (id != target.id || rich == null) {
                 manual[dialogId]?.remove(target.id)
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messageTranslated, target)
                 BulletinFactory.of(activity)
                     .createErrorBulletin(LocaleController.getString(R.string.TranslationFailedAlert1))
                     .show()
-                return@pushRichMessageToTranslate
+                return@inu_pushRichMessageToTranslate
             }
             owner.translatedToLanguage = lang
             owner.translatedText = null
@@ -418,6 +409,7 @@ object TranslateHelper {
         target: MessageObject,
         webPage: TLRPC.TL_webPage,
         toLang: String,
+        provider: String?,
     ) {
         val account = activity.currentAccount
         markLoading(target, true)
@@ -428,7 +420,7 @@ object TranslateHelper {
             .joinToString("\n")
             .trim()
         val proceed: (String?) -> Unit = { srcLang ->
-            sendWebPageTranslateRequest(activity, target, webPage, toLang, srcLang)
+            sendWebPageTranslateRequest(activity, target, webPage, toLang, srcLang, provider)
         }
         if (sample.isEmpty() || !LanguageDetector.hasSupport()) {
             proceed(null)
@@ -464,6 +456,7 @@ object TranslateHelper {
         original: TLRPC.TL_webPage,
         toLang: String,
         srcLang: String?,
+        provider: String?,
     ) {
         val parts = mutableListOf<Pair<Char, String>>()
         original.title?.takeIf { it.isNotBlank() }?.let { parts += 't' to it }
@@ -500,6 +493,7 @@ object TranslateHelper {
             twe.text = p
             req.text.add(twe)
         }
+        TranslationProviderHelper.setRequestProvider(req, provider)
         ConnectionsManager.getInstance(account).sendRequest(req) { res, _ ->
             AndroidUtilities.runOnUIThread {
                 markLoading(target, false)
@@ -554,30 +548,27 @@ object TranslateHelper {
         return list.distinct()
     }
 
-    @JvmStatic
-    fun hasTimeAddition(msg: MessageObject?): Boolean {
-        if (msg == null) return false
-        return bodyTranslated(msg) || hasTranslatedWebPage(msg)
-    }
+    private fun hasTimeAddition(msg: MessageObject): Boolean =
+        bodyTranslated(msg) || hasTranslatedWebPage(msg)
 
     @JvmStatic
-    fun timeAdditionsHash(msg: MessageObject?): Int {
-        if (!hasTimeAddition(msg)) return 0
-        return translatedPairs(msg!!).hashCode()
+    fun timeAdditionsHash(msg: MessageObject): Int? {
+        if (!hasTimeAddition(msg)) return null
+        return translatedPairs(msg).hashCode()
     }
 
     @JvmStatic
     fun extraTimeWidth(msg: MessageObject?): Int {
-        if (!hasTimeAddition(msg)) return 0
-        val pairs = translatedPairs(msg!!)
+        if (msg == null || !hasTimeAddition(msg)) return 0
+        val pairs = translatedPairs(msg)
         if (pairs.isEmpty()) return AndroidUtilities.dp(11f)
         return pairs.distinctBy { it.second }.size * (arrowDrawable?.intrinsicWidth ?: 0)
     }
 
     @JvmStatic
     fun appendTimePrefix(sb: SpannableStringBuilder, msg: MessageObject?) {
-        if (!hasTimeAddition(msg)) return
-        val pairs = translatedPairs(msg!!)
+        if (msg == null || !hasTimeAddition(msg)) return
+        val pairs = translatedPairs(msg)
         if (pairs.isEmpty()) {
             ChatHelper.appendTimeIcon(sb, R.drawable.msg_translate, sizeDp = 11f, translateYDp = 1f)
             sb.append(" ")
@@ -614,10 +605,7 @@ object TranslateHelper {
             .postNotificationName(NotificationCenter.messageTranslated, msg)
     }
 
-    // entiny: called from stock TranslateController.invalidateTranslation() too, so the fork's own
-    // shadow maps (webPages/bodies/manual/...) never outlive the stock translation fields they
-    // shadow - previously only revert() cleared these, so an edit-triggered stock invalidation left
-    // a stale translated link preview rendering via viewWebPage() for a message whose URL changed
+    // entiny: also called from stock TranslateController.invalidateTranslation() so shadow maps never outlive stock fields
     @JvmStatic
     fun clearState(msg: MessageObject) {
         manual[msg.dialogId]?.remove(msg.id)
@@ -630,11 +618,7 @@ object TranslateHelper {
         originals[msg.dialogId]?.remove(msg.id)
     }
 
-    // entiny: stock invalidates translations on every edit update, and reactions arrive as edit
-    // updates too. Gating on the originals snapshot alone (rather than requiring
-    // isManualTranslated/hasTranslatedWebPage first) protects whole-chat auto-translate the same
-    // way - it used to only protect messages translated via the manual long-press menu, so an
-    // auto-translated dialog lost its translations on every reaction to a translated message.
+    // entiny: reactions arrive as edit updates, so keep the translation while the text matches the baseline
     @JvmStatic
     fun shouldKeepTranslation(msg: MessageObject?): Boolean {
         if (msg == null || !InuConfig.IN_PLACE_TRANSLATION.value) return false
@@ -642,18 +626,12 @@ object TranslateHelper {
         return TextUtils.equals(original, msg.messageOwner?.message)
     }
 
-    // entiny: records the pre-translation text so shouldKeepTranslation() can tell a same-content
-    // "edit" update (reaction/view-count bump) apart from a real edit. Call this right before
-    // handing a message to pushToTranslate() - both the manual path (startTranslate, above) and
-    // stock's own auto/dialog-translate flow (TranslateController.checkTranslation) use it.
+    // entiny: call right before pushToTranslate(), manual and stock auto-translate paths alike
     @JvmStatic
     fun recordTranslationBaseline(msg: MessageObject) {
         originals.computeIfAbsent(msg.dialogId) { ConcurrentHashMap() }[msg.id] = msg.messageOwner?.message.orEmpty()
     }
 
-    // entiny: lets stock's auto/dialog-translate flow build the same "keep original" merged body
-    // as the manual path (storeMergedBody, below) - KEEP_ORIGINAL_AFTER_TRANSLATION used to only
-    // work for messages translated via the manual long-press menu.
     @JvmStatic
     fun recordAutoTranslatedBody(target: MessageObject, translated: TLRPC.TL_textWithEntities?) {
         if (translated != null) storeMergedBody(target, translated)

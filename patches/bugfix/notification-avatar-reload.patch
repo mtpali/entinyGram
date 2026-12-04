@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Oleksii Kulinich <entaytion@gmail.com>
-Date: Mon, 12 Oct 2026 15:07:59 +0300
-Subject: download missing notification avatars and update the notification once loaded
-
----
- .../messenger/NotificationsController.java    | 35 +++++++++++++++----
- 1 file changed, 28 insertions(+), 7 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
-index 0000000..0000000 100644
+index 5ec0e7dd66..8fc6ff30ee 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
-@@ -71,6 +71,7 @@ import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
+@@ -71,6 +71,7 @@
  import org.telegram.messenger.utils.tlutils.TlUtils;
  import org.telegram.messenger.voip.VoIPGroupNotification;
  import org.telegram.tgnet.ConnectionsManager;
@@ -19,7 +10,7 @@ index 0000000..0000000 100644
  import org.telegram.tgnet.TLRPC;
  import org.telegram.tgnet.tl.TL_account;
  import org.telegram.tgnet.tl.TL_keyboard;
-@@ -118,6 +119,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -119,6 +120,7 @@
      private final LongSparseArray<Integer> lastWearNotifiedMessageId = new LongSparseArray<>();
      private final LongSparseArray<Integer> pushDialogsOverrideMention = new LongSparseArray<>();
      private final HashSet<String> pendingVoiceLoads = new HashSet<>();
@@ -27,7 +18,7 @@ index 0000000..0000000 100644
      public final ArrayList<MessageObject> popupMessages = new ArrayList<>();
      public ArrayList<MessageObject> popupReplyMessages = new ArrayList<>();
      private final HashSet<Long> openedInBubbleDialogs = new HashSet<>();
-@@ -255,6 +257,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -256,6 +258,7 @@
  
          AndroidUtilities.runOnUIThread(() -> {
              getNotificationCenter().addObserver(this, NotificationCenter.fileLoaded);
@@ -35,7 +26,7 @@ index 0000000..0000000 100644
          });
      }
  
-@@ -3454,8 +3457,14 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -3491,8 +3494,14 @@
              notificationsQueue.postRunnable(() -> {
                  if (pendingVoiceLoads.remove(path)) {
                      showOrUpdateNotification(true);
@@ -50,7 +41,7 @@ index 0000000..0000000 100644
          }
      }
  
-@@ -4860,7 +4869,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -4897,7 +4906,7 @@
                      mBuilder.setLargeIcon(img.getBitmap());
                  } else {
                      try {
@@ -59,7 +50,7 @@ index 0000000..0000000 100644
                          if (file.exists()) {
                              float scaleFactor = 160.0f / AndroidUtilities.dp(50);
                              BitmapFactory.Options options = new BitmapFactory.Options();
-@@ -5343,7 +5352,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5381,7 +5390,7 @@
              }
  
              if (photoPath != null) {
@@ -68,7 +59,7 @@ index 0000000..0000000 100644
                  if (Build.VERSION.SDK_INT < 28) {
                      BitmapDrawable img = ImageLoader.getInstance().getImageFromMemory(photoPath, null, "50_50");
                      if (img != null) {
-@@ -5435,7 +5444,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5474,7 +5483,7 @@
                  try {
                      if (sender != null && sender.photo != null && sender.photo.photo_small != null && sender.photo.photo_small.volume_id != 0 && sender.photo.photo_small.local_id != 0) {
                          Person.Builder personBuilder = new Person.Builder().setName(LocaleController.getString(R.string.FromYou));
@@ -77,15 +68,16 @@ index 0000000..0000000 100644
                          loadRoundAvatar(getUserConfig().getClientUserId(), avatar, personBuilder);
                          selfPerson = personBuilder.build();
                          personCache.put(selfUserId, selfPerson);
-@@ -5585,19 +5594,19 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -5627,7 +5636,7 @@
                                      }
                                  }
                                  if (sender != null && sender.photo != null && sender.photo.photo_small != null && sender.photo.photo_small.volume_id != 0 && sender.photo.photo_small.local_id != 0) {
 -                                    avatar = getFileLoader().getPathToAttach(sender.photo.photo_small, true);
 +                                    avatar = inu_getAvatarFile(sender.photo.photo_small, sender);
                                  }
+                                 desu.inugram.helpers.NotificationDebugHelper.onAvatarResolved(currentAccount, dialogId, "sender" + fromId, sender, avatar);
                              }
-                             if (avatar == null && dialogId == UserObject.VERIFY && messageObject.getForwardedFromId() != null) {
+@@ -5635,12 +5644,12 @@
                                  if (uid >= 0) {
                                      TLRPC.User sender = getMessagesController().getUser(uid);
                                      if (sender != null && sender.photo != null && sender.photo.photo_small != null && sender.photo.photo_small.volume_id != 0 && sender.photo.photo_small.local_id != 0) {
@@ -100,7 +92,7 @@ index 0000000..0000000 100644
                                      }
                                  }
                              }
-@@ -6038,7 +6047,7 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -6083,7 +6092,7 @@
              if (user1 != null) {
                  username = UserObject.getUserName(user1);
                  if (user1 != null && user1.photo != null && user1.photo.photo_small != null && user1.photo.photo_small.volume_id != 0 && user1.photo.photo_small.local_id != 0) {
@@ -109,7 +101,7 @@ index 0000000..0000000 100644
                      if (!file.exists()) {
                          file = null;
                          if (user1.photo.photo_big != null) {
-@@ -6073,6 +6082,18 @@ public class NotificationsController extends BaseController implements Notificat
+@@ -6118,6 +6127,18 @@
          return new Pair<>(storiesCount, hidden);
      }
  

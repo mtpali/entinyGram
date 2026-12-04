@@ -1,0 +1,130 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/SharedDocumentCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/SharedDocumentCell.java
+index 8281c8bec1..01ccb54802 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/SharedDocumentCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/SharedDocumentCell.java
+@@ -270,7 +270,7 @@
+         if (resId == 0) {
+             int thumbResId = AndroidUtilities.getThumbForNameOrMime(text, type, false);
+             placeholderImageView.setImageResource(thumbResId);
+-            extTextView.setTextColor(desu.inugram.helpers.theme.MonetHelper.getFileThumbTextColor(getThemedColor(Theme.key_files_iconText), thumbResId));
++            extTextView.setTextColor(getThemedColor(Theme.key_files_iconText));
+             placeholderImageView.setVisibility(VISIBLE);
+         } else {
+             placeholderImageView.setVisibility(INVISIBLE);
+@@ -301,7 +301,7 @@
+                     iconKey = Theme.key_files_folderIcon;
+                 }
+                 Theme.setCombinedDrawableColor(drawable, getThemedColor(backKey), false);
+-                Theme.setCombinedDrawableColor(drawable, desu.inugram.helpers.theme.MonetHelper.getFileIconColor(getThemedColor(iconKey), getThemedColor(backKey)), true);
++                Theme.setCombinedDrawableColor(drawable, getThemedColor(iconKey), true);
+                 thumbImageView.setImageDrawable(drawable);
+             }
+             thumbImageView.setVisibility(VISIBLE);
+@@ -453,7 +453,7 @@
+             extTextView.setVisibility(VISIBLE);
+             int thumbResId = AndroidUtilities.getThumbForNameOrMime(fileName, document.mime_type, false);
+             placeholderImageView.setImageResource(thumbResId);
+-            extTextView.setTextColor(desu.inugram.helpers.theme.MonetHelper.getFileThumbTextColor(getThemedColor(Theme.key_files_iconText), thumbResId));
++            extTextView.setTextColor(getThemedColor(Theme.key_files_iconText));
+             extTextView.setText((idx = fileName.lastIndexOf('.')) == -1 ? "" : fileName.substring(idx + 1).toLowerCase());
+             TLRPC.PhotoSize bigthumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320);
+             TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 40);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/poll/attached/PollAttachedMediaFile.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/poll/attached/PollAttachedMediaFile.java
+index a3a7bc7c01..b437f42749 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/poll/attached/PollAttachedMediaFile.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/poll/attached/PollAttachedMediaFile.java
+@@ -70,7 +70,7 @@
+             tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             tp.setTextSize(dp(13));
+             tp.setTypeface(AndroidUtilities.bold());
+-            tp.setColor(desu.inugram.helpers.theme.MonetHelper.getFileThumbTextColor(Theme.getColor(Theme.key_files_iconText), res));
++            tp.setColor(Theme.getColor(Theme.key_files_iconText));
+ 
+ 
+             CharSequence ext = TextUtils.ellipsize(this.ext, tp, dp(34), TextUtils.TruncateAt.END);
+@@ -106,7 +106,7 @@
+             tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+             tp.setTextSize(dp(13));
+             tp.setTypeface(AndroidUtilities.bold());
+-            tp.setColor(desu.inugram.helpers.theme.MonetHelper.getFileThumbTextColor(Theme.getColor(Theme.key_files_iconText), res));
++            tp.setColor(Theme.getColor(Theme.key_files_iconText));
+ 
+ 
+             CharSequence ext = TextUtils.ellipsize(this.ext, tp, dp(34), TextUtils.TruncateAt.END);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index fddf5b2a19..1211d1690c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -946,7 +946,7 @@
+                 }
+                 if (child == filterTabsView && inu_filterTabsAtBottom) {
+                     NonIslandHelper.drawBottomBarsBlur(canvas, iBlur3SourceGlassFrosted, getMeasuredWidth(), getMeasuredHeight(), filterTabsView,
+-                        inu_drawsMainTabsBackground() ? 1f : inu_filterTabsBottomFill != null ? filterTabsView.getAlpha() : 0f);
++                        inu_filterTabsBottomFill != null ? filterTabsView.getAlpha() : 0f);
+                 }
+                 result = super.drawChild(canvas, child, drawingTime);
+                 canvas.restore();
+@@ -5379,8 +5379,7 @@
+         }
+ 
+         if (filterTabsView != null) {
+-            final boolean inu_aboveMaterialTabs = inu_filterTabsAtBottom && hasMainTabs && MainTabsHelper.isMaterial();
+-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, inu_aboveMaterialTabs ? BlurredBackgroundProviderImpl.mainTabs(resourceProvider) : BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
++            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
+             filterTabsViewBackground.setRadius(dp(18));
+             filterTabsViewBackground.setPadding(dp(6.666f));
+             filterTabsView.setPadding(0, dp(7), 0, dp(7));
+@@ -5401,7 +5400,7 @@
+             contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+             NonIslandHelper.applyFilterTabBar(filterTabsView, iBlur3FactoryBlur, resourceProvider);
+             if (inu_filterTabsAtBottom) {
+-                NonIslandHelper.moveFilterTabBarToBottom(filterTabsView, inu_aboveMaterialTabs);
++                NonIslandHelper.moveFilterTabBarToBottom(filterTabsView);
+             }
+             if (inu_filterTabsAtBottom && (!hasMainTabs || MainTabsHelper.isHideOnScroll()) && NonIslandHelper.foldersBar()) {
+                 inu_filterTabsBottomFill = new View(context);
+@@ -14402,7 +14401,7 @@
+ 
+     private float inu_getBottomFilterTabsOffset() {
+         if (commentView == null) {
+-            final int inu_mainTabsOffset = additionNavigationBarHeight - (hasMainTabs && !MainTabsHelper.isMaterial() ? dp(4) : 0);
++            final int inu_mainTabsOffset = additionNavigationBarHeight - (hasMainTabs ? dp(4) : 0);
+             return navigationBarHeight + inu_mainTabsOffset * (1f - inu_getMainTabsScrollHiddenFactor());
+         }
+         final float aboveInput = windowInsetsStateHolder.getAnimatedMaxBottomInset() + chatInputViewsContainer.getInputBubbleHeight() + (NonIslandHelper.chatElements() ? 0 : dp(9 + 4));
+@@ -14423,11 +14422,6 @@
+         return (int) lerp(inputPadding, inu_getBottomFilterTabsOffset(), getFilterTabsVisibilityFactor(false)) + inu_getBottomFilterTabsHeight();
+     }
+ 
+-    public boolean inu_drawsMainTabsBackground() {
+-        return inu_filterTabsAtBottom && hasMainTabs && MainTabsHelper.isMaterial() && NonIslandHelper.foldersBar()
+-            && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE;
+-    }
+-
+     public void inu_setMainTabsScrollHidden(boolean hidden) {
+         inu_animatorMainTabsScrollHidden.setValue(hidden && hasMainTabs && MainTabsHelper.isHideOnScroll(), true);
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index 7d37459dc9..d4840f63ee 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -1204,19 +1204,6 @@
+         }
+     }
+ 
+-    private final RectF inu_tabsRect = new RectF();
+-
+-    private boolean inu_getChatsOwnTabsSpan(RectF out) {
+-        if (dialogsActivity == null || dialogsActivity.fragmentView == null || !dialogsActivity.inu_drawsMainTabsBackground()) {
+-            return false;
+-        }
+-        if (!ViewPositionWatcher.computeRectInParent(dialogsActivity.fragmentView, contentView, out) || !ViewPositionWatcher.computeRectInParent(tabsView, contentView, inu_tabsRect)) {
+-            return false;
+-        }
+-        out.offset(-inu_tabsRect.left, -inu_tabsRect.top);
+-        return true;
+-    }
+-
+     private float inu_getTabsVisibleFactor() {
+         final float visible = animatorTabsVisible.getFloatValue();
+         if (dialogsActivity == null || viewPager == null) {

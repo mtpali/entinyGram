@@ -3,13 +3,13 @@ package desu.inugram.ui.settings
 import android.content.Context
 import android.view.View
 import android.widget.EditText
-import desu.inugram.InuConfig
 import desu.inugram.SearchRegistry
+import desu.inugram.helpers.AccountRoute
 import desu.inugram.helpers.InuUtils
+import desu.inugram.helpers.SafeModeHelper
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.ActionBarMenuItem
-import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import org.telegram.ui.ProfileActivity
@@ -20,10 +20,10 @@ class InuSettingsActivity : SettingsPageActivity() {
 
     private var searchAdapter: ProfileActivity.SearchAdapter? = null
     private var isSearchOpen = false
-    private var headerTapCount = 0
-    private var lastHeaderTapAt = 0L
+    private var safeModeBanner: WarningBanner? = null
 
     override fun createView(context: Context): View {
+        safeModeBanner = null
         return super.createView(context).also {
             listView.overScrollMode = View.OVER_SCROLL_NEVER
             listView.isVerticalScrollBarEnabled = false
@@ -36,7 +36,7 @@ class InuSettingsActivity : SettingsPageActivity() {
                 }
             }
             searchAdapter = sAdapter
-            val menu = actionBar.createMenu()
+            val menu = simpleActionBar.createMenu()
             val searchItem = menu.addItem(0, R.drawable.outline_header_search)
                 .setIsSearchField(true)
             searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search))
@@ -63,31 +63,7 @@ class InuSettingsActivity : SettingsPageActivity() {
 
     private fun createHeaderView(): View {
         val context = context ?: return View(org.telegram.messenger.ApplicationLoader.applicationContext)
-        return InuSettingsHeader(context).apply {
-            onHeaderClick = { onHeaderTap() }
-        }
-    }
-
-    private fun onHeaderTap() {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastHeaderTapAt > HEADER_TAP_WINDOW_MS) headerTapCount = 0
-        lastHeaderTapAt = now
-        headerTapCount++
-        if (headerTapCount == HEADER_TAP_COUNT) {
-            headerTapCount = 0
-            val alreadyUnlocked = InuConfig.NICHE_SETTINGS_UNLOCKED.value
-            if (!alreadyUnlocked) {
-                InuConfig.NICHE_SETTINGS_UNLOCKED.value = true
-                listView.adapter.update(true)
-            }
-            BulletinFactory.of(this).createSimpleBulletin(
-                R.raw.chats_infotip,
-                LocaleController.getString(
-                    if (alreadyUnlocked) R.string.InuNicheAlreadyUnlockedToast
-                    else R.string.InuNicheUnlockedToast
-                )
-            ).show()
-        }
+        return InuSettingsHeader(context)
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
@@ -96,38 +72,32 @@ class InuSettingsActivity : SettingsPageActivity() {
             return
         }
 
+        SafeModeHelper.getNotice()?.let { notice ->
+            val banner = safeModeBanner ?: SafeModeHelper.createBanner(this).also { safeModeBanner = it }
+            banner.setText(notice)
+            items.add(UItem.asCustomShadow(SAFE_MODE_BANNER, banner))
+        }
         items.add(UItem.asCustomShadow(createHeaderView()))
         items.add(UItem.asShadow(null))
 
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuRootInterface)))
-        items.add(mkSubPageButton(CAT_APPEARANCE, R.drawable.msg_palette, LocaleController.getString(R.string.InuCategoryAppearance)))
-        items.add(mkSubPageButton(CAT_CHATS, R.drawable.msg_viewchats, LocaleController.getString(R.string.InuCategoryChats)))
-        items.add(mkSubPageButton(CAT_ANNOYANCES, R.drawable.inu_tabler_shield_cancel, LocaleController.getString(R.string.InuAnnoyances)))
-        items.add(mkSubPageButton(CAT_MAIN_SCREEN, R.drawable.msg_home, LocaleController.getString(R.string.InuMainScreen)))
         items.add(UItem.asShadow(null))
 
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuRootPrivacy)))
+        items.add(mkSubPageButton(CAT_APPEARANCE, R.drawable.entiny_appearance, LocaleController.getString(R.string.InuCategoryAppearance)))
+        items.add(mkSubPageButton(CAT_HOME, R.drawable.entiny_home, LocaleController.getString(R.string.InuHomeAndChatList)))
+        items.add(mkSubPageButton(CAT_CHATS, R.drawable.entiny_message_menu, LocaleController.getString(R.string.InuChatsAndMessages)))
+        items.add(mkSubPageButton(CAT_MEDIA, R.drawable.entiny_phone, LocaleController.getString(R.string.InuMediaAndCalls)))
+        items.add(mkSubPageButton(CAT_PROFILE_ACCOUNTS, R.drawable.entiny_profile_accounts, LocaleController.getString(R.string.InuProfileAndAccounts)))
+        items.add(mkSubPageButton(CAT_PRIVACY, R.drawable.entiny_privacy, LocaleController.getString(R.string.InuPrivacyAndFreedom)))
+        items.add(mkSubPageButton(CAT_RESTRICTED, R.drawable.entiny_ghost, LocaleController.getString(R.string.InuRestrictedFeatures)))
+        items.add(mkSubPageButton(CAT_ANNOYANCES, R.drawable.entiny_hide_clutter, LocaleController.getString(R.string.InuAnnoyances)))
+        items.add(mkSubPageButton(CAT_NETWORK, R.drawable.entiny_network_notifications, LocaleController.getString(R.string.InuNetworkAndNotifications)))
+        items.add(UItem.asShadow(null))
+
+        items.add(mkSubPageButton(CAT_SYSTEM, R.drawable.entiny_app_controls, LocaleController.getString(R.string.InuRootSystem)))
         items.add(mkSubPageButton(CAT_TRANSLATOR, R.drawable.msg_translate, LocaleController.getString(R.string.InuTranslator)))
-        items.add(mkSubPageButton(CAT_BEHAVIOR, R.drawable.inu_tabler_adjustments_horizontal, LocaleController.getString(R.string.InuCategoryBehavior)))
-        items.add(mkSubPageButton(CAT_PRIVACY, R.drawable.inu_tabler_shield_check, LocaleController.getString(R.string.InuCategoryPrivacy)))
-        items.add(mkSubPageButton(BUTTON_TOS, R.drawable.inu_tabler_lock_open, LocaleController.getString(R.string.InuTOS)))
+        items.add(mkSubPageButton(CAT_ABOUT, R.drawable.entiny_about, LocaleController.getString(R.string.InuAbout)))
         items.add(UItem.asShadow(null))
-
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuRootSystem)))
-        items.add(mkSubPageButton(CAT_SYSTEM, R.drawable.inu_tabler_device_floppy, LocaleController.getString(R.string.InuCategoryBackup)))
-        if (InuConfig.NICHE_SETTINGS_UNLOCKED.value) {
-            items.add(mkSubPageButton(CAT_NICHE, R.drawable.inu_tabler_skull, LocaleController.getString(R.string.InuNicheSettings)))
-        }
-        items.add(UItem.asShadow(null))
-
-        items.add(
-            UItem.asButton(
-                BUTTON_CHANNEL_LINK,
-                R.drawable.inu_tabler_brand_telegram,
-                desu.inugram.helpers.AccountRoute.title(),
-                ""
-            )
-        )
+        items.add(UItem.asButton(BUTTON_CHANNEL_LINK, R.drawable.inu_tabler_brand_telegram, AccountRoute.title(), ""))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -139,36 +109,38 @@ class InuSettingsActivity : SettingsPageActivity() {
             }
             return
         }
-        val ctx = context ?: return
         when (item.id) {
-            CAT_APPEARANCE -> presentFragment(AppearanceSettingsActivity())
-            CAT_CHATS -> presentFragment(CategoryChatsSettingsActivity())
+            CAT_APPEARANCE -> presentFragment(SchemaPageActivity(Schemas.APPEARANCE))
+            CAT_HOME -> presentFragment(SchemaPageActivity(Schemas.HOME))
+            CAT_CHATS -> presentFragment(SchemaPageActivity(Schemas.CHATS))
+            CAT_MEDIA -> presentFragment(SchemaPageActivity(Schemas.MEDIA))
+            CAT_PROFILE_ACCOUNTS -> presentFragment(SchemaPageActivity(Schemas.PROFILE))
+            CAT_PRIVACY -> presentFragment(SchemaPageActivity(Schemas.PRIVACY))
+            CAT_RESTRICTED -> presentFragment(SchemaPageActivity(Schemas.RESTRICTED))
+            CAT_NETWORK -> presentFragment(SchemaPageActivity(Schemas.NETWORK))
+            CAT_ANNOYANCES -> presentFragment(SchemaPageActivity(Schemas.ANNOYANCES))
+            CAT_SYSTEM -> presentFragment(SchemaPageActivity(Schemas.SYSTEM))
             CAT_TRANSLATOR -> presentFragment(TranslatorSettingsActivity())
-            CAT_BEHAVIOR -> presentFragment(BehaviorSettingsActivity())
-            CAT_PRIVACY -> presentFragment(PrivacySecurityActivity())
-            CAT_ANNOYANCES -> presentFragment(AnnoyancesSettingsActivity())
-            CAT_MAIN_SCREEN -> presentFragment(MainScreenSettingsActivity())
-            BUTTON_TOS -> presentFragment(TosSettingsActivity())
-            CAT_SYSTEM -> presentFragment(AdditionalSettingsActivity())
-            CAT_NICHE -> presentFragment(NicheSettingsActivity())
-            BUTTON_CHANNEL_LINK -> desu.inugram.helpers.AccountRoute.open(this)
+            BUTTON_CHANNEL_LINK -> AccountRoute.open(this)
+            CAT_ABOUT -> presentFragment(AdditionalSettingsActivity())
         }
     }
 
     companion object {
+        private val SAFE_MODE_BANNER = InuUtils.generateId()
         private val CAT_APPEARANCE = InuUtils.generateId()
         private val CAT_CHATS = InuUtils.generateId()
-        private val CAT_MAIN_SCREEN = InuUtils.generateId()
-        private val CAT_TRANSLATOR = InuUtils.generateId()
-        private val CAT_BEHAVIOR = InuUtils.generateId()
+        private val CAT_MEDIA = InuUtils.generateId()
+        private val CAT_PROFILE_ACCOUNTS = InuUtils.generateId()
         private val CAT_PRIVACY = InuUtils.generateId()
         private val CAT_ANNOYANCES = InuUtils.generateId()
-        private val BUTTON_TOS = InuUtils.generateId()
+        private val CAT_RESTRICTED = InuUtils.generateId()
+        private val CAT_NETWORK = InuUtils.generateId()
+        private val CAT_HOME = InuUtils.generateId()
         private val CAT_SYSTEM = InuUtils.generateId()
-        private val CAT_NICHE = InuUtils.generateId()
-        private const val HEADER_TAP_COUNT = 5
-        private const val HEADER_TAP_WINDOW_MS = 2000L
+        private val CAT_TRANSLATOR = InuUtils.generateId()
         private val BUTTON_CHANNEL_LINK = InuUtils.generateId()
+        private val CAT_ABOUT = InuUtils.generateId()
 
         @JvmField
         val PAGE = SearchRegistry.Page(
@@ -176,9 +148,7 @@ class InuSettingsActivity : SettingsPageActivity() {
             titleRes = R.string.InuSettings,
             iconRes = R.drawable.icon_settings_inu,
             factory = ::InuSettingsActivity,
-            entries = listOf(
-                SearchRegistry.Entry("open-translator", R.string.InuTranslator, CAT_TRANSLATOR),
-            ),
+            entries = listOf(SearchRegistry.Entry("open-translator", R.string.InuTranslator, CAT_TRANSLATOR)),
         )
     }
 }

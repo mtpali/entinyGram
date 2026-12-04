@@ -1,0 +1,688 @@
+diff --git a/.gitignore b/.gitignore
+index 9db930039c..21b9e60c13 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,6 @@
+ .idea/
+ .gradle/
++.kotlin/
+ build/
+ obj/
+ *.iml
+@@ -14,3 +15,5 @@
+ TMessagesProj_AppStandalone/afat/
+ TMessagesProj_AppHuawei/afat/
+ TMessagesProj/jni/ffmpeg/build_android
++**/.cxx/
++.local_build_number
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 6c878e6b93..fa6d7ccbe2 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -48,7 +48,7 @@
+     implementation 'androidx.core:core:1.16.0'
+     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
+     // with the runtime one, so the version that ships in the APK has to be declared here.
+-    implementation 'androidx.collection:collection:1.4.2'
++    implementation 'androidx.collection:collection:1.5.0'
+     implementation 'androidx.palette:palette:1.0.0'
+     implementation 'androidx.exifinterface:exifinterface:1.3.6'
+     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
+@@ -63,12 +63,11 @@
+     implementation 'com.google.zxing:core:3.5.4'
+     implementation 'com.neovisionaries:nv-websocket-client:2.14'
+ 
+-    implementation 'androidx.car.app:app:1.4.0'
+-    implementation 'androidx.car.app:app-projected:1.4.0'
+     implementation 'org.nanohttpd:nanohttpd:2.3.1'
+ 
+     compileOnly 'org.checkerframework:checker-qual:2.5.2'
+     compileOnly 'org.checkerframework:checker-compat-qual:2.5.0'
++    compileOnly 'com.google.j2objc:j2objc-annotations:2.8'
+ 
+     implementation 'com.google.android.gms:play-services-maps:18.1.0'
+     implementation 'com.google.android.gms:play-services-auth:20.4.0'
+@@ -77,11 +76,23 @@
+     implementation 'com.google.android.gms:play-services-location:21.0.1'
+     implementation 'com.google.android.gms:play-services-wallet:19.1.0'
+     implementation 'com.googlecode.mp4parser:isoparser:1.0.6'
+-    implementation 'com.stripe:stripe-android:11.3.0'
++    implementation 'com.stripe:stripe-android:2.0.2'
+     implementation 'com.google.mlkit:language-id:17.0.6'
+     implementation 'com.android.billingclient:billing:8.0.0'
+     implementation 'com.google.code.gson:gson:2.11.0'
+-    implementation 'com.google.guava:guava:31.1-android'
++    implementation('com.google.guava:guava:31.1-android') {
++        // NOT excluding jsr305 or error_prone_annotations: stock code imports
++        // javax.annotation.Nonnull/Nullable (exoplayer2, GroupCallMessage, WebInstantView,
++        // MusicBrowserService) and com.google.errorprone.annotations.InlineMe (63 files in
++        // exoplayer2) directly, not just transitively through Guava's internals - excluding
++        // either breaks compilation. checker-qual is separately compileOnly'd above, so it's
++        // safe to exclude Guava's own copy; j2objc/animal-sniffer/checker-compat-qual have
++        // zero direct imports in this codebase.
++        exclude group: 'com.google.j2objc', module: 'j2objc-annotations'
++        exclude group: 'org.codehaus.mojo', module: 'animal-sniffer-annotations'
++        exclude group: 'org.checkerframework', module: 'checker-qual'
++        exclude group: 'org.checkerframework', module: 'checker-compat-qual'
++    }
+ 
+     implementation 'com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1'
+     implementation 'com.google.android.gms:play-services-mlkit-image-labeling:16.0.8'
+@@ -93,7 +104,6 @@
+     // 34.19.0 is the last BoM for minSdk 23: BoM 35.x requires minSdk 24 (33.16.0 was the last for Android 5).
+     api platform('com.google.firebase:firebase-bom:34.19.0')
+     implementation 'com.google.firebase:firebase-messaging'
+-    implementation 'com.google.firebase:firebase-appindexing:20.0.0'
+ 
+     implementation "io.noties.markwon:core:4.6.2"
+     implementation "io.noties.markwon:ext-strikethrough:4.6.2"
+@@ -115,9 +125,8 @@
+     api project(':TMessagesProj_Modules:webrtc')
+ 
+     // inu
+-    if (!project.hasProperty("NOMAPS")) {
+-        implementation 'org.maplibre.gl:android-sdk:13.1.0'
+-    }
++    // pure-java osm renderer, no native libs (replaces maplibre, which cost ~12MB of .so per ABI)
++    implementation 'org.osmdroid:osmdroid-android:6.1.20'
+     implementation 'com.caverock:androidsvg-aar:1.4'
+     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+     androidTestImplementation 'androidx.test:runner:1.6.2'
+@@ -205,9 +214,7 @@
+     }
+ 
+     // inu
+-    if (!project.hasProperty("NOMAPS")) {
+-        sourceSets.main.java.srcDirs += 'src/main/kotlin-maps'
+-    }
++    sourceSets.main.java.srcDirs += 'src/main/kotlin-osmdroid'
+     // end inu
+ 
+     externalNativeBuild {
+@@ -223,6 +230,7 @@
+         buildConfig true
+     }
+ 
++
+     lint {
+         disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
+     }
+@@ -240,7 +248,12 @@
+         minSdk 23
+ 
+         ndk {
+-            abiFilters "arm64-v8a"
++            def filters = System.getenv('ABI_FILTERS')
++            if (filters == null || filters.isEmpty()) {
++                abiFilters "arm64-v8a"
++            } else if (filters != 'all') {
++                abiFilters filters.split(',') as String[]
++            }
+         }
+ 
+         externalNativeBuild {
+@@ -248,6 +261,9 @@
+                 version '3.22.1'
+                 arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-26' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                 targets 'tmessages.49', 'twidget'
++                if (!rootProject.ext.inuPluginless) {
++                    arguments += ['-DINU_EXPORT_SQLITE=ON']
++                }
+                 if (rootProject.ext.ccachePath) {
+                     arguments += ["-DCMAKE_C_COMPILER_LAUNCHER=${rootProject.ext.ccachePath}", "-DCMAKE_CXX_COMPILER_LAUNCHER=${rootProject.ext.ccachePath}"]
+                 }
+@@ -260,6 +276,7 @@
+             jniDebuggable true
+             shrinkResources false
+             multiDexEnabled true
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', '../TMessagesProj/proguard-rules-beta.pro'
+             ndk.debugSymbolLevel = 'FULL'
+             buildConfigField "String", "BUILD_VERSION_STRING", "\"" + rootProject.ext.verName + "\""
+             buildConfigField "String", "BUILD_DATE", "\"" + rootProject.ext.buildDate + "\""
+@@ -272,9 +289,15 @@
+ 
+         release {
+             jniDebuggable false
++            // Beta/prerelease CI builds now compile this same release buildType (see
++            // apk.yml/BuildVars.isBetaApp) but skip R8 minification -- testers read raw crash
++            // logs (CrashReporter/LogsHelper) and obfuscated class/method names make those
++            // useless without a saved mapping.txt, which defeats the point of a beta channel.
++            minifyEnabled System.getenv('INU_BUILD_TYPE') != 'beta'
+             shrinkResources false
+             multiDexEnabled true
+-            ndk.debugSymbolLevel = 'FULL'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
++            ndk.debugSymbolLevel = 'NONE'
+             buildConfigField "String", "BUILD_VERSION_STRING", "\"" + rootProject.ext.verName + "\""
+             buildConfigField "String", "BUILD_DATE", "\"" + rootProject.ext.buildDate + "\""
+             buildConfigField "String", "INU_BUILD_TYPE", "\"" + (System.getenv('INU_BUILD_TYPE') ?: 'debug') + "\""
+@@ -285,6 +308,10 @@
+         }
+     }
+ 
++    buildFeatures {
++        buildConfig = true
++    }
++
+     namespace 'org.telegram.messenger'
+ }
+ 
+diff --git a/TMessagesProj/jni/CMakeLists.txt b/TMessagesProj/jni/CMakeLists.txt
+index 6a82daa5c4..cca33cd63a 100644
+--- a/TMessagesProj/jni/CMakeLists.txt
++++ b/TMessagesProj/jni/CMakeLists.txt
+@@ -196,6 +196,9 @@
+         -fno-strict-aliasing -Oz)
+ set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_DEFINITIONS
+         NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
++if(INU_EXPORT_SQLITE)
++    target_compile_options(sqlite PRIVATE -fvisibility=default)
++endif()
+ 
+ #breakpad
+ add_library(breakpad STATIC
+diff --git a/TMessagesProj/jni/exports.map b/TMessagesProj/jni/exports.map
+index 77964c7ba2..fb1a4e8f6e 100644
+--- a/TMessagesProj/jni/exports.map
++++ b/TMessagesProj/jni/exports.map
+@@ -3,6 +3,7 @@
+     Java_*;        # all JNI functions resolved by name
+     JNI_OnLoad;
+     JNI_OnUnload;
++    sqlite3_*;     # only when built with INU_EXPORT_SQLITE, hidden otherwise
+   local:
+     *;             # hide everything else (FFmpeg, libyuv, webrtc, ...)
+ };
+\ No newline at end of file
+diff --git a/TMessagesProj/proguard-rules.pro b/TMessagesProj/proguard-rules.pro
+index 6ed107f77f..9ae05c0de9 100644
+--- a/TMessagesProj/proguard-rules.pro
++++ b/TMessagesProj/proguard-rules.pro
+@@ -1,4 +1,4 @@
+--keep public class com.google.android.gms.* { public *; }
++# Google Play Services: keep only annotated classes (KeepName) instead of wildcard keeping all gms classes
+ -keepnames @com.google.android.gms.common.annotation.KeepName class *
+ -keepclassmembernames class * {
+     @com.google.android.gms.common.annotation.KeepName *;
+@@ -9,6 +9,11 @@
+ -keepclasseswithmembers class * { @androidx.annotation.Keep *; }
+ 
+ # org.webrtc and org.jni_zero: TMessagesProj_Modules/webrtc/consumer-rules.pro
++# NagramX R8 UI allowshrinking rules
++-keepclassmembernames,allowshrinking class org.telegram.ui.* { <fields>; }
++-keepclassmembernames,allowshrinking class org.telegram.ui.Cells.* { <fields>; }
++-keepclassmembernames,allowshrinking class org.telegram.ui.Components.* { <fields>; }
++-keep class org.telegram.messenger.GcmPushListenerService { *; }
+ -keep class org.webrtc.voiceengine.* { *; }
+ # org.telegram.messenger: only the names that native code and reflection resolve at runtime.
+ # Before changing these rules see TMessagesProj/proguard-checklist.md and run Tools/r8_keep_check.py.
+@@ -31,7 +36,6 @@
+ -keep class org.telegram.messenger.camera.* { *; }
+ -keep class org.telegram.messenger.secretmedia.* { *; }
+ -keep class org.telegram.messenger.support.* { *; }
+--keep class org.telegram.messenger.support.* { *; }
+ -keep class org.telegram.messenger.time.* { *; }
+ -keep class org.telegram.messenger.video.* { *; }
+ -keep class org.telegram.messenger.voip.* { *; }
+@@ -91,9 +95,19 @@
+ -dontwarn javax.naming.**
+ -dontwarn org.bouncycastle.cert.**
+ -dontwarn org.bouncycastle.openssl.**
++-dontwarn org.bouncycastle.**
+ -dontwarn org.objectweb.asm.**
+ -dontwarn com.google.crypto.tink.**
++-dontwarn com.google.j2objc.annotations.**
++-dontwarn a.a.a.a.**
++-dontwarn com.stripe.android.stripe3ds2.**
++-dontwarn com.stripe.**
+ -keep class desu.inugram.** { *; }
++-keep class org.telegram.ui.Wallet.WalletEngine2 { *; }
++-keep class org.telegram.ui.Wallet.WalletEngine2$** { *; }
++# entiny: plugins reach app classes by name, so keep their public members and inlined constants (TextStyleSpan.FLAG_STYLE_SPOILER)
++-keep class org.telegram.ui.** { public *; protected *; }
++-keepclassmembers class org.telegram.** { public static final <fields>; }
+ -dontobfuscate
+ -dontoptimize
+ # /inu
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index c926b63460..60c90c3377 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -669,12 +669,6 @@
+             </intent-filter>
+         </receiver>
+ 
+-        <receiver android:name=".RefererReceiver" android:exported="true" android:permission="android.permission.INSTALL_PACKAGES">
+-            <intent-filter>
+-                <action android:name="com.android.vending.INSTALL_REFERRER" />
+-            </intent-filter>
+-        </receiver>
+-
+         <receiver android:name=".WearReplyReceiver" android:enabled="true"/>
+ 
+         <service
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index a44b47278c..38f15f858d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -94,9 +94,6 @@
+ 
+ import com.google.android.gms.common.api.Status;
+ import com.google.common.primitives.Longs;
+-import com.google.firebase.appindexing.Action;
+-import com.google.firebase.appindexing.FirebaseUserActions;
+-import com.google.firebase.appindexing.builders.AssistActionBuilder;
+ 
+ import org.telegram.PhoneFormat.PhoneFormat;
+ import org.telegram.messenger.AccountInstance;
+@@ -1991,15 +1988,6 @@
+ 
+                     final LinkManager linkManager = new LinkManager(this, intentAccount[0], progress, openedTelegram);
+                     if (linkManager.handle(data)) {
+-                        if (intent.hasExtra(EXTRA_ACTION_TOKEN)) {
+-                            final boolean success = true;
+-                            final Action assistAction = new AssistActionBuilder()
+-                                .setActionToken(intent.getStringExtra(EXTRA_ACTION_TOKEN))
+-                                .setActionStatus(success ? Action.Builder.STATUS_TYPE_COMPLETED : Action.Builder.STATUS_TYPE_FAILED)
+-                                .build();
+-                            FirebaseUserActions.getInstance(this).end(assistAction);
+-                            intent.removeExtra(EXTRA_ACTION_TOKEN);
+-                        }
+                         return true;
+                     }
+ 
+@@ -2923,15 +2911,6 @@
+                                 }
+                             }
+                         }
+-                        if (intent.hasExtra(EXTRA_ACTION_TOKEN)) {
+-                            final boolean success = UserConfig.getInstance(currentAccount).isClientActivated() && "tg".equals(scheme) && unsupportedUrl == null;
+-                            final Action assistAction = new AssistActionBuilder()
+-                                    .setActionToken(intent.getStringExtra(EXTRA_ACTION_TOKEN))
+-                                    .setActionStatus(success ? Action.Builder.STATUS_TYPE_COMPLETED : Action.Builder.STATUS_TYPE_FAILED)
+-                                    .build();
+-                            FirebaseUserActions.getInstance(this).end(assistAction);
+-                            intent.removeExtra(EXTRA_ACTION_TOKEN);
+-                        }
+                         if (code != null || UserConfig.getInstance(currentAccount).isClientActivated()) {
+                             if (phone != null || phoneHash != null) {
+                                 AlertDialog cancelDeleteProgressDialog = new AlertDialog(LaunchActivity.this, AlertDialog.ALERT_TYPE_SPINNER);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
+index 3a653bc898..1e7fbc0afa 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
+@@ -82,12 +82,14 @@
+ import com.google.android.gms.wallet.PaymentsClient;
+ import com.google.android.gms.wallet.Wallet;
+ import com.google.android.gms.wallet.WalletConstants;
+-import com.stripe.android.ApiResultCallback;
+ import com.stripe.android.Stripe;
++import com.stripe.android.TokenCallback;
+ import com.stripe.android.exception.APIConnectionException;
+ import com.stripe.android.exception.APIException;
+ import com.stripe.android.model.Card;
+ import com.stripe.android.model.Token;
++import com.stripe.android.net.StripeApiHandler;
++import com.stripe.android.net.TokenParser;
+ 
+ import org.json.JSONArray;
+ import org.json.JSONException;
+@@ -2982,7 +2984,7 @@
+                             put("parameters", new JSONObject() {{
+                                 put("gateway", "stripe");
+                                 put("stripe:publishableKey", providerApiKey);
+-                                put("stripe:version", Stripe.VERSION);
++                                put("stripe:version", StripeApiHandler.VERSION);
+                             }});
+                         }
+                     }});
+@@ -3417,7 +3419,7 @@
+                                 cardName = "Android Pay";
+                             }
+                         } else {
+-                            Token t = Token.fromString(token);
++                            Token t = TokenParser.parseToken(token);
+                             paymentJson = String.format(Locale.US, "{\"type\":\"%1$s\", \"id\":\"%2$s\"}", t.getType(), t.getId());
+                             Card card = t.getCard();
+                             cardName = card.getBrand() + " *" + card.getLast4();
+@@ -3906,16 +3908,16 @@
+             month = null;
+             year = null;
+         }
+-        Card card = new Card.Builder(
++        Card card = new Card(
+                 inputFields[FIELD_CARD].getText().toString(),
+                 month,
+                 year,
+-                inputFields[FIELD_CVV].getText().toString()
+-            )
+-            .name(inputFields[FIELD_CARDNAME].getText().toString())
+-            .addressZip(inputFields[FIELD_CARD_POSTCODE].getText().toString())
+-            .addressCountry(inputFields[FIELD_CARD_COUNTRY].getText().toString())
+-            .build();
++                inputFields[FIELD_CVV].getText().toString(),
++                inputFields[FIELD_CARDNAME].getText().toString(),
++                null, null, null, null,
++                inputFields[FIELD_CARD_POSTCODE].getText().toString(),
++                inputFields[FIELD_CARD_COUNTRY].getText().toString(),
++                null);
+         cardName = card.getBrand() + " *" + card.getLast4();
+ 
+         boolean skipDateCheck = false;
+@@ -3932,7 +3934,7 @@
+         if (!card.validateNumber()) {
+             shakeField(FIELD_CARD);
+             return false;
+-        } else if (!skipDateCheck && (!card.validateExpMonth() || !card.validateExpYear$stripe_release(Calendar.getInstance()) || !card.validateExpiryDate())) {
++        } else if (!skipDateCheck && (!card.validateExpMonth() || !card.validateExpYear() || !card.validateExpiryDate())) {
+             shakeField(FIELD_EXPIRE_DATE);
+             return false;
+         } else if (need_card_name && inputFields[FIELD_CARDNAME].length() == 0) {
+@@ -3951,8 +3953,8 @@
+         showEditDoneProgress(true, true);
+         try {
+             if ("stripe".equals(paymentForm.native_provider)) {
+-                Stripe stripe = new Stripe(this.getContext(), providerApiKey);
+-                stripe.createToken(card, new ApiResultCallback<Token>() {
++                Stripe stripe = new Stripe(providerApiKey);
++                stripe.createToken(card, new TokenCallback() {
+                             public void onSuccess(Token token) {
+                                 if (canceled) {
+                                     return;
+diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
+index 0196e46791..283cc45821 100644
+--- a/TMessagesProj_App/build.gradle
++++ b/TMessagesProj_App/build.gradle
+@@ -32,14 +32,27 @@
+ android {
+     compileSdk 36
+     buildToolsVersion '36.0.0'
++    ndkVersion "27.2.12479018"
+ 
+     defaultConfig.applicationId = "ua.entaytion.entinygram"
+ 
++    sourceSets.main.jniLibs.srcDirs = ['../TMessagesProj/jni/']
+ 
+     packaging {
+         jniLibs {
+             useLegacyPackaging = true
+         }
++        resources {
++            excludes += [
++                'META-INF/*.kotlin_module',
++                'META-INF/*.version',
++                'META-INF/DEPENDENCIES',
++                'META-INF/LICENSE*',
++                'META-INF/NOTICE*',
++                'META-INF/AL2.0',
++                'META-INF/LGPL2.1'
++            ]
++        }
+     }
+ 
+     lint {
+@@ -78,11 +91,10 @@
+             debuggable true
+             jniDebuggable true
+             signingConfig signingConfigs.release
+-            applicationIdSuffix ".beta"
+             minifyEnabled false
+             shrinkResources false
+             multiDexEnabled true
+-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro', '../TMessagesProj/proguard-rules-beta.pro'
+             ndk.debugSymbolLevel = 'FULL'
+         }
+ 
+@@ -90,11 +102,14 @@
+             debuggable false
+             jniDebuggable false
+             signingConfig signingConfigs.release
+-            minifyEnabled true
+-            shrinkResources true
++            // Beta/prerelease CI builds compile this same buildType (see apk.yml) but skip R8
++            // minification/resource shrinking -- keeps crash logs (CrashReporter/LogsHelper)
++            // readable for testers instead of obfuscated class/method names.
++            minifyEnabled System.getenv('INU_BUILD_TYPE') != 'beta'
++            shrinkResources System.getenv('INU_BUILD_TYPE') != 'beta'
+             multiDexEnabled true
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+-            ndk.debugSymbolLevel = 'FULL'
++            ndk.debugSymbolLevel = 'NONE'
+         }
+     }
+ 
+@@ -106,43 +121,26 @@
+         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
+     }
+ 
+-    flavorDimensions = ["minApi"]
+-
+-    productFlavors {
+-        bundleAfat {
+-            ndk {
+-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+-            }
+-            buildConfigField "boolean", "BUNDLE", "true"
+-        }
+-        afat {
+-            ndk {
+-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+-            }
+-            sourceSets.debug {
+-                manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
+-            }
+-            sourceSets.release {
+-                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
+-            }
+-            sourceSets.standalone {
+-                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
+-            }
+-            buildConfigField "boolean", "BUNDLE", "false"
+-        }
++    defaultConfig {
++        buildConfigField "boolean", "BUNDLE", "false"
+     }
+ 
+     defaultConfig.versionCode = rootProject.ext.verCode
+ 
+     defaultConfig {
+         buildConfigField "boolean", "INU_PLUGINLESS", rootProject.ext.inuPluginless.toString()
+-        minSdk 23
+-        targetSdk 36
++        minSdk 26
++        targetSdk 37
+         versionName rootProject.ext.verName
+         ndkVersion "29.0.14206865"
+ 
+         ndk {
+-            abiFilters "arm64-v8a"
++            def filters = System.getenv('ABI_FILTERS')
++            if (filters == null || filters.isEmpty()) {
++                abiFilters "arm64-v8a"
++            } else if (filters != 'all') {
++                abiFilters filters.split(',') as String[]
++            }
+         }
+ 
+         if (!rootProject.ext.inuPluginless) externalNativeBuild {
+@@ -176,6 +174,13 @@
+ 
+ telegramApp {
+     apkName = "app.apk"
++
++}
++
++androidComponents {
++    onVariants(selector().all()) { variant ->
++        variant.outputs.each { it.outputFileName.set("app.apk") }
++    }
+ }
+ 
+ apply plugin: 'com.google.gms.google-services'
+@@ -222,11 +227,22 @@
+ inuNativeProfiles.each { buildType, cargoProfile ->
+     def taskName = "buildInuNative${buildType.capitalize()}"
+     def outputDir = new File(rustJniLibsDir, buildType)
++    def stockJniTask = "copy${buildType.capitalize()}JniLibsProjectOnly"
++    def stockLib = project(':TMessagesProj').file("build/intermediates/library_jni/$buildType/$stockJniTask/jni/${System.getenv('ABI_FILTERS') ?: 'arm64-v8a'}/libtmessages.49.so")
++    def sqliteLinkDir = file("$buildDir/inuSqliteLink/$buildType")
+     tasks.register(taskName, Exec) {
++        dependsOn ":TMessagesProj:$stockJniTask"
+         workingDir rustModuleDir
+-        environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
++        // libsqlite3-sys always links `-lsqlite3`, so a linker script by that name points it at the stock lib
++        environment 'SQLITE3_LIB_DIR', sqliteLinkDir.absolutePath
++        environment 'SQLITE3_INCLUDE_DIR', project(':TMessagesProj').file('jni/sqlite').absolutePath
++        doFirst {
++            sqliteLinkDir.mkdirs()
++            new File(sqliteLinkDir, 'libsqlite3.so').text = "INPUT(${stockLib.absolutePath})\n"
++        }
++        environment 'ANDROID_NDK_HOME', androidComponents.sdkComponents.ndkDirectory.get().asFile.absolutePath
+         environment 'PATH', (cargoPathDirs + [System.getenv('PATH') ?: '']).join(File.pathSeparator)
+-        def prebuilt = file("${android.ndkDirectory}/toolchains/llvm/prebuilt")
++        def prebuilt = file("${androidComponents.sdkComponents.ndkDirectory.get().asFile}/toolchains/llvm/prebuilt")
+         def ndkHost = prebuilt.listFiles()?.find { it.isDirectory() }
+         def libclangCandidates = [
+             project.findProperty('libclang.path'),
+@@ -236,13 +252,24 @@
+             '/opt/homebrew/opt/llvm/lib', '/usr/local/opt/llvm/lib',
+             '/run/current-system/sw/lib', "${System.getProperty('user.home')}/.nix-profile/lib",
+             '/usr/lib/llvm/lib', '/usr/lib',
++            'C:/Program Files/LLVM/bin',
+         ]
+         def libclangDir = libclangCandidates.findAll { it }.find { dir ->
+             def d = file(dir)
+-            d.isDirectory() && d.listFiles()?.any { it.name ==~ /libclang\.(dylib|so)(\..*)?/ }
++            d.isDirectory() && d.listFiles()?.any { it.name ==~ /libclang\.(dylib|so|dll)(\..*)?/ }
+         }
+         if (libclangDir != null) environment 'LIBCLANG_PATH', libclangDir
+-        commandLine cargoExe, 'ndk', '-t', 'arm64-v8a', '-o', outputDir.absolutePath, 'build', '--profile', cargoProfile
++        if (ndkHost != null && System.getProperty('os.name').toLowerCase().contains('windows')) {
++            // the NDK ships no libclang headers search path bindgen can find on Windows, so hand it the sysroot
++            def clangVersion = new File(ndkHost, 'lib/clang').listFiles()?.find { it.isDirectory() }?.name
++            def fwd = { File f -> f.absolutePath.replace('\\', '/') }
++            def triple = (System.getenv('ABI_FILTERS') == 'x86_64') ? 'x86_64-linux-android' : 'aarch64-linux-android'
++            def bindgenArgs = "--target=${triple}24 --sysroot=${fwd(new File(ndkHost, 'sysroot'))} -isystem ${fwd(new File(ndkHost, "lib/clang/${clangVersion}/include"))}"
++            environment 'BINDGEN_EXTRA_CLANG_ARGS', bindgenArgs
++            // cargo-ndk sets the per-target variable itself and bindgen prefers it, so override that one too
++            environment "BINDGEN_EXTRA_CLANG_ARGS_${triple}", bindgenArgs
++        }
++        commandLine cargoExe, 'ndk', '-t', (System.getenv('ABI_FILTERS') ?: 'arm64-v8a'), '-o', outputDir.absolutePath, 'build', '--profile', cargoProfile
+     }
+ 
+     android.sourceSets[buildType].jniLibs.srcDirs += outputDir
+diff --git a/build.gradle b/build.gradle
+index f09a6f7b14..1333bd7fd4 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -7,7 +7,7 @@
+     }
+     dependencies {
+         classpath 'com.android.tools.build:gradle:9.5.2'
+-        classpath 'com.google.gms:google-services:4.5.0'
++        classpath 'com.google.gms:google-services:4.4.4'
+         classpath 'com.huawei.agconnect:agcp:1.9.6.301'
+         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
+         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
+@@ -17,6 +17,13 @@
+     google()
+ }
+ 
++// entiny: silence JDK 21+ "source/target 8 is obsolete" javac warnings; we stay on 8 like stock
++allprojects {
++    tasks.withType(JavaCompile).configureEach {
++        options.compilerArgs << "-Xlint:-options"
++    }
++}
++
+ // Strip JLatexMath fonts we don't ship (transitive AAR assets from
+ // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
+ // assets/org/scilab/forge/jlatexmath/fonts/). Has to live in the APK modules — a
+@@ -39,13 +46,54 @@
+ def inuBuildFile = file('inu-build.properties')
+ if (inuBuildFile.exists()) inuBuildFile.withInputStream { inuBuildProperties.load(it) }
+ 
+-def commitId = System.getenv('COMMIT_ID')
++def getGitCommitSha = {
++    try {
++        def process = ['git', 'rev-parse', '--short', 'HEAD'].execute(null, rootDir)
++        process.waitFor()
++        if (process.exitValue() == 0) return process.text.trim()
++    } catch (Exception ignored) {}
++    return null
++}
++
++def getNextLocalBuildNumber = {
++    def file = new File(rootDir.parentFile, 'assets/entiny.yaml')
++    int current = 1000000
++    def contents = file.exists() ? file.text : ''
++    def matcher = contents =~ /(?m)^local build number:[ \t]*["']?([0-9]*)["']?[ \t]*(?:#.*)?$/
++    if (matcher.find() && matcher.group(1)) {
++        try {
++            current = matcher.group(1).toInteger()
++        } catch (Exception ignored) {}
++    }
++    int next = current + 1
++    def line = "local build number: \"${next}\""
++    if (contents =~ /(?m)^local build number:/) {
++        contents = contents.replaceFirst(/(?m)^local build number:.*$/, line)
++    } else {
++        contents += (contents && !contents.endsWith('\n') ? '\n' : '') + line + '\n'
++    }
++    try {
++        file.parentFile.mkdirs()
++        file.text = contents
++    } catch (Exception ignored) {}
++    return current
++}
++
++def commitId = System.getenv('COMMIT_ID') ?: getGitCommitSha()
++def currentVerCode = System.getenv('INU_BUILD') ? Integer.parseInt(System.getenv('INU_BUILD')) : getNextLocalBuildNumber()
+ 
+ ext {
+   inuPluginless = (findProperty('inu.pluginless') ?: inuBuildProperties.getProperty('inu.pluginless', 'false')).toBoolean()
+   verName = "${APP_VERSION_NAME}${commitId != null ? "-${commitId.take(7)}" : ''}"
+-  verCode = Integer.parseInt(System.getenv('INU_BUILD') ?: '1000000')
++  verCode = currentVerCode
+   stockVerCode = Integer.parseInt(APP_VERSION_CODE)
+   buildDate = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_DATE)
+-  ccachePath = ['sh', '-c', 'command -v ccache'].execute().text.trim() ?: null
++  ccachePath = null
++  try {
++    def found = ['sh', '-c', 'command -v ccache'].execute().text.trim()
++    if (found) ccachePath = found
++  } catch (IOException ignored) {
++    // no POSIX shell on PATH (e.g. Android Studio's Gradle daemon on Windows
++    // outside a git-bash/WSL terminal) -- ccache is just an optional speedup
++  }
+ }
+diff --git a/gradle.properties b/gradle.properties
+index 210335856f..a1e357768b 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -25,7 +25,7 @@
+ org.gradle.parallel=true
+ org.gradle.configureondemand=false
+ android.useAndroidX=true
+-android.enableJetifier=false
++android.enableJetifier=true
+ android.defaults.buildfeatures.buildconfig=true
+ android.enableR8.fullMode=true
+ android.r8.optimizedResourceShrinking=true
+diff --git a/settings.gradle b/settings.gradle
+index 6bceec1cc1..8271a4654d 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -1,3 +1,6 @@
++plugins {
++    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
++}
+ import java.nio.channels.FileChannel
+ import java.nio.channels.FileLock
+ import java.nio.file.StandardOpenOption
+@@ -79,3 +82,4 @@
+ }
+ 
+ includeMedia3.execute(media3Dir)
++

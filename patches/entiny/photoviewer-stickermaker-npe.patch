@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 90476ca6af..479291f69c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -7249,7 +7249,9 @@
+             @Override
+             public void setAlpha(float alpha) {
+                 super.setAlpha(alpha);
+-                windowView.invalidate();
++                if (windowView != null) {
++                    windowView.invalidate();
++                }
+             }
+         };
+         stickerMakerBackgroundView.setVisibility(View.GONE);

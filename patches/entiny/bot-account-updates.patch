@@ -1,0 +1,16 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index 3baa3ba6da..6e0421f803 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -15116,6 +15116,11 @@
+                 TLRPC.updates_Difference res = (TLRPC.updates_Difference) response;
+                 if (res instanceof TLRPC.TL_updates_differenceTooLong) {
+                     AndroidUtilities.runOnUIThread(() -> {
++                        if (desu.inugram.helpers.accounts.BotAccountHelper.applyDifferenceTooLong(currentAccount, res.pts, date, qts)) {
++                            gettingDifference = false;
++                            getDifference();
++                            return;
++                        }
+                         loadedFullUsers.clear();
+                         loadedFullChats.clear();
+                         resetDialogs(true, getMessagesStorage().getLastSeqValue(), res.pts, date, qts);

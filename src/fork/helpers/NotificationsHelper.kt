@@ -7,7 +7,6 @@ import androidx.core.content.edit
 import desu.inugram.InuConfig
 import desu.inugram.helpers.chat.BlockedMessagesHelper
 import desu.inugram.helpers.security.PasscodeHelper
-import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.NotificationsController
 import org.telegram.messenger.R
@@ -15,12 +14,15 @@ import org.telegram.messenger.UserConfig
 import java.util.concurrent.ConcurrentHashMap
 
 object NotificationsHelper {
+    private const val MAX_OS_NOTIFICATION_CHANNELS = 4500
+    private const val PER_CHAT_RECHECK_MS = 60_000L
+
     private val prefs by lazy {
         InuPrefs.of("inugram_notifications")
     }
 
     @Volatile
-    private var perChatCheckedAt = 0L
+    private var perChatCheckedAt = -PER_CHAT_RECHECK_MS
 
     @Volatile
     private var perChatSlotsLeft = false
@@ -44,7 +46,30 @@ object NotificationsHelper {
         return BlockedMessagesHelper.shouldHide(messageObject)
     }
 
-    // entiny: stock reads a disabled OS channel back as a mute for the whole chat type or chat
+    /** drops a message already shown, like a push the full message or an edit now hides */
+    @JvmStatic
+    fun removeFromNotifications(messageObject: MessageObject) {
+        val channelId = messageObject.messageOwner.peer_id.channel_id
+        val ids = LongSparseArray<ArrayList<Int>>()
+        ids.put(if (channelId != 0L) -channelId else 0L, arrayListOf(messageObject.id))
+        NotificationsController.getInstance(messageObject.currentAccount).removeDeletedMessagesFromNotifications(ids, false)
+    }
+
+    /**
+     * Stock formats the full notification text from the original text, or from the server's own text for a push.
+     * [filtered] is the text the message shows, with spoilers masked.
+     */
+    @JvmStatic
+    fun applyFilteredText(messageObject: MessageObject, text: String?, filtered: String?): String? {
+        val rewrite: String? = null
+        if (text == null || filtered == null || rewrite == null && !BlockedMessagesHelper.shouldSpoil(messageObject)) return text
+        val source = listOfNotNull(messageObject.messageOwner.message, rewrite)
+            .filter { it.isNotEmpty() && it in text }
+            .maxByOrNull { it.length } ?: return text
+        val at = text.lastIndexOf(source)
+        return text.replaceRange(at, at + source.length, filtered)
+    }
+
     @JvmStatic
     fun syncSystemChannelMute(): Boolean = InuConfig.NOTIF_CHANNEL_SYNC.value
 
@@ -145,6 +170,4 @@ object NotificationsHelper {
         }
     }
 
-    private const val MAX_OS_NOTIFICATION_CHANNELS = 4500
-    private const val PER_CHAT_RECHECK_MS = 60000L
 }

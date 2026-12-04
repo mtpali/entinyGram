@@ -1,19 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Fri, 24 Apr 2026 13:35:21 +0300
-Subject: prevent tapping the chat preview from expanding it to avoid accidentally opening it, and also make the bubbles interactive while we're at it
-
----
- .../org/telegram/ui/ActionBar/ActionBarLayout.java |  8 ++++++++
- .../main/java/org/telegram/ui/ChatActivity.java    | 11 +++++++----
- .../main/java/org/telegram/ui/DialogsActivity.java | 14 +++++++++++++-
- 3 files changed, 28 insertions(+), 5 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
-index 0000000..0000000 100644
+index 6e478fcb88..b5fb3fa2a0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
-@@ -1965,6 +1965,14 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
+@@ -2082,6 +2082,14 @@
          if (fragment == null || checkTransitionAnimation() || delegate != null && check && !delegate.needPresentFragment(this, params) || !fragment.onFragmentCreate()) {
              return false;
          }
@@ -29,10 +18,10 @@ index 0000000..0000000 100644
          final boolean isSupportEdgeToEdge = edgeToEdgeSupportMode != EdgeToEdgeSupportMode.NONE;
          final boolean drawNavigationBar = fragment.drawEdgeNavigationBar();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index cf6ab73754..0f9a1eb89c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -17729,8 +17729,9 @@ public class ChatActivity extends BaseFragment implements
+@@ -18817,8 +18817,9 @@
                  return true;
              }
  
@@ -43,7 +32,7 @@ index 0000000..0000000 100644
                      boolean pressedOnPageDownButtons = false, pressedOnAction = false;
                      int[] off = new int[2];
                      getLocationInWindow(off);
-@@ -17760,7 +17761,7 @@ public class ChatActivity extends BaseFragment implements
+@@ -18848,7 +18849,7 @@
                              pressedOnAction = true;
                          }
                      }
@@ -52,7 +41,7 @@ index 0000000..0000000 100644
                          x = ev.getX();
                          y = ev.getY();
                          pressTime = SystemClock.elapsedRealtime();
-@@ -17786,8 +17787,10 @@ public class ChatActivity extends BaseFragment implements
+@@ -18874,8 +18875,10 @@
                          }
                          ev.setAction(MotionEvent.ACTION_CANCEL);
                      }
@@ -63,7 +52,7 @@ index 0000000..0000000 100644
                      pressTime = -1;
                  }
              }
-@@ -40975,12 +40978,12 @@ public class ChatActivity extends BaseFragment implements
+@@ -42651,12 +42654,12 @@
  
          @Override
          public boolean canPerformActions() {
@@ -79,10 +68,10 @@ index 0000000..0000000 100644
  
          @Override
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-index 0000000..0000000 100644
+index ed9f2ad80c..c9e7d8dd2b 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
-@@ -8694,6 +8694,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -8750,6 +8750,18 @@
              });
          }
  
@@ -99,9 +88,9 @@ index 0000000..0000000 100644
 +        }
 +
          if (!isCommunityCell) {
-             ActionBarMenuSubItem markAsUnreadItem = new ActionBarMenuSubItem(getParentActivity(), true, false);
+             ActionBarMenuSubItem markAsUnreadItem = new ActionBarMenuSubItem(getParentActivity(), !hasFolders, false);
              if (cell.getHasUnread()) {
-@@ -8896,7 +8908,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+@@ -8952,7 +8964,7 @@
              } else {
                  presentFragmentAsPreviewWithMenu(previewActivity[0] = chatActivity1, previewMenu[0]);
                  if (chatActivity1 != null) {

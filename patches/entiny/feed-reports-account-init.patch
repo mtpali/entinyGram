@@ -1,0 +1,20 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index be28f7bf7e..6956de77cb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -294,7 +294,6 @@
+             try {
+                 thread.join();
+             } catch (InterruptedException ignore) {
+-                FeedReports.resume(a);
+             }
+         }
+ 
+@@ -339,6 +338,7 @@
+         if (user != null) {
+             MessagesController.getInstance(a).putUser(user, true);
+             SendMessagesHelper.getInstance(a).checkUnsentMessages();
++            FeedReports.resume(a);
+         }
+     }
+ 

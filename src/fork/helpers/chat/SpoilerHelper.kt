@@ -43,6 +43,7 @@ object SpoilerHelper {
     private val solidPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tempPath = Path()
     private val tempRect = RectF()
+    private val tempRadii = FloatArray(8)
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = dp(12f).toFloat()
@@ -52,6 +53,7 @@ object SpoilerHelper {
     }
     private val cachedFm = Paint.FontMetrics()
     private var cachedLabel: String? = null
+    private var cachedLabelSource: String? = null
 
     @JvmStatic
     fun drawSolidIfOverridden(canvas: Canvas, effect: SpoilerEffect, parent: View?, lastColor: Int, mAlpha: Int): Boolean {
@@ -82,7 +84,9 @@ object SpoilerHelper {
 
         tempPath.rewind()
         tempRect.set(bounds)
-        tempPath.addRoundRect(tempRect, floatArrayOf(tlR, tlR, trR, trR, brR, brR, blR, blR), Path.Direction.CW)
+        tempRadii[0] = tlR; tempRadii[1] = tlR; tempRadii[2] = trR; tempRadii[3] = trR
+        tempRadii[4] = brR; tempRadii[5] = brR; tempRadii[6] = blR; tempRadii[7] = blR
+        tempPath.addRoundRect(tempRect, tempRadii, Path.Direction.CW)
         canvas.drawPath(tempPath, solidPaint)
 
         if (state.prevLeft < bounds.left)
@@ -157,8 +161,11 @@ object SpoilerHelper {
             return
         }
 
-        val cur = LocaleController.getString(R.string.InuMediaSpoilerLabel).uppercase()
-        if (cachedLabel != cur) cachedLabel = cur
+        val raw = LocaleController.getString(R.string.InuMediaSpoilerLabel)
+        if (cachedLabelSource != raw) {
+            cachedLabelSource = raw
+            cachedLabel = raw.uppercase()
+        }
         val label = cachedLabel!!
         val padH = dp(16f).toFloat()
         val padV = dp(7f).toFloat()

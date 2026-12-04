@@ -17,12 +17,14 @@ import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.ChatActivity
 import org.telegram.ui.Components.Forum.ForumUtilities
 import org.telegram.ui.DialogsActivity
+import org.telegram.ui.MainTabsActivity
 import org.telegram.ui.TopicsFragment
 
 object ForumDisplayHelper {
     const val MODE_DEFAULT = 0
     const val MODE_TABS = 1
     const val MODE_LIST = 2
+    const val MODE_SIDEBAR = 3
 
     private fun overrideKey(chatId: Long) = "forum_display:$chatId"
 
@@ -49,8 +51,8 @@ object ForumDisplayHelper {
             ).setOnClickListener { swipeBack.closeForeground() }
         }
 
-        val labels = intArrayOf(R.string.Default, R.string.TopicsLayoutTabs, R.string.TopicsLayoutList)
-        for (mode in MODE_DEFAULT..MODE_LIST) {
+        val labels = intArrayOf(R.string.Default, R.string.TopicsLayoutTabs, R.string.TopicsLayoutList, R.string.TopicsSidebar)
+        for (mode in MODE_DEFAULT..MODE_SIDEBAR) {
             val cell = ActionBarMenuItem.addItem(
                 windowLayout, 0,
                 LocaleController.getString(labels[mode]), true, resourcesProvider,
@@ -94,7 +96,8 @@ object ForumDisplayHelper {
                 layout.removeFragmentFromStack(f)
                 f.clearViews()
                 layout.addFragmentToStack(f, i)
-                if (!tabs) {
+                val prev = fragments.getOrNull(i - 1)
+                if (!tabs && !(prev is TopicsFragment && prev.currentChat?.id == chatId)) {
                     layout.addFragmentToStack(TopicsFragment(Bundle().apply { putLong("chat_id", chatId) }), i)
                     i++
                 }
@@ -113,8 +116,9 @@ object ForumDisplayHelper {
                 } else {
                     i--
                 }
-            } else if (tabs && f is DialogsActivity) {
-                f.rightSlidingDialogContainer?.takeIf { it.hasFragment() }?.finishPreview()
+            } else if (tabs) {
+                val dialogs = if (f is MainTabsActivity) f.dialogsActivity else f
+                (dialogs as? DialogsActivity)?.rightSlidingDialogContainer?.takeIf { it.hasFragment() }?.finishPreview()
             }
             i++
         }

@@ -1,0 +1,30 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 29af726d19..0b752b54c1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -10768,7 +10768,7 @@
+                 break;
+             }
+         }
+-        if ((getDownloadController().hasUnviewedDownloads() || showDownloads || (downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1 && !force))) {
++        if (!desu.inugram.InuConfig.HIDE_DOWNLOADS_BUTTON.getValue() && (desu.inugram.InuConfig.ALWAYS_SHOW_DOWNLOADS.getValue() || getDownloadController().hasUnviewedDownloads() || showDownloads || (downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1 && !force))) {
+             downloadsItemVisible = true;
+         } else {
+             downloadsItemVisible = false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DownloadProgressIcon.java b/TMessagesProj/src/main/java/org/telegram/ui/DownloadProgressIcon.java
+index 0d7a8f34fc..c95169a3a3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DownloadProgressIcon.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DownloadProgressIcon.java
+@@ -119,6 +119,12 @@
+         AndroidUtilities.rectTmp.set(startPadding, cy - r, startPadding + width * currentProgress, cy + r);
+         canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+ 
++        if (currentListeners.isEmpty() && !showCompletedIcon && desu.inugram.InuConfig.ALWAYS_SHOW_DOWNLOADS.getValue()) {
++            desu.inugram.helpers.dialogs.DownloadsHelper.drawIdleIcon(canvas, this, currentColor, cy - r);
++            wasDrawn = true;
++            return;
++        }
++
+         canvas.save();
+         canvas.clipRect(0, 0, getMeasuredWidth(), cy - r);
+         if (progress != 1f) {

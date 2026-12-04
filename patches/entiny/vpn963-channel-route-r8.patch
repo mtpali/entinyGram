@@ -1,0 +1,16 @@
+diff --git a/TMessagesProj/proguard-rules.pro b/TMessagesProj/proguard-rules.pro
+index 3e2485b484..e2817c81c9 100644
+--- a/TMessagesProj/proguard-rules.pro
++++ b/TMessagesProj/proguard-rules.pro
+@@ -105,11 +105,8 @@
+ -keep class !desu.inugram.helpers.AccountRoute,desu.inugram.** { *; }
+ -keep class org.telegram.ui.Wallet.WalletEngine2 { *; }
+ -keep class org.telegram.ui.Wallet.WalletEngine2$** { *; }
+-# entiny: plugins reach app classes by name, so keep their public members and inlined constants (TextStyleSpan.FLAG_STYLE_SPOILER)
+ -keep class org.telegram.ui.** { public *; protected *; }
+ -keepclassmembers class org.telegram.** { public static final <fields>; }
+--dontobfuscate
+--dontoptimize
+ # /inu
+ 
+ # Use -keep to explicitly keep any other classes shrinking would remove

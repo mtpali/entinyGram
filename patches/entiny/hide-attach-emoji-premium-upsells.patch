@@ -1,0 +1,47 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+index f86b7d69c4..e0cada0887 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
+@@ -4374,6 +4374,9 @@
+     }
+ 
+     private void showCaptionLimitBulletin(BaseFragment parentFragment) {
++        if (desu.inugram.InuConfig.HIDE_CAPTION_LIMIT_UPSELL.getValue()) {
++            return;
++        }
+         if (!(parentFragment instanceof ChatActivity) || !ChatObject.isChannelAndNotMegaGroup(((ChatActivity) parentFragment).getCurrentChat())) {
+             return;
+         }
+@@ -6799,7 +6802,7 @@
+                         needPremium = !MessagesController.getInstance(currentAccount).storyEntitiesAllowed();
+                     }
+                     attachButton.glassTabView.setCounter(err ? "!" : null, err, false);
+-                    attachButton.glassTabView.setPremiumBadge(needPremium && !UserConfig.getInstance(currentAccount).isPremium());
++                    attachButton.glassTabView.setPremiumBadge(needPremium && !UserConfig.getInstance(currentAccount).isPremium() && !desu.inugram.InuConfig.HIDE_ATTACH_PREMIUM_BADGES.getValue());
+                     break;
+                 case VIEW_TYPE_BOT_BUTTON:
+                     AttachBotButton child = (AttachBotButton) holder.itemView;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java
+index bfa9260e11..b33bfae115 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java
+@@ -3938,7 +3938,8 @@
+         private float lockT;
+         private Boolean lockShow;
+         private ValueAnimator lockAnimator;
+-        private void updateLock(boolean show, boolean animated) {
++        private void updateLock(boolean inu_show, boolean animated) {
++            final boolean show = inu_show && !desu.inugram.InuConfig.HIDE_EMOJI_PREMIUM_UPSELL.getValue();
+             if (lockAnimator != null) {
+                 lockAnimator.cancel();
+                 lockAnimator = null;
+@@ -4325,7 +4326,8 @@
+ 
+         private int currentButtonState;
+         private AnimatorSet stateAnimator;
+-        public void updateState(int state, boolean animated) {
++        public void updateState(int inu_state, boolean animated) {
++            final int state = (inu_state == BUTTON_STATE_LOCKED && desu.inugram.InuConfig.HIDE_EMOJI_PREMIUM_UPSELL.getValue()) ? BUTTON_STATE_EMPTY : inu_state;
+             if ((state == BUTTON_STATE_EMPTY) != (currentButtonState == BUTTON_STATE_EMPTY)) {
+                 requestLayout();
+             }

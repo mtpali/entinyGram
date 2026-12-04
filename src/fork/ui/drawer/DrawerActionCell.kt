@@ -17,11 +17,11 @@ import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.DocumentObject
 import org.telegram.messenger.FileLoader
 import org.telegram.messenger.FileLog
+import org.telegram.messenger.LocaleController
 import org.telegram.messenger.ImageLocation
 import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
-import org.telegram.messenger.SvgHelper
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
@@ -37,17 +37,19 @@ class DrawerActionCell(context: Context) : FrameLayout(context) {
     private val rect = RectF()
 
     init {
+        val isRTL = LocaleController.isRTL
+        val startGravity = if (isRTL) Gravity.RIGHT else Gravity.LEFT
         imageView = BackupImageView(context)
         imageView.setColorFilter(PorterDuffColorFilter(Theme.getColor(Theme.key_chats_menuItemIcon), PorterDuff.Mode.SRC_IN))
         imageView.imageReceiver.setFileLoadingPriority(FileLoader.PRIORITY_HIGH)
 
         textView = TextView(context)
         textView.setTextColor(Theme.getColor(Theme.key_chats_menuItemText))
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
         textView.typeface = AndroidUtilities.bold()
-        textView.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-        addView(imageView, LayoutHelper.createFrame(24, 24f, Gravity.LEFT or Gravity.TOP, 19f, 12f, 0f, 0f))
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat(), Gravity.LEFT or Gravity.TOP, 72f, 0f, 16f, 0f))
+        textView.gravity = Gravity.CENTER_VERTICAL or startGravity
+        addView(imageView, LayoutHelper.createFrame(24, 24f, startGravity or Gravity.TOP, if (isRTL) 0f else 16f, 12f, if (isRTL) 16f else 0f, 0f))
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat(), startGravity or Gravity.TOP, if (isRTL) 24f else 60f, 0f, if (isRTL) 60f else 24f, 0f))
 
         setWillNotDraw(false)
     }
@@ -59,9 +61,9 @@ class DrawerActionCell(context: Context) : FrameLayout(context) {
             it.contains("VALIDATE_PHONE_NUMBER") || it.contains("VALIDATE_PASSWORD")
         }
         if (error) {
-            val countTop = AndroidUtilities.dp(12.5f)
+            val countTop = (measuredHeight - AndroidUtilities.dp(23f)) / 2
             val countWidth = AndroidUtilities.dp(9f)
-            val countLeft = measuredWidth - countWidth - AndroidUtilities.dp(25f)
+            val countLeft = measuredWidth - countWidth - AndroidUtilities.dp(24f)
 
             val x = countLeft - AndroidUtilities.dp(5.5f)
             rect.set(x.toFloat(), countTop.toFloat(), (x + countWidth + AndroidUtilities.dp(14f)).toFloat(), (countTop + AndroidUtilities.dp(23f)).toFloat())
@@ -105,6 +107,7 @@ class DrawerActionCell(context: Context) : FrameLayout(context) {
     fun setBot(bot: TLRPC.TL_attachMenuBot) {
         currentId = bot.bot_id.toInt()
         try {
+            textView.setTextColor(Theme.getColor(Theme.key_chats_menuItemText))
             textView.text = if (bot.side_menu_disclaimer_needed) applyNewSpan(bot.short_name) else bot.short_name
             val botIcon = MediaDataController.getSideAttachMenuBotIcon(bot)
             if (botIcon != null) {

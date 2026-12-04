@@ -29,6 +29,11 @@ object TranslationProviderHelper {
     fun setSourceLanguage(text: TLRPC.TL_textWithEntities, language: String?) {
     }
 
+    /** [provider] overrides the user's choice for this request, empty for Telegram */
+    @JvmStatic
+    fun setRequestProvider(request: TLObject, provider: String?) {
+    }
+
     @JvmStatic
     fun createRichRequest(message: TL_iv.RichMessage, language: String?, toLanguage: String): TLObject =
         RichTranslationRequest(listOf(message), listOf(language), toLanguage)
@@ -42,7 +47,11 @@ object TranslationProviderHelper {
         )
 
     @JvmStatic
-    fun isActive(): Boolean =
+    fun isActive(): Boolean = isActive(null)
+
+    /** [provider] as in [setRequestProvider] */
+    @JvmStatic
+    fun isActive(provider: String?): Boolean =
         false
 
     /** stageQueue, from `ConnectionsManager.sendRequestInternal` */

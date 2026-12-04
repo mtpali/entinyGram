@@ -5,13 +5,14 @@ import desu.inugram.InuConfig
 import desu.inugram.SearchRegistry
 import desu.inugram.helpers.InuUtils
 import desu.inugram.helpers.chat.RegexFilterHelper
+import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
-import org.telegram.messenger.MessagesController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.ui.Cells.NotificationsCheckCell
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
+import org.telegram.messenger.Utilities
 
 class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.NotificationCenterDelegate {
 
@@ -32,26 +33,6 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
-        items.add(UItem.asHeader("AdBlock"))
-        items.add(
-            mkTwoLineCheckItem(
-                TOGGLE_HIDE_SPONSORED_MESSAGES,
-                R.string.InuHideSponsoredMessages,
-                R.string.InuHideSponsoredMessagesInfo,
-                InuConfig.HIDE_SPONSORED_MESSAGES.value,
-            )
-        )
-        items.add(
-            mkTwoLineCheckItem(
-                TOGGLE_HIDE_PROXY_SPONSOR_CHAT,
-                R.string.InuHideProxySponsorChat,
-                R.string.InuHideProxySponsorChatInfo,
-                InuConfig.HIDE_PROXY_SPONSOR_CHAT.value,
-            )
-        )
-        items.add(UItem.asShadow(null))
-
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexFilter)))
         items.add(
             mkTwoLineCheckItem(
                 TOGGLE_REGEX_FILTER_ENABLED,
@@ -60,68 +41,99 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
                 InuConfig.REGEX_FILTER_ENABLED.value,
             )
         )
-        items.add(
-            UItem.asButton(
-                BUTTON_REGEX_FILTER_MODE,
-                LocaleController.getString(R.string.InuRegexFilterMode),
-                modeLabel(InuConfig.REGEX_FILTER_MODE.value)
-            )
-        )
-        items.add(
-            mkTwoLineCheckItem(
-                TOGGLE_REGEX_FILTER_HIDE_REPLIES,
-                R.string.InuRegexFilterHideReplies,
-                R.string.InuRegexFilterHideRepliesInfo,
-                InuConfig.REGEX_FILTER_HIDE_REPLIES.value,
-            )
-        )
         items.add(UItem.asShadow(null))
 
-        items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexFiltersList)))
         val filters = RegexFilterHelper.getGlobalFilters()
-        filters.forEachIndexed { index, filter ->
+        val indexed = filters.withIndex().toList()
+        val blocking = indexed.filter { it.value.action != RegexFilterHelper.ACTION_CLEAN }
+        val cleaning = indexed.filter { it.value.action == RegexFilterHelper.ACTION_CLEAN }
+
+        if (blocking.isNotEmpty()) {
+            items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexGroupBlockOptions)))
             items.add(
                 UItem.asButton(
-                    FILTER_BASE + index,
-                    filter.pattern.ifBlank { LocaleController.getString(R.string.InuRegexPatternEmpty) },
-                    statusLabel(filter),
+                    BUTTON_REGEX_FILTER_MODE,
+                    LocaleController.getString(R.string.InuRegexFilterMode),
+                    modeLabel(InuConfig.REGEX_FILTER_MODE.value)
                 )
             )
+            items.add(
+                mkTwoLineCheckItem(
+                    TOGGLE_REGEX_FILTER_HIDE_REPLIES,
+                    R.string.InuRegexFilterHideReplies,
+                    R.string.InuRegexFilterHideRepliesInfo,
+                    InuConfig.REGEX_FILTER_HIDE_REPLIES.value,
+                )
+            )
+            items.add(
+                mkTwoLineCheckItem(
+                    TOGGLE_REGEX_FILTER_BUTTONS,
+                    R.string.InuRegexFilterButtons,
+                    R.string.InuRegexFilterButtonsInfo,
+                    InuConfig.REGEX_FILTER_BUTTONS.value,
+                )
+            )
+            items.add(UItem.asShadow(null))
+            items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexGroupBlock)))
+            blocking.forEach { items.add(filterRow(it.index, it.value)) }
+            items.add(UItem.asShadow(null))
         }
+        if (cleaning.isNotEmpty()) {
+            items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexGroupClean)))
+            cleaning.forEach { items.add(filterRow(it.index, it.value)) }
+            items.add(UItem.asShadow(null))
+        }
+
+        if (filters.isEmpty()) items.add(UItem.asHeader(LocaleController.getString(R.string.InuRegexFiltersList)))
         items.add(
             UItem.asButton(
                 BUTTON_ADD_FILTER,
+                R.drawable.entiny_add_filter,
                 LocaleController.getString(R.string.InuRegexFilterAdd),
             )
         )
         items.add(UItem.asShadow(null))
 
-        items.add(UItem.asButton(BUTTON_EXPORT_FILTERS, R.drawable.inu_tabler_clipboard, LocaleController.getString(R.string.InuRegexFilterExport)))
-        items.add(UItem.asButton(BUTTON_IMPORT_FILTERS, R.drawable.inu_tabler_file_diff, LocaleController.getString(R.string.InuRegexFilterImport)))
+        items.add(UItem.asButton(BUTTON_EXPORT_FILTERS, R.drawable.entiny_export_filters, LocaleController.getString(R.string.InuRegexFilterExport)))
+        items.add(UItem.asButton(BUTTON_IMPORT_FILTERS, R.drawable.entiny_import_filters, LocaleController.getString(R.string.InuRegexFilterImport)))
         items.add(UItem.asShadow(LocaleController.getString(R.string.InuRegexFilterHint)))
+    }
+
+    private fun filterRow(index: Int, filter: RegexFilterHelper.FilterEntry): UItem {
+        val pattern = filter.pattern.lineSequence().firstOrNull().orEmpty().ifBlank { LocaleController.getString(R.string.InuRegexPatternEmpty) }
+        val title = filter.name.ifBlank { pattern }
+        val subtitle = ArrayList<String>()
+        if (filter.name.isNotBlank()) subtitle.add(pattern)
+        if (filter.reversed) subtitle.add(LocaleController.getString(R.string.InuRegexReversed))
+        val text: CharSequence = title
+        val sub = subtitle.joinToString(" • ").ifEmpty { null }
+        return UItem.asButtonCheck(FILTER_BASE + index, text, sub).also {
+            it.checked = filter.enabled
+            it.bind = Utilities.Callback { view ->
+                if (view !is NotificationsCheckCell) return@Callback
+                view.setTextAndValueAndCheck(text, sub, it.checked, 0, sub != null, view.needDivider)
+                view.setDrawLine(true)
+            }
+        }
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when {
-            item.id == TOGGLE_HIDE_SPONSORED_MESSAGES -> {
-                val new = InuConfig.HIDE_SPONSORED_MESSAGES.toggle()
-                (view as? NotificationsCheckCell)?.isChecked = new
-            }
-
-            item.id == TOGGLE_HIDE_PROXY_SPONSOR_CHAT -> {
-                val new = InuConfig.HIDE_PROXY_SPONSOR_CHAT.toggle()
-                (view as? NotificationsCheckCell)?.isChecked = new
-            }
-
             item.id == TOGGLE_REGEX_FILTER_ENABLED -> {
                 val new = InuConfig.REGEX_FILTER_ENABLED.toggle()
-                (view as? NotificationsCheckCell)?.isChecked = new
+                view.updateSettingsCheck(new)
                 refreshDialogs()
             }
 
             item.id == TOGGLE_REGEX_FILTER_HIDE_REPLIES -> {
                 val new = InuConfig.REGEX_FILTER_HIDE_REPLIES.toggle()
-                (view as? NotificationsCheckCell)?.isChecked = new
+                view.updateSettingsCheck(new)
+                refreshDialogs()
+            }
+
+            item.id == TOGGLE_REGEX_FILTER_BUTTONS -> {
+                val new = InuConfig.REGEX_FILTER_BUTTONS.toggle()
+                view.updateSettingsCheck(new)
                 refreshDialogs()
             }
 
@@ -148,7 +160,13 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
                 val filters = RegexFilterHelper.getGlobalFilters()
                 val filter = filters.getOrNull(item.id - FILTER_BASE)
                 if (filter != null) {
-                    presentFragment(RegexFilterEditActivity(filter.id, null))
+                    val onSwitch = view.isSettingsSwitchClick(x)
+                    if (onSwitch) {
+                        RegexFilterHelper.setEnabled(filter.id, !filter.enabled)
+                        view.updateSettingsCheck(!filter.enabled)
+                    } else {
+                        presentFragment(RegexFilterEditActivity(filter.id, null))
+                    }
                 }
             }
         }
@@ -157,15 +175,6 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
     private fun modeLabel(mode: Int): String = when (mode) {
         InuConfig.RegexFilterModeItem.SPOILER -> LocaleController.getString(R.string.InuRegexFilterModeSpoiler)
         else -> LocaleController.getString(R.string.InuRegexFilterModeHide)
-    }
-
-    private fun statusLabel(filter: RegexFilterHelper.FilterEntry): String {
-        val parts = ArrayList<String>()
-        parts.add(
-            LocaleController.getString(if (filter.enabled) R.string.InuRegexFilterStatusEnabled else R.string.InuRegexFilterDisabled)
-        )
-        if (filter.reversed) parts.add(LocaleController.getString(R.string.InuRegexReversed))
-        return parts.joinToString(" • ")
     }
 
     private fun exportFilters() {
@@ -202,11 +211,10 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
     }
 
     companion object {
-        private val TOGGLE_HIDE_SPONSORED_MESSAGES = InuUtils.generateId()
-        private val TOGGLE_HIDE_PROXY_SPONSOR_CHAT = InuUtils.generateId()
         private val TOGGLE_REGEX_FILTER_ENABLED = InuUtils.generateId()
         private val BUTTON_REGEX_FILTER_MODE = InuUtils.generateId()
         private val TOGGLE_REGEX_FILTER_HIDE_REPLIES = InuUtils.generateId()
+        private val TOGGLE_REGEX_FILTER_BUTTONS = InuUtils.generateId()
         private val BUTTON_ADD_FILTER = InuUtils.generateId()
         private val BUTTON_EXPORT_FILTERS = InuUtils.generateId()
         private val BUTTON_IMPORT_FILTERS = InuUtils.generateId()
@@ -216,14 +224,13 @@ class RegexFilterSettingsActivity : SettingsPageActivity(), NotificationCenter.N
         val PAGE = SearchRegistry.Page(
             slug = "regex-filter",
             titleRes = R.string.InuRegexFilter,
-            iconRes = R.drawable.inu_tabler_filter,
+            iconRes = R.drawable.entiny_regex_filter,
             factory = ::RegexFilterSettingsActivity,
             entries = listOf(
-                SearchRegistry.Entry("hide-sponsored-messages", R.string.InuHideSponsoredMessages, TOGGLE_HIDE_SPONSORED_MESSAGES),
-                SearchRegistry.Entry("hide-proxy-sponsor-chat", R.string.InuHideProxySponsorChat, TOGGLE_HIDE_PROXY_SPONSOR_CHAT),
                 SearchRegistry.Entry("regex-filter-enabled", R.string.InuRegexFilterEnabled, TOGGLE_REGEX_FILTER_ENABLED),
                 SearchRegistry.Entry("regex-filter-mode", R.string.InuRegexFilterMode, BUTTON_REGEX_FILTER_MODE),
                 SearchRegistry.Entry("regex-filter-hide-replies", R.string.InuRegexFilterHideReplies, TOGGLE_REGEX_FILTER_HIDE_REPLIES),
+                SearchRegistry.Entry("regex-filter-buttons", R.string.InuRegexFilterButtons, TOGGLE_REGEX_FILTER_BUTTONS),
                 SearchRegistry.Entry("regex-filter-add", R.string.InuRegexFilterAdd, BUTTON_ADD_FILTER),
                 SearchRegistry.Entry("regex-filter-export", R.string.InuRegexFilterExport, BUTTON_EXPORT_FILTERS),
                 SearchRegistry.Entry("regex-filter-import", R.string.InuRegexFilterImport, BUTTON_IMPORT_FILTERS),

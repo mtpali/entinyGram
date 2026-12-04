@@ -1,0 +1,40 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index a7c70e3798..8ff9dea284 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -4732,6 +4732,7 @@
+         desu.inugram.helpers.profile.LocalNameHelper.applyTo(user, currentAccount);
+         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
+         TLRPC.User oldUser = users.get(user.id);
++        if (!fromCache) desu.inugram.helpers.profile.ContactChangesHelper.onUserChanged(currentAccount, oldUser, user);
+         if (oldUser == user && !force) {
+             return false;
+         }
+@@ -5744,6 +5745,7 @@
+                         }
+                     }
+                     desu.inugram.helpers.profile.LocalNameHelper.applyTo(userFull, currentAccount);
++                    desu.inugram.helpers.profile.ContactChangesHelper.onFullUserChanged(currentAccount, user.id, fullUsers.get(user.id), userFull);
+                     fullUsers.put(user.id, userFull);
+                     final boolean contactBlockedChanged = syncUserContactBlocked(user.id, userFull);
+                     getTranslateController().updateDialogFull(user.id);
+@@ -6029,6 +6031,7 @@
+             settings.business_bot_manage_url = "https://telegram.org/";
+         }
+         editor.apply();
++        desu.inugram.helpers.chat.UserInfoSaverHelper.onSavePeerSettings(currentAccount, dialogId, settings);
+         userPeerSettings.put(dialogId, settings);
+         if (spamChanged) {
+             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+@@ -6168,9 +6171,9 @@
+     public TLRPC.PeerSettings getPeerSettings(long dialogId) {
+         TLRPC.UserFull userFull = getUserFull(dialogId);
+         if (userFull != null && userFull.settings != null) {
+-            return userFull.settings;
++            return desu.inugram.helpers.chat.UserInfoSaverHelper.onGetPeerSettings(currentAccount, dialogId, userFull.settings);
+         }
+-        return userPeerSettings.get(dialogId);
++        return desu.inugram.helpers.chat.UserInfoSaverHelper.onGetPeerSettings(currentAccount, dialogId, userPeerSettings.get(dialogId));
+     }
+ 
+     public void loadPeerSettings(TLRPC.User currentUser, TLRPC.Chat currentChat) {

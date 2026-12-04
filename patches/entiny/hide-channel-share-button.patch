@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 6ec76c1590..bfb382c158 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -15927,6 +15927,7 @@
+     }
+ 
+     protected boolean checkNeedDrawShareButton(MessageObject messageObject) {
++        if (desu.inugram.InuConfig.HIDE_CHANNEL_SHARE_BUTTON.getValue()) return false;
+         if (isReportChat) return false;
+         if (currentMessageObject.deleted && !currentMessageObject.deletedByThanos) return false;
+         if (currentMessageObject.isSponsored()) return false;

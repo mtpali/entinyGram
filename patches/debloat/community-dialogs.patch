@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Fri, 17 Jul 2026 20:19:48 +0400
-Subject: display options for communities in chat list
-
----
- .../main/java/org/telegram/ui/Cells/DialogCell.java   | 11 ++++++++++-
- 1 file changed, 10 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-index 0000000..0000000 100644
+index ab11af6074..0759ae7885 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
-@@ -209,11 +209,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -212,11 +212,17 @@
      public final StoriesUtilities.AvatarStoryParams storyParams = new StoriesUtilities.AvatarStoryParams(false) {
          @Override
          public boolean isAvatarClickable(long dialogId, TLRPC.Chat chat, TLRPC.User user) {
@@ -29,7 +20,7 @@ index 0000000..0000000 100644
              if (parentFragment != null && !insideCommunityList) {
                  if (dialogId > 0) {
                      final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
-@@ -252,6 +258,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -255,6 +261,9 @@
              if (delegate == null) {
                  return;
              }
@@ -39,7 +30,7 @@ index 0000000..0000000 100644
              delegate.showChatPreview(DialogCell.this);
          }
      };
-@@ -4799,7 +4808,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+@@ -4870,7 +4879,7 @@
                  storyParams.forceState = s;
              }
  

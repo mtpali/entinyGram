@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Thu, 4 Jun 2026 03:59:31 +0300
-Subject: hopefully fix chat avatar listener leak (causing a ChatActivity memory leak)
-
----
- .../ui/Components/ChatAvatarContainer.java    | 19 +++++++++++++------
- 1 file changed, 13 insertions(+), 6 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
-index 0000000..0000000 100644
+index b4826336a8..d4e7018faf 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
-@@ -1033,9 +1033,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+@@ -1051,9 +1051,12 @@
      }
  
      public void onDestroy() {
@@ -24,7 +15,7 @@ index 0000000..0000000 100644
      }
  
      private void setTypingAnimation(boolean start) {
-@@ -1544,6 +1547,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+@@ -1562,6 +1565,16 @@
      @Override
      protected void onDetachedFromWindow() {
          super.onDetachedFromWindow();
@@ -41,7 +32,7 @@ index 0000000..0000000 100644
          if (parentFragment != null) {
              NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.didUpdateConnectionState);
              NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
-@@ -1551,12 +1564,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+@@ -1569,12 +1582,6 @@
                  NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.savedMessagesDialogsUpdate);
              }
          }

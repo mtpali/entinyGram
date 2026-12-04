@@ -1,0 +1,49 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 358fed8d86..896c9b32f6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -496,7 +496,7 @@
+     private ChatListViewPaddingsAnimator chatListViewPaddingsAnimator;
+     public ChatListRecyclerView chatListView;
+     private ChatListItemAnimator chatListItemAnimator;
+-    private GridLayoutManagerFixed chatLayoutManager;
++    public GridLayoutManagerFixed chatLayoutManager;
+     public ChatActivityAdapter chatAdapter;
+     public UnreadCounterTextView bottomOverlayChatText;
+     private boolean bottomOverlayLinks;
+@@ -946,7 +946,7 @@
+     private int[] minDate = new int[2];
+     private boolean[] endReached = new boolean[2];
+     private boolean[] cacheEndReached = new boolean[2];
+-    private boolean[] forwardEndReached = new boolean[]{true, true};
++    public boolean[] forwardEndReached = new boolean[]{true, true};
+     private boolean hideForwardEndReached;
+     private boolean loading = true;
+     private boolean firstLoading = true;
+@@ -12507,7 +12507,7 @@
+                 if (!forceScrollToFirst) {
+                     forceNextPinnedMessageId = -forceNextPinnedMessageId;
+                 }
+-                scrollToMessageId(currentPinned, 0, true, 0, true, forceNextPinnedMessageId);
++                scrollToMessageId(currentPinned, desu.inugram.helpers.chat.PinnedReturnHelper.returnId(this), true, 0, true, forceNextPinnedMessageId);
+                 updateMessagesVisiblePart(false);
+             }
+         });
+@@ -12757,7 +12757,7 @@
+         fragment.chatActivityDelegate = new ChatActivityDelegate() {
+             @Override
+             public void openReplyMessage(int mid) {
+-                scrollToMessageId(mid, 0, true, 0, true, 0);
++                scrollToMessageId(mid, desu.inugram.helpers.chat.PinnedReturnHelper.returnId(ChatActivity.this), true, 0, true, 0);
+             }
+ 
+             @Override
+@@ -40236,7 +40236,7 @@
+         private int botForumStartThreadRow = -5;
+ 
+         public int messagesStartRow;
+-        private int messagesEndRow;
++        public int messagesEndRow;
+ 
+         public ArrayList<MessageObject> getMessages() {
+             if (isFrozen) {

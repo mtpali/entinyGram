@@ -12,6 +12,7 @@ import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
+import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
 import org.telegram.ui.ActionBar.Theme
@@ -19,21 +20,21 @@ import org.telegram.ui.Components.FilterTabsView
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor
+import org.telegram.utils.glass.source.GlassSourceColor
 import java.util.HashMap
 
 @SuppressLint("ViewConstructor")
 class FilterTabsPreviewCell(context: Context) : FrameLayout(context), NotificationCenter.NotificationCenterDelegate {
 
     private val filterTabsView: FilterTabsView
-    private val blurSource: BlurredBackgroundSourceColor
+    private val blurSource: GlassSourceColor
     private val idsWithCounters = HashMap<Int, Int>()
     private val counterSeed = Utilities.random.nextInt(40) + 20
 
     init {
         setWillNotDraw(false)
 
-        filterTabsView = FilterTabsView(context, null).apply {
+        filterTabsView = FilterTabsView(context, null, true).apply {
             setPadding(0, AndroidUtilities.dp(7f), 0, AndroidUtilities.dp(7f))
             setColors(
                 Theme.key_actionBarTabLine,
@@ -44,7 +45,7 @@ class FilterTabsPreviewCell(context: Context) : FrameLayout(context), Notificati
             )
         }
 
-        blurSource = BlurredBackgroundSourceColor().apply {
+        blurSource = GlassSourceColor().apply {
             setColor(Theme.getColor(Theme.key_windowBackgroundWhite))
         }
         val factory = BlurredBackgroundDrawableViewFactory(blurSource)
@@ -93,10 +94,8 @@ class FilterTabsPreviewCell(context: Context) : FrameLayout(context), Notificati
 
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean = true
 
-    fun refresh() {
-        (filterTabsView.layoutParams as? FrameLayout.LayoutParams)?.height = AndroidUtilities.dp(50f)
-        filterTabsView.requestLayout()
-        selectInitialTab(updateTabs(false))
+    fun refresh(animated: Boolean = false) {
+        selectInitialTab(updateTabs(animated && isAttachedToWindow && SharedConfig.animationsEnabled()))
         refreshVisuals()
     }
 

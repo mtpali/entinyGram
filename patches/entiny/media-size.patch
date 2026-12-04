@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 39a4946590..a56a3c0e8b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -22784,6 +22784,8 @@
+             }
+         }
+ 
++        if (InuConfig.SHOW_MEDIA_SIZE.getValue()) desu.inugram.helpers.chat.MediaSizeHelper.draw(this, canvas, photoImage);
++
+         if (hasGamePreview) {
+ 
+         } else if (currentMessageObject.isLivePhoto()) {

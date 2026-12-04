@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Thu, 30 Jul 2026 03:08:57 +0400
-Subject: Save uncached documents to Downloads on the first attempt
-
----
- .../telegram/messenger/MediaController.java    | 18 ++++++++++++++++--
- 1 file changed, 16 insertions(+), 2 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-index 0000000..0000000 100644
+index 8da066bcc0..9f9d042bb0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-@@ -5053,6 +5053,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -5667,6 +5667,7 @@
          private AlertDialog progressDialog;
          private ArrayList<MessageObject> messageObjects;
          private HashMap<String, MessageObject> loadingMessageObjects = new HashMap<>();
@@ -19,7 +10,7 @@ index 0000000..0000000 100644
          private float finishedProgress;
          private boolean cancelled;
          private boolean finished;
-@@ -5125,16 +5126,18 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -5739,16 +5740,18 @@
                                  path = file.toString();
                              }
                              File sourceFile = new File(path);
@@ -39,7 +30,7 @@ index 0000000..0000000 100644
                                  FileLog.d("saving file: correcting path from " + path + " to " + (sourceFile == null ? null : sourceFile.getAbsolutePath()));
                              }
                              if (sourceFile != null && sourceFile.exists()) {
-@@ -5198,12 +5201,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -5812,12 +5815,17 @@
                                  }
                                  sourceFile = new File(path);
                              }
@@ -48,9 +39,10 @@ index 0000000..0000000 100644
                                  waitingForFile = new CountDownLatch(1);
                                  addMessageToLoad(message);
                                  waitingForFile.await();
-+                                loadedFile = loadedFiles.remove(FileLoader.getAttachFileName(document));
-                             }
+-                            }
 -                            if (sourceFile.exists()) {
++                                loadedFile = loadedFiles.remove(FileLoader.getAttachFileName(document));
++                            }
 +                            if (!sourceFile.exists()) {
 +                                sourceFile = loadedFile;
 +                            }
@@ -58,7 +50,7 @@ index 0000000..0000000 100644
                                  copyFile(sourceFile, destFile, message.getMimeType());
                                  copiedFiles++;
                              }
-@@ -5237,6 +5245,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -5851,6 +5859,7 @@
                  currentAccount.getNotificationCenter().removeObserver(this, NotificationCenter.fileLoaded);
                  currentAccount.getNotificationCenter().removeObserver(this, NotificationCenter.fileLoadProgressChanged);
                  currentAccount.getNotificationCenter().removeObserver(this, NotificationCenter.fileLoadFailed);
@@ -66,7 +58,7 @@ index 0000000..0000000 100644
              });
          }
  
-@@ -5276,6 +5285,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -5890,6 +5899,8 @@
                      }
                  });
                  waitingForFile.await();
@@ -75,7 +67,7 @@ index 0000000..0000000 100644
              }
              if (cancelled) {
                  return true;
-@@ -5456,6 +5467,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -6070,6 +6081,9 @@
              if (id == NotificationCenter.fileLoaded || id == NotificationCenter.fileLoadFailed) {
                  String fileName = (String) args[0];
                  if (loadingMessageObjects.remove(fileName) != null) {

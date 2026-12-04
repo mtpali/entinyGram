@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index b8fc4bf800..ce6bcecdf2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -14866,7 +14866,7 @@
+ 
+     @Override
+     public void onParentScrollToTop() {
+-        if (desu.inugram.InuConfig.IOS_CHATS_TAB_RETURNS_TO_FIRST_FOLDER.getValue()
++        if (MainTabsHelper.isIos() && desu.inugram.InuConfig.IOS_CHATS_TAB_RETURNS_TO_FIRST_FOLDER.getValue()
+                 && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
+                 && !tabsAnimationInProgress && !filterTabsView.isAnimatingIndicator() && !startedTracking
+                 && !filterTabsView.isFirstTabSelected()

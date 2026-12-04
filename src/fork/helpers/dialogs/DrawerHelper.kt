@@ -10,24 +10,30 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.recyclerview.widget.ItemTouchHelper
+import android.widget.LinearLayout
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import desu.inugram.InuConfig
+import desu.inugram.helpers.InuPrefs
+import desu.inugram.helpers.theme.MonetHelper
 import desu.inugram.helpers.dialogs.DrawerHelper.setupMainFragment
 import desu.inugram.helpers.menu.DialogsMenuConfig
 import desu.inugram.helpers.menu.DialogsMenuHelper
 import desu.inugram.helpers.security.GhostHelper
-import desu.inugram.ui.drawer.DrawerAddCell
+import desu.inugram.ui.drawer.DrawerAccountsView
 import desu.inugram.ui.drawer.DrawerLayoutAdapter
 import desu.inugram.ui.drawer.DrawerProfileCell
+import org.telegram.ui.Components.chat.layouts.ChatActivityFadeView
 import desu.inugram.ui.drawer.DrawerSwipeController
-import desu.inugram.ui.drawer.DrawerUserCell
-import desu.inugram.ui.drawer.SideMenultItemAnimator
 import desu.inugram.ui.settings.InuSettingsActivity
-import desu.inugram.ui.settings.TosSettingsActivity
+import desu.inugram.ui.settings.GhostModeSettingsActivity
+import desu.inugram.ui.drawer.DrawerSwitchCell
+import desu.inugram.ui.drawer.DrawerThemeButton
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
+import org.telegram.messenger.BuildVars
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.DialogObject
 import org.telegram.messenger.FileLoader
@@ -42,12 +48,13 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_stars
 import org.telegram.ui.AccountFrozenAlert
 import org.telegram.ui.ActionBar.AlertDialog
-import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.DrawerLayoutContainer
 import org.telegram.ui.ActionBar.INavigationLayout
 import org.telegram.ui.ActionBar.MenuDrawable
 import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.ActionIntroActivity
 import org.telegram.ui.CallLogActivity
+import org.telegram.ui.ChannelCreateActivity
 import org.telegram.ui.ChatActivity
 import org.telegram.ui.Components.AnimatedEmojiDrawable
 import org.telegram.ui.Components.BulletinFactory
@@ -57,17 +64,15 @@ import org.telegram.ui.Components.RecyclerListView
 import org.telegram.ui.ContactsActivity
 import org.telegram.ui.DialogsActivity
 import org.telegram.ui.GroupCreateActivity
-import org.telegram.ui.IUpdateLayout
 import org.telegram.ui.LaunchActivity
-import org.telegram.ui.LoginActivity
 import org.telegram.ui.MainTabsActivity
 import org.telegram.ui.ProfileActivity
 import org.telegram.ui.ProxyListActivity
 import org.telegram.ui.SelectAnimatedEmojiDialog
 import org.telegram.ui.SettingsActivity
+import org.telegram.ui.ThemeActivity
 import org.telegram.ui.Stars.StarGiftSheet
 import org.telegram.ui.Stars.StarsController
-import org.telegram.ui.UpdateLayoutWrapper
 
 @SuppressLint("StaticFieldLeak")
 object DrawerHelper {
@@ -75,36 +80,20 @@ object DrawerHelper {
     private var adapter: DrawerLayoutAdapter? = null
     private var sideMenu: RecyclerListView? = null
     private var sideMenuContainer: FrameLayout? = null
+    private var accountsView: DrawerAccountsView? = null
+    private var themeButton: DrawerThemeButton? = null
+    private var drawerColumn: LinearLayout? = null
+    private var drawerCard: FrameLayout? = null
+    private var fadeView: ChatActivityFadeView? = null
     private var themeObserver: NotificationCenter.NotificationCenterDelegate? = null
     private var proxyObserver: NotificationCenter.NotificationCenterDelegate? = null
-    private var updateLayout: IUpdateLayout? = null
-    private var updateObserver: NotificationCenter.NotificationCenterDelegate? = null
-    private var updateObserverAccount: Int = -1
     private var menuDrawableRef: MenuDrawable? = null
     private var statusPopup: SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow? = null
 
     @JvmStatic
-    @JvmOverloads
-    fun createMainFragment(args: Bundle? = null): BaseFragment {
-        if (MainTabsHelper.isHidden) return DialogsActivity(args)
-        val main = MainTabsActivity()
-        if (args != null) main.prepareDialogsActivity(args)
-        return main
-    }
-
-    @JvmStatic
     fun setupMainFragment(activity: LaunchActivity, layout: INavigationLayout, dlc: DrawerLayoutContainer) {
-        layout.addFragmentToStack(createMainFragment())
+        layout.addFragmentToStack(MainTabsActivity())
         if (InuConfig.NAVIGATION_DRAWER.value) setup(activity, dlc, layout)
-    }
-
-    @JvmStatic
-    fun addMainFragmentToStack(layout: INavigationLayout, searchQuery: String?) {
-        val main = createMainFragment()
-        val dialogs = if (main is MainTabsActivity) main.prepareDialogsActivity(null) else main as DialogsActivity
-        if (searchQuery != null) dialogs.setInitialSearchString(searchQuery)
-        layout.addFragmentToStack(main, INavigationLayout.FORCE_NOT_ATTACH_VIEW)
-        ensureSetup(layout)
     }
 
     @JvmStatic
@@ -115,15 +104,30 @@ object DrawerHelper {
             setup(dlc.context, dlc, layout)
         } else {
             notifyDataChanged()
-            rebindPerAccountObservers()
             refreshUpdateState()
         }
     }
 
+    @JvmStatic
+    fun teardown(layout: INavigationLayout?) {
+        val dlc = layout?.drawerLayoutContainer ?: return
+        val controller = dlc.inu_drawer ?: return
+        controller.detach()
+        dlc.inu_drawer = null
+        adapter = null
+        sideMenu = null
+        sideMenuContainer = null
+        accountsView = null
+        themeButton = null
+        drawerColumn = null
+        drawerCard = null
+        fadeView = null
+        menuDrawableRef = null
+    }
+
     fun refreshUpdateState() {
         if (!InuConfig.NAVIGATION_DRAWER.value) return
-        updateLayout?.updateAppUpdateViews(UserConfig.selectedAccount, false)
-        sideMenu?.let { applySideMenuBottomPadding(it) }
+        applyInsets()
         refreshMenuButton(false)
     }
 
@@ -134,51 +138,95 @@ object DrawerHelper {
         actionBarLayout: INavigationLayout,
     ) {
         val sm = object : RecyclerListView(context) {
-            override fun findChildViewUnder(x: Float, y: Float): View? {
-                for (i in 0 until childCount) {
-                    val child = getChildAt(i)
-                    if (child is DrawerProfileCell &&
-                        x >= child.left && x <= child.right &&
-                        y >= child.top && y <= child.bottom
-                    ) {
-                        return child
-                    }
-                }
-                return super.findChildViewUnder(x, y)
+            // the account block handles its own touches; selecting it as a row presses every account inside
+            override fun allowSelectChildAtPosition(child: View) = child !is DrawerAccountsView
+        }
+        val accountsAtBottom = InuConfig.DRAWER_BOTTOM_ACCOUNTS.value
+        val floating = isFloating
+        sm.layoutManager = LinearLayoutManager(context).apply {
+            reverseLayout = accountsAtBottom && InuConfig.DRAWER_ITEMS_AT_BOTTOM.value
+        }
+        val accounts = DrawerAccountsView(context, drawerLayoutContainer)
+        accountsView = accounts
+        val newAdapter = DrawerLayoutAdapter(context, if (accountsAtBottom) null else accounts) { itemId, switchView, checked ->
+            when (itemId) {
+                ITEM_NIGHT_MODE -> toggleNightMode(switchView, drawerLayoutContainer)
+                ITEM_GHOST -> applyGhostEnabled(checked)
+                else -> applyProxyEnabled(checked)
             }
         }
-        sm.layoutManager = LinearLayoutManager(context)
-        val itemAnimator = SideMenultItemAnimator(sm)
-        val newAdapter = DrawerLayoutAdapter(
-            context,
-            itemAnimator,
-            drawerLayoutContainer,
-            ::applyProxyEnabled,
-            ::applyGhostEnabled,
-        )
         adapter = newAdapter
         sideMenu = sm
-        sm.setItemAnimator(itemAnimator)
         sm.adapter = newAdapter
+        // the header is a single view instance, so it can't get a second holder for a change animation
+        (sm.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         sm.setVerticalScrollBarEnabled(false)
         sm.clipToPadding = false
+        sm.setPadding(dp(12f), 0, dp(12f), 0)
+        sm.setSelectorRadius(dp(24f))
+        if (accountsAtBottom) {
+            sm.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateBottomFade()
+            })
+        }
         applySideMenuColors(sm)
 
         sm.setOnItemClickListener { view, position ->
             handleItemClick(position, view, drawerLayoutContainer, actionBarLayout, newAdapter)
         }
 
-        attachAccountReorder(sm, newAdapter)
+        // sized by the list alone: the fade takes all the height it is offered, which would stretch the floating card
+        val menuFrame = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                measureChild(sm, widthMeasureSpec, heightMeasureSpec)
+                val width = resolveSize(sm.measuredWidth, widthMeasureSpec)
+                val height = resolveSize(sm.measuredHeight, heightMeasureSpec)
+                setMeasuredDimension(width, height)
+                for (i in 0 until childCount) {
+                    val child = getChildAt(i)
+                    child.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+                }
+            }
+        }
+        menuFrame.addView(sm, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val fade = ChatActivityFadeView(context)
+        fade.setupColorKey(Theme.key_chats_menuBackground)
+        fade.setFadeHeightTop(dp(24f))
+        fadeView = fade
+        menuFrame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val column = LinearLayout(context)
+        column.orientation = LinearLayout.VERTICAL
+        column.addView(menuFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (accountsAtBottom) {
+            column.addView(accounts, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        drawerColumn = column
 
         val container = FrameLayout(context)
         sideMenuContainer = container
-        container.setBackgroundColor(Theme.getColor(Theme.key_chats_menuBackground))
-        container.addView(
-            sm, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        )
+        val card = if (floating) FrameLayout(context) else null
+        drawerCard = card
+        if (card != null) {
+            card.clipToOutline = true
+            card.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            container.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+            container.setOnClickListener { drawerLayoutContainer.inu_drawer?.closeDrawer(false) }
+        } else {
+            container.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        applyDrawerBackground()
+        if (!accountsAtBottom) {
+            val buttonSize = dp(DrawerThemeButton.SIZE_DP.toFloat())
+            val button = DrawerThemeButton(context, drawerLayoutContainer)
+            themeButton = button
+            container.addView(button, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.LEFT or Gravity.BOTTOM))
+        }
+        applyInsets()
+        container.setOnApplyWindowInsetsListener { _, insets ->
+            applyInsets()
+            insets
+        }
 
         val width = minOf(
             dp(320f),
@@ -188,135 +236,25 @@ object DrawerHelper {
         val lp = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT)
         val controller = DrawerSwipeController(drawerLayoutContainer)
         drawerLayoutContainer.inu_drawer = controller
-        controller.setDrawerLayout(container, sm, lp)
+        controller.setDrawerLayout(container, column, lp, floating)
         controller.setAllowOpenDrawer(true, false)
 
         installThemeObserver()
         installProxyObserver()
-        installUpdateLayout(context as? Activity, container, sm)
     }
 
-    private fun attachAccountReorder(sm: RecyclerListView, adapter: DrawerLayoutAdapter) {
-        val callback = object : ItemTouchHelper.Callback() {
-            override fun isLongPressDragEnabled() = true
+    private val isFloating: Boolean
+        get() = InuConfig.DRAWER_BOTTOM_ACCOUNTS.value && InuConfig.DRAWER_ITEMS_AT_BOTTOM.value && InuConfig.DRAWER_FLOATING.value
 
-            override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int {
-                val dirs = if (vh.itemView is DrawerUserCell) ItemTouchHelper.UP or ItemTouchHelper.DOWN else 0
-                return makeMovementFlags(dirs, 0)
-            }
-
-            override fun onMove(rv: RecyclerView, source: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                if (target.itemView !is DrawerUserCell) return false
-                return adapter.swapAccounts(source.adapterPosition, target.adapterPosition)
-            }
-
-            override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
-
-            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
-                super.onSelectedChanged(vh, actionState)
-                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
-                    sm.cancelClickRunnables(false)
-                    vh?.itemView?.isPressed = true
-                }
-            }
-
-            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
-                super.clearView(rv, vh)
-                vh.itemView.isPressed = false
-                AccountOrderHelper.setVisibleOrder(adapter.accountNumbers)
-            }
+    private fun applyDrawerBackground() {
+        val color = Theme.getColor(Theme.key_chats_menuBackground)
+        val card = drawerCard
+        if (card == null) {
+            sideMenuContainer?.setBackgroundColor(color)
+        } else {
+            sideMenuContainer?.background = null
+            card.background = Theme.createRoundRectDrawable(dp(FLOATING_CORNER_RADIUS_DP), color)
         }
-        ItemTouchHelper(callback).attachToRecyclerView(sm)
-    }
-
-    private fun installUpdateLayout(
-        activity: Activity?,
-        container: FrameLayout,
-        sm: RecyclerListView,
-    ) {
-        if (activity == null) return
-        val wrapper = UpdateLayoutWrapper(activity)
-        container.addView(
-            wrapper,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ),
-        )
-        // entiny: re-propagate padding on every inset dispatch because the child row is added later by createUpdateUI
-        wrapper.setOnApplyWindowInsetsListener { v, insets ->
-            v.setPadding(0, 0, 0, insets.systemWindowInsetBottom)
-            v.requestLayout()
-            insets
-        }
-        wrapper.setPadding(0, 0, 0, AndroidUtilities.navigationBarHeight)
-
-        val ul = ApplicationLoader.applicationLoaderInstance
-            ?.takeUpdateLayout(activity, wrapper) ?: return
-        updateLayout = ul
-        applySideMenuBottomPadding(sm)
-        ul.updateAppUpdateViews(UserConfig.selectedAccount, false)
-
-        if (updateObserver == null) {
-            val obs = NotificationCenter.NotificationCenterDelegate { id, _, args ->
-                val current = updateLayout ?: return@NotificationCenterDelegate
-                when (id) {
-                    NotificationCenter.appUpdateAvailable -> {
-                        val animated = args.getOrNull(0) as? Boolean ?: true
-                        current.updateAppUpdateViews(UserConfig.selectedAccount, animated)
-                        sideMenu?.let { applySideMenuBottomPadding(it) }
-                        refreshMenuButton(animated)
-                    }
-
-                    NotificationCenter.appUpdateLoading -> {
-                        current.updateFileProgress(null)
-                        current.updateAppUpdateViews(UserConfig.selectedAccount, true)
-                        refreshMenuButton(true)
-                    }
-
-                    NotificationCenter.fileLoadProgressChanged -> {
-                        val doc = SharedConfig.pendingAppUpdate?.document ?: return@NotificationCenterDelegate
-                        val name = args.getOrNull(0) as? String ?: return@NotificationCenterDelegate
-                        if (name != FileLoader.getAttachFileName(doc)) return@NotificationCenterDelegate
-                        current.updateFileProgress(args)
-                        refreshMenuButton(true)
-                    }
-
-                    NotificationCenter.fileLoaded, NotificationCenter.fileLoadFailed -> {
-                        val name = args.getOrNull(0) as? String ?: return@NotificationCenterDelegate
-                        val doc = SharedConfig.pendingAppUpdate?.document ?: return@NotificationCenterDelegate
-                        if (name == FileLoader.getAttachFileName(doc)) {
-                            current.updateAppUpdateViews(UserConfig.selectedAccount, true)
-                            refreshMenuButton(true)
-                        }
-                    }
-                }
-            }
-            updateObserver = obs
-            val global = NotificationCenter.getGlobalInstance()
-            global.addObserver(obs, NotificationCenter.appUpdateAvailable)
-            global.addObserver(obs, NotificationCenter.appUpdateLoading)
-        }
-        rebindPerAccountObservers()
-        refreshMenuButton(false)
-    }
-
-    private fun rebindPerAccountObservers() {
-        val obs = updateObserver ?: return
-        val newAccount = UserConfig.selectedAccount
-        if (updateObserverAccount == newAccount) return
-        if (updateObserverAccount != -1) {
-            val prev = NotificationCenter.getInstance(updateObserverAccount)
-            prev.removeObserver(obs, NotificationCenter.fileLoadProgressChanged)
-            prev.removeObserver(obs, NotificationCenter.fileLoaded)
-            prev.removeObserver(obs, NotificationCenter.fileLoadFailed)
-        }
-        updateObserverAccount = newAccount
-        val acct = NotificationCenter.getInstance(newAccount)
-        acct.addObserver(obs, NotificationCenter.fileLoadProgressChanged)
-        acct.addObserver(obs, NotificationCenter.fileLoaded)
-        acct.addObserver(obs, NotificationCenter.fileLoadFailed)
     }
 
     @JvmStatic
@@ -333,18 +271,59 @@ object DrawerHelper {
         refreshMenuButton(null, animated)
     }
 
-    private fun applySideMenuBottomPadding(sm: RecyclerListView) {
-        val extra = if (SharedConfig.isAppUpdateAvailable()) {
-            dp(44f) + AndroidUtilities.navigationBarHeight
-        } else 0
-        sm.setPadding(sm.paddingLeft, sm.paddingTop, sm.paddingRight, extra)
+    private fun updateBottomFade() {
+        val list = sideMenu ?: return
+        fadeView?.setFadeZoneBottom(if (list.canScrollVertically(1)) dp(BOTTOM_ACCOUNTS_FADE_DP) else 0)
     }
+
+    private fun applyInsets() {
+        val updateBanner = if (SharedConfig.isAppUpdateAvailable()) dp(UPDATE_BANNER_HEIGHT_DP) else 0
+        val statusBar = AndroidUtilities.statusBarHeight
+        if (drawerCard != null) {
+            val gap = dp(FLOATING_GAP_DP)
+            val topPadding = dp(FLOATING_TOP_PADDING_DP)
+            val bottomFade = dp(BOTTOM_ACCOUNTS_FADE_DP)
+            sideMenuContainer?.setPadding(gap, statusBar + gap, 0, AndroidUtilities.navigationBarHeight + gap)
+            sideMenu?.let { it.setPadding(it.paddingLeft, topPadding, it.paddingRight, 0) }
+            fadeView?.setFadeHeightTop(topPadding)
+            fadeView?.setFadeZoneTop(topPadding)
+            fadeView?.setFadeHeightBottom(bottomFade)
+            updateBottomFade()
+            drawerColumn?.setPadding(0, 0, 0, dp(FLOATING_BOTTOM_PADDING_DP) + updateBanner)
+            return
+        }
+        val bottomInset = AndroidUtilities.navigationBarHeight + updateBanner
+        val accountsAtBottom = InuConfig.DRAWER_BOTTOM_ACCOUNTS.value
+        fadeView?.setFadeZoneTop(statusBar)
+        val buttonMargin = dp(THEME_BUTTON_MARGIN_DP)
+        themeButton?.let { button ->
+            val lp = button.layoutParams as FrameLayout.LayoutParams
+            lp.leftMargin = buttonMargin
+            lp.bottomMargin = bottomInset + buttonMargin
+            button.layoutParams = lp
+        }
+        val bottomFade = if (accountsAtBottom) dp(BOTTOM_ACCOUNTS_FADE_DP) else bottomInset + dp(DrawerThemeButton.SIZE_DP.toFloat()) + buttonMargin * 2
+        fadeView?.inu_setFadeHeightBottom(bottomFade, !accountsAtBottom)
+        if (accountsAtBottom) updateBottomFade() else fadeView?.setFadeZoneBottom(bottomFade)
+        sideMenu?.let {
+            it.setPadding(it.paddingLeft, if (accountsAtBottom) statusBar + dp(8f) else statusBar, it.paddingRight, if (accountsAtBottom) 0 else bottomFade)
+        }
+        drawerColumn?.setPadding(0, 0, 0, if (accountsAtBottom) bottomInset else 0)
+    }
+
+    /** Tint for drawer surfaces that sit on the menu background (current account, theme button). */
+    @JvmStatic
+    fun getTonalColor(): Int = ColorUtils.blendARGB(
+        Theme.getColor(Theme.key_chats_menuBackground),
+        Theme.getColor(Theme.key_chats_menuItemText),
+        0.08f,
+    )
 
     private fun applySideMenuColors(sm: RecyclerListView) {
         val bg = Theme.getColor(Theme.key_chats_menuBackground)
         sm.setBackgroundColor(bg)
         sm.setGlowColor(bg)
-        sm.setListSelectorColor(Theme.getColor(Theme.key_listSelector))
+        sm.setSelectorDrawableColor(Theme.getColor(Theme.key_listSelector))
     }
 
     private fun installThemeObserver() {
@@ -368,6 +347,59 @@ object DrawerHelper {
         }
         proxyObserver = obs
         NotificationCenter.getGlobalInstance().addObserver(obs, NotificationCenter.proxySettingsChanged)
+    }
+
+    fun toggleNightMode(source: View, drawerLayoutContainer: DrawerLayoutContainer, themeButton: DrawerThemeButton? = null) {
+        if (DialogsActivity.switchingTheme) {
+            adapter?.notifyDataSetChanged()
+            return
+        }
+        DialogsActivity.switchingTheme = true
+        val (target, toDark) = pickToggleTheme()
+        val post = {
+            val pos = IntArray(2)
+            source.getLocationInWindow(pos)
+            pos[0] += source.measuredWidth / 2
+            pos[1] += source.measuredHeight / 2
+            NotificationCenter.getGlobalInstance().postNotificationName(
+                NotificationCenter.needSetDayNightTheme, target, false, pos, -1, toDark, themeButton,
+            )
+        }
+        if (themeButton != null) themeButton.playSwitch(toDark, post) else post()
+        val nav = drawerLayoutContainer.parentActionBarLayout
+        Theme.turnOffAutoNight(nav?.lastFragment?.let { BulletinFactory.of(it) }) {
+            drawerLayoutContainer.inu_drawer?.closeDrawer(false)
+            nav.presentFragment(ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT))
+        }
+    }
+
+    private fun pickToggleTheme(): Pair<Theme.ThemeInfo?, Boolean> {
+        val preferences = InuPrefs.of("themeconfig")
+        if (MonetHelper.isMonetActive()) {
+            val result = MonetHelper.getToggleTheme()
+            val toDark = result?.toDark ?: !Theme.isCurrentThemeDark()
+            val target = result?.themeInfo ?: if (toDark) {
+                Theme.getTheme("Monet Dark") ?: Theme.getTheme("Dark Blue")
+            } else {
+                Theme.getTheme("Monet Light") ?: Theme.getTheme("Blue")
+            }
+            preferences.edit().putString(if (toDark) "lastDarkTheme" else "lastDayTheme", target.key).apply()
+            return target to toDark
+        }
+        var dayThemeName = preferences.getString("lastDayTheme", "Blue")!!
+        if (Theme.getTheme(dayThemeName)?.isDark != false || dayThemeName.startsWith("Monet")) dayThemeName = "Blue"
+        var nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue")!!
+        if (Theme.getTheme(nightThemeName)?.isDark != true || nightThemeName.startsWith("Monet")) nightThemeName = "Dark Blue"
+        val activeTheme = Theme.getActiveTheme()
+        if (dayThemeName == nightThemeName) {
+            if (activeTheme.isDark || dayThemeName == "Dark Blue" || dayThemeName == "Night") {
+                dayThemeName = "Blue"
+            } else {
+                nightThemeName = "Dark Blue"
+            }
+        }
+        val toDark = dayThemeName == activeTheme.key
+        return Theme.getTheme(if (toDark) nightThemeName else dayThemeName) to toDark
     }
 
     private fun applyProxyEnabled(enabled: Boolean) {
@@ -397,12 +429,18 @@ object DrawerHelper {
         }
     }
 
+    // entiny: rebuilds only the drawer rows so no fragment views get recreated
+    fun reloadItems() = refreshTheme()
+
     private fun refreshTheme() {
-        sideMenuContainer?.setBackgroundColor(Theme.getColor(Theme.key_chats_menuBackground))
+        applyDrawerBackground()
         sideMenu?.let { applySideMenuColors(it) }
         adapter?.notifyDataSetChanged()
+        accountsView?.refresh()
         // entiny: sync sunDrawable frame on theme change because static drawable persists across rebinding
-        adapter?.profileCell?.updateSunDrawable(Theme.isCurrentThemeDark())
+        themeButton?.updateSunDrawable(Theme.isCurrentThemeDark())
+        themeButton?.updateColors()
+        fadeView?.updateColors()
     }
 
     fun dismissStatusPopup() {
@@ -418,7 +456,15 @@ object DrawerHelper {
         val scrimDrawable = cell.status
         scrimDrawable.play()
         cell.getEmojiStatusLocation(AndroidUtilities.rectTmp2)
-        val yoff = -(cell.height - AndroidUtilities.rectTmp2.centerY()) - dp(16f)
+        val upwards = InuConfig.DRAWER_BOTTOM_ACCOUNTS.value
+        val yoff = if (upwards) {
+            // SelectAnimatedEmojiDialog's own max height
+            val popupHeight = minOf(dp(410f - 16 - 64), (AndroidUtilities.displaySize.y * .75f).toInt())
+            // the dialog draws its emoji copy topPaddingDp / 2 above its bottom edge
+            AndroidUtilities.rectTmp2.centerY() + dp(12f) - popupHeight - cell.height
+        } else {
+            -(cell.height - AndroidUtilities.rectTmp2.centerY()) - dp(16f)
+        }
         var xoff = AndroidUtilities.rectTmp2.centerX()
         (cell.context as? Activity)?.window?.decorView?.rootWindowInsets?.let {
             xoff -= it.stableInsetLeft
@@ -428,8 +474,10 @@ object DrawerHelper {
             cell.context,
             true,
             xoff,
-            SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS,
+            if (upwards) SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS_TOP else SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS,
+            true,
             null,
+            if (upwards) 24 else 16,
         ) {
             override fun onSettings() {
                 drawerLayoutContainer.inu_drawer?.closeDrawer(false)
@@ -525,26 +573,6 @@ object DrawerHelper {
         val account = UserConfig.selectedAccount
         val close = { drawerLayoutContainer.inu_drawer?.closeDrawer(false) }
 
-        if (position == 0) {
-            return
-        }
-
-        if (view is DrawerUserCell) {
-            LaunchActivity.instance?.switchToAccount(view.accountNumber, true)
-            close()
-            return
-        }
-
-        if (view is DrawerAddCell) {
-            val availableAccount = (UserConfig.MAX_ACCOUNT_COUNT - 1 downTo 0)
-                .firstOrNull { !UserConfig.getInstance(it).isClientActivated }
-            if (availableAccount != null) {
-                nav.presentFragment(LoginActivity(availableAccount))
-                close()
-            }
-            return
-        }
-
         adapter.getAttachMenuBot(position)?.let { bot ->
             val activity = LaunchActivity.instance ?: return
             LaunchActivity.showAttachMenuBot(activity, account, bot, null, true)
@@ -553,6 +581,8 @@ object DrawerHelper {
         }
 
         val itemId = adapter.getId(position)
+        // RecyclerListView reports clicks on rows its adapter marks disabled too (header, dividers)
+        if (itemId == -1) return
 
         when (itemId) {
             ITEM_MY_PROFILE -> {
@@ -568,7 +598,19 @@ object DrawerHelper {
                 }
             }
 
+            ITEM_NEW_CHANNEL -> {
+                // mirrors the "New Channel" row in ContactsActivity
+                if (MessagesController.getInstance(account).isFrozen) {
+                    AccountFrozenAlert.show(account)
+                } else {
+                    val preferences = MessagesController.getGlobalMainSettings()
+                    nav.presentFragment(ChannelCreateActivity(Bundle().apply { putInt("step", 0) }))
+                    close()
+                }
+            }
+
             ITEM_NEW_MESSAGE -> {
+                // swapped in for New Group when the FAB has no New Message action
                 val top = nav.lastFragment
                 val dialogs = if (top is MainTabsActivity) top.currentVisibleFragment else top
                 (dialogs as? DialogsActivity)?.openWriteContacts()
@@ -612,10 +654,13 @@ object DrawerHelper {
                 close()
             }
 
+
             DrawerLayoutAdapter.ITEM_RESTART_APP -> {
                 close()
-                LaunchActivity.instance?.let { confirmRestartApp(it, null) }
+                LaunchActivity.instance?.let { desu.inugram.helpers.InuUtils.restartApp(it) }
             }
+
+            ITEM_NIGHT_MODE -> (view as? DrawerSwitchCell)?.toggle()
 
             ITEM_PROXY -> {
                 nav.presentFragment(ProxyListActivity())
@@ -623,12 +668,17 @@ object DrawerHelper {
             }
 
             ITEM_GHOST -> {
-                nav.presentFragment(TosSettingsActivity())
+                nav.presentFragment(GhostModeSettingsActivity())
                 close()
             }
 
             ITEM_FEED -> {
-                nav.presentFragment(desu.inugram.ui.feed.FeedActivity())
+                nav.presentFragment(desu.inugram.ui.feed.FeedActivity.openFeed())
+                close()
+            }
+
+            DrawerLayoutAdapter.ITEM_BOOKMARKS -> {
+                if (InuConfig.BOOKMARKS_ENABLED.value) nav.presentFragment(desu.inugram.ui.BookmarksManagerActivity())
                 close()
             }
 
@@ -651,6 +701,15 @@ object DrawerHelper {
         drawerLayoutContainer.inu_drawer?.closeDrawer(false)
     }
 
+    private const val THEME_BUTTON_MARGIN_DP = 16f
+    private const val UPDATE_BANNER_HEIGHT_DP = 44f
+    private const val FLOATING_GAP_DP = 8f
+    private const val FLOATING_CORNER_RADIUS_DP = 28f
+    private const val FLOATING_TOP_PADDING_DP = 16f
+    // the bottom switcher's divider brings its own top padding, so the list ends flush and only fades over the last row's blank edge
+    private const val BOTTOM_ACCOUNTS_FADE_DP = 8f
+    // the account switcher's side padding is 12, the card's round corners make an equal gap below look smaller
+    private const val FLOATING_BOTTOM_PADDING_DP = 14f
     private const val ITEM_MY_PROFILE = 16
     private const val ITEM_NEW_GROUP = 2
     private const val ITEM_NEW_MESSAGE = 17
@@ -659,13 +718,16 @@ object DrawerHelper {
     private const val ITEM_SAVED_MESSAGES = 11
     private const val ITEM_SETTINGS = 8
     private const val ITEM_PROXY = DrawerLayoutAdapter.ITEM_PROXY
+    private const val ITEM_NIGHT_MODE = DrawerLayoutAdapter.ITEM_NIGHT_MODE
     private const val ITEM_ARCHIVE = DrawerLayoutAdapter.ITEM_ARCHIVE
     private const val ITEM_GHOST = DrawerLayoutAdapter.ITEM_GHOST
     private const val ITEM_FEED = DrawerLayoutAdapter.ITEM_FEED
+    private const val ITEM_NEW_CHANNEL = DrawerLayoutAdapter.ITEM_NEW_CHANNEL
 
     @JvmStatic
     fun notifyDataChanged() {
         adapter?.notifyDataSetChanged()
+        accountsView?.refresh()
     }
 
 
@@ -702,11 +764,16 @@ object DrawerHelper {
                         RecentChatsHelper.show(instance, instance.getActionBar())
                     }
                 }
-                DialogsMenuConfig.Item.CLEAR_CACHE -> io.add(R.drawable.inu_tabler_trash_x, getString(R.string.InuClearCache)) {
+                DialogsMenuConfig.Item.BOOKMARKS -> if (entry.item.isFeatureOn) {
+                    io.add(R.drawable.msg_fave, getString(R.string.InuBookmarks)) {
+                        if (InuConfig.BOOKMARKS_ENABLED.value) instance.presentFragment(desu.inugram.ui.BookmarksManagerActivity())
+                    }
+                }
+                DialogsMenuConfig.Item.CLEAR_CACHE -> io.add(R.drawable.entiny_trash, getString(R.string.InuClearCache)) {
                     showClearCacheOptions(instance)
                 }
                 DialogsMenuConfig.Item.FEED -> io.add(R.drawable.msg_channel, getString(R.string.InuFeed)) {
-                    instance.presentFragment(desu.inugram.ui.feed.FeedActivity())
+                    instance.presentFragment(desu.inugram.ui.feed.FeedActivity.openFeed())
                 }
                 DialogsMenuConfig.Item.GHOST_MODE -> {
                     val isGhostOn = GhostHelper.isGhostActive()
@@ -717,7 +784,7 @@ object DrawerHelper {
                     }
                 }
                 DialogsMenuConfig.Item.RESTART_APP -> io.add(R.drawable.msg_retry, getString(R.string.InuRestartApp)) {
-                    instance.parentActivity?.let { confirmRestartApp(it, instance.getResourceProvider()) }
+                    instance.parentActivity?.let { desu.inugram.helpers.InuUtils.restartApp(it) }
                 }
                 DialogsMenuConfig.Item.SETTINGS -> if (bottomTabsHidden) io.add(R.drawable.msg_settings_old, getString(R.string.Settings)) {
                     instance.presentFragment(SettingsActivity())
@@ -730,23 +797,12 @@ object DrawerHelper {
     }
 
 
-    private fun confirmRestartApp(activity: Activity, resourceProvider: Theme.ResourcesProvider?) {
-        AlertDialog.Builder(activity, resourceProvider)
-            .setTitle(getString(R.string.InuRestartApp))
-            .setMessage(getString(R.string.InuRestartAppAlert))
-            .setPositiveButton(getString(R.string.InuRestartApp)) { _, _ ->
-                desu.inugram.helpers.InuUtils.restartApp(activity)
-            }
-            .setNegativeButton(getString(R.string.Cancel), null)
-            .show()
-    }
-
     private fun showClearCacheOptions(instance: DialogsActivity) {
         ItemOptions.makeOptions(instance, instance.getActionBar())
             .add(R.drawable.msg_filled_storageusage, getString(R.string.StorageUsage)) {
                 instance.presentFragment(org.telegram.ui.CacheControlActivity())
             }
-            .add(R.drawable.inu_tabler_trash_x, getString(R.string.InuClearDeletedCache)) {
+            .add(R.drawable.entiny_trash, getString(R.string.InuClearDeletedCache)) {
                 confirmClearDeletedMessagesCache(instance)
             }
             .show()
@@ -759,7 +815,7 @@ object DrawerHelper {
             .setMessage(getString(R.string.InuClearDeletedCacheAlert))
             .setPositiveButton(getString(R.string.ClearButton).uppercase()) { _, _ ->
                 val account = instance.currentAccount
-                desu.inugram.helpers.chat.SavedMessagesHelper.clearCache(account, null) {
+                desu.inugram.helpers.archive.ArchiveCache.clearCache(account, null) {
                     BulletinFactory.of(instance)
                         .createSimpleBulletin(R.raw.ic_delete, getString(R.string.InuClearDeletedCacheDone))
                         .show()

@@ -1,0 +1,271 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 2981948daa..8ddd817e31 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -29503,6 +29503,9 @@
+     }
+ 
+     private void checkGroupEmojiPackHint() {
++        if (desu.inugram.InuConfig.HIDE_GROUP_STICKER_PACK.getValue()) {
++            return;
++        }
+         if (groupEmojiPackHint == null && ChatObject.isMegagroup(currentChat)) {
+             final TLRPC.ChatFull chatFull = getMessagesController().getChatFull(currentChat.id);
+             if (chatFull == null || chatActivityEnterView == null || getContext() == null) {
+@@ -30169,6 +30172,10 @@
+ 
+         bottomOverlayChatText.setTextColorKey(accentTextButton ? (NonIslandHelper.chatElements() ? Theme.key_featuredStickers_addButton : Theme.key_featuredStickers_buttonText) : Theme.key_glass_defaultText);
+ 
++        if (desu.inugram.InuConfig.HIDE_PROFILE_GIFT_BUTTON.getValue()) {
++            showGiftButton = false;
++        }
++
+         bottomChannelButtonsLayout.setCenterAccentBackground(accentTextButton && !NonIslandHelper.chatElements(), animated);
+         bottomChannelButtonsLayout.updateWrappingVisible(animated);
+         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_SEARCH, showSearchButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, animated);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index 4c0222b4d5..493f990528 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -15803,6 +15803,15 @@
+     }
+ 
+     public void updateGiftButton(boolean animated) {
++        if (desu.inugram.InuConfig.HIDE_GIFT_BUTTON_INPUT.getValue()) {
++            if (birthdayHint != null) {
++                birthdayHint.hide();
++            }
++            if (giftButton != null) {
++                AndroidUtilities.updateViewVisibilityAnimated(giftButton, false, 1f, true, animated);
++            }
++            return;
++        }
+ 
+         final TLRPC.UserFull userInfo = getParentFragment() == null ? null : getParentFragment().getCurrentUserInfo();
+         final TLRPC.UserFull myUserInfo = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+index 0b78efe6f5..5a76218d71 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+@@ -985,6 +985,7 @@
+             rightDrawableIsScamOrVerified = false;
+             rightDrawable2ContentDescription = null;
+         }
++        premium = premium && !desu.inugram.InuConfig.HIDE_PREMIUM_BADGE.getValue();
+         if (premium || DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
+             if (titleTextView.getRightDrawable() instanceof AnimatedEmojiDrawable.WrapSizeDrawable &&
+                 ((AnimatedEmojiDrawable.WrapSizeDrawable) titleTextView.getRightDrawable()).getDrawable() instanceof AnimatedEmojiDrawable) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index eaaf06fe53..8ca1639f7f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -5687,6 +5687,7 @@
+         checkPhotoDescriptionAlpha();
+         avatarContainer2.addView(animatedStatusView);
+ 
++        if (!desu.inugram.InuConfig.HIDE_STARS_RATING.getValue()) {
+         ratingView = new StarRatingView(context);
+         ratingView.setLayoutParams(LayoutHelper.createFrame(32, 32, Gravity.LEFT, 109 - 6, -2, 0, 0));
+         ratingView.setResourcesProvider(resourcesProvider);
+@@ -5701,6 +5702,7 @@
+         }
+ 
+         avatarContainer2.addView(ratingView);
++        }
+ 
+         storyView = new ProfileStoriesView(context, currentAccount, getDialogId(), isTopic, avatarContainer, avatarImage, resourcesProvider) {
+             @Override
+@@ -5733,8 +5735,10 @@
+             avatarImage.setHasStories(needInsetForStories());
+         }
+         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++        if (!desu.inugram.InuConfig.HIDE_GIFTS_AROUND_AVATAR.getValue()) {
+         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
+         avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++        }
+         updateProfileData(true);
+ 
+         writeButton = new RLottieImageView(context);
+@@ -9621,9 +9625,9 @@
+                 }
+                 if (chatId != 0) {
+                     boolean gift = !getMessagesController().premiumPurchaseBlocked() && chatInfo != null && chatInfo.stargifts_available;
+-                    otherItem.setSubItemShown(gift_premium, gift);
++                    otherItem.setSubItemShown(gift_premium, gift && !desu.inugram.InuConfig.HIDE_PROFILE_MENU_SEND_GIFT.getValue());
+                     if (actionsView != null) {
+-                        actionsView.set(ProfileActionsView.KEY_GIFT, gift && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue());
++                        actionsView.set(ProfileActionsView.KEY_GIFT, gift && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue() && !desu.inugram.InuConfig.HIDE_PROFILE_GIFT_BUTTON.getValue());
+                     }
+                 }
+             }
+@@ -10054,6 +10058,7 @@
+         }
+ 
+         updateProfileData(true);
++        createActionBarMenu(false); // inu: pick up hide-story/gift/live-actions-button toggles changed while paused
+         fixLayout();
+         if (nameTextView != null) {
+             setParentActivityTitle(nameTextView.getText());
+@@ -10927,9 +10932,9 @@
+         inu_fetchLinkedChannelMessage();
+         if (chatId != 0) {
+             boolean gift = !getMessagesController().premiumPurchaseBlocked() && chatInfo != null && chatInfo.stargifts_available;
+-            otherItem.setSubItemShown(gift_premium, gift);
++            otherItem.setSubItemShown(gift_premium, gift && !desu.inugram.InuConfig.HIDE_PROFILE_MENU_SEND_GIFT.getValue());
+             if (actionsView != null) {
+-                actionsView.set(ProfileActionsView.KEY_GIFT, gift && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue());
++                actionsView.set(ProfileActionsView.KEY_GIFT, gift && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue() && !desu.inugram.InuConfig.HIDE_PROFILE_GIFT_BUTTON.getValue());
+             }
+         }
+     }
+@@ -11766,6 +11771,9 @@
+     }
+ 
+     private Drawable getPremiumCrossfadeDrawable() {
++        if (desu.inugram.InuConfig.HIDE_PREMIUM_BADGE.getValue()) {
++            return null;
++        }
+         if (premiumCrossfadeDrawable == null) {
+             premiumStarDrawable = ContextCompat.getDrawable(getParentActivity(), R.drawable.msg_premium_liststar).mutate();
+             premiumStarDrawable.setColorFilter(dontApplyPeerColor(getThemedColor(Theme.key_profile_verifiedBackground)), PorterDuff.Mode.MULTIPLY);
+@@ -11960,7 +11968,8 @@
+                 photoBig = user.photo.photo_big;
+             }
+             avatarDrawable.setInfo(currentAccount, user);
+-            final TLRPC.EmojiStatus emojiStatus = getMessagesController().isSuspiciousPeer(user.id) ? null : user.emoji_status;
++            final TLRPC.EmojiStatus emojiStatus = getMessagesController().isSuspiciousPeer(user.id) || desu.inugram.InuConfig.HIDE_COLLECTIBLE_STATUS.getValue() ? null : user.emoji_status;
++
+ 
+             final MessagesController.PeerColor wasPeerColor = peerColor;
+             peerColor = MessagesController.PeerColor.fromCollectible(emojiStatus);
+@@ -11969,11 +11978,14 @@
+                 final MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
+                 peerColor = peerColors == null ? null : peerColors.getColor(colorId);
+             }
++            if (desu.inugram.InuConfig.HIDE_PROFILE_COLORFUL_BACKGROUND.getValue()) {
++                peerColor = null;
++            }
+             if (wasPeerColor != peerColor) {
+                 updatedPeerColor();
+             }
+             if (topView != null) {
+-                topView.setBackgroundEmojiId(emojiStatus instanceof TLRPC.TL_emojiStatusCollectible ? ((TLRPC.TL_emojiStatusCollectible) emojiStatus).pattern_document_id : UserObject.getOnlyProfileEmojiId(user), emojiStatus instanceof TLRPC.TL_emojiStatusCollectible, true);
++                topView.setBackgroundEmojiId(desu.inugram.InuConfig.HIDE_PROFILE_ICONS.getValue() ? 0 : emojiStatus instanceof TLRPC.TL_emojiStatusCollectible ? ((TLRPC.TL_emojiStatusCollectible) emojiStatus).pattern_document_id : UserObject.getOnlyProfileEmojiId(user), emojiStatus instanceof TLRPC.TL_emojiStatusCollectible, true);
+             }
+             if (ratingView != null) {
+                 ratingView.updateColors(peerColor);
+@@ -12102,7 +12114,7 @@
+                     rightIconIsStatus = true;
+                     nameTextView.setRightDrawable(getEmojiStatusDrawable(emojiStatus, true, !ProfileHelper.reduceMotion()));
+                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
+-                } else if (getMessagesController().isPremiumUser(user)) {
++                } else if (getMessagesController().isPremiumUser(user) && !desu.inugram.InuConfig.HIDE_PREMIUM_BADGE.getValue()) {
+                     rightIconIsPremium = true;
+                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, !ProfileHelper.reduceMotion()));
+                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
+@@ -12110,7 +12122,7 @@
+                     nameTextView.setRightDrawable(null);
+                     nameTextViewRightDrawableContentDescription = null;
+                 }
+-                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
++                if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0 && !desu.inugram.InuConfig.HIDE_VERIFICATION_BADGE.getValue()) {
+                     nameTextView.setLeftDrawableOutside(true);
+                     leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
+                     if (desu.inugram.helpers.badges.BadgeRegistry.hasBadge(user.id)) {
+@@ -12227,20 +12239,24 @@
+                 flagSecure.invalidate();
+             }
+ 
++            final TLRPC.EmojiStatus inuChatStatus = desu.inugram.InuConfig.HIDE_COLLECTIBLE_STATUS.getValue() ? null : chat.emoji_status;
+             final MessagesController.PeerColor wasPeerColor = peerColor;
+-            peerColor = MessagesController.PeerColor.fromCollectible(chat.emoji_status);
++            peerColor = MessagesController.PeerColor.fromCollectible(inuChatStatus);
+             if (peerColor == null) {
+                 final int colorId = ChatObject.getProfileColorId(chat);
+                 MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
+                 peerColor = peerColors == null ? null : peerColors.getColor(colorId);
+             }
++            if (desu.inugram.InuConfig.HIDE_PROFILE_COLORFUL_BACKGROUND.getValue()) {
++                peerColor = null;
++            }
+             if (wasPeerColor != peerColor) {
+                 updatedPeerColor();
+             }
+             if (topView != null) {
+-                topView.setBackgroundEmojiId(ChatObject.getProfileEmojiId(chat), chat != null && chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible, true);
++                topView.setBackgroundEmojiId(desu.inugram.InuConfig.HIDE_PROFILE_ICONS.getValue() ? 0 : ChatObject.getProfileEmojiId(chat), inuChatStatus instanceof TLRPC.TL_emojiStatusCollectible, true);
+             }
+-            setCollectibleGiftStatus(chat.emoji_status instanceof TLRPC.TL_emojiStatusCollectible ? (TLRPC.TL_emojiStatusCollectible) chat.emoji_status : null);
++            setCollectibleGiftStatus(inuChatStatus instanceof TLRPC.TL_emojiStatusCollectible ? (TLRPC.TL_emojiStatusCollectible) inuChatStatus : null);
+ 
+             if (isTopic) {
+                 topic = getMessagesController().getTopicsController().findTopic(chatId, topicId);
+@@ -12391,7 +12407,7 @@
+                 } else {
+                     nameTextView.setRightDrawable(null);
+                 }
+-                if (chat.bot_verification_icon != 0) {
++                if (chat.bot_verification_icon != 0 && !desu.inugram.InuConfig.HIDE_VERIFICATION_BADGE.getValue()) {
+                     nameTextView.setLeftDrawableOutside(true);
+                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));
+                     if (desu.inugram.helpers.badges.BadgeRegistry.hasBadge(-chat.id)) {
+@@ -12735,7 +12751,9 @@
+                 if (!UserObject.isDeleted(user) && !isBot && currentEncryptedChat == null && !userBlocked && userId != 333000 && userId != 777000 && userId != 42777) {
+                     if (!user.self && !user.bot && !MessagesController.isSupportUser(user) && !getMessagesController().premiumPurchaseBlocked()) {
+                         StarsController.getInstance(currentAccount).loadStarGifts();
++                        if (!desu.inugram.InuConfig.HIDE_PROFILE_MENU_SEND_GIFT.getValue()) {
+                         otherItem.addSubItem(gift_premium, R.drawable.msg_gift_premium, LocaleController.getString(R.string.ProfileSendAGift));
++                        }
+                         giftAction = true;
+                     }
+                     if (getMessagesController().config.walletAvailable.get() && !MessagesController.isSupportUser(user) && !UserObject.isService(user.id)) {
+@@ -12791,10 +12809,13 @@
+                     callItemVisible = call != null;
+                     voiceChatAction = call != null || voiceChatAction;
+                 }
++                final boolean inu_hideArchivedStories = desu.inugram.InuConfig.HIDE_PROFILE_MENU_ARCHIVED_STORIES.getValue();
+                 if (getMessagesController().getStoriesController().canPostStories(chat)) {
++                    if (!inu_hideArchivedStories)
+                     otherItem.addSubItem(channel_stories, R.drawable.msg_archive, LocaleController.getString(R.string.OpenChannelArchiveStories));
+                     addStoryAction = true;
+                 } else if (getMessagesController().getStoriesController().canEditStories(chat)) {
++                    if (!inu_hideArchivedStories)
+                     otherItem.addSubItem(channel_stories, R.drawable.msg_archive, LocaleController.getString(R.string.OpenChannelArchiveStories));
+                 }
+                 if (chat.megagroup) {
+@@ -12827,8 +12848,10 @@
+                     }
+                     if (!getMessagesController().premiumPurchaseBlocked()) {
+                         StarsController.getInstance(currentAccount).loadStarGifts();
++                        if (!desu.inugram.InuConfig.HIDE_PROFILE_MENU_SEND_GIFT.getValue()) {
+                         otherItem.addSubItem(gift_premium, R.drawable.msg_gift_premium, LocaleController.getString(R.string.ProfileSendAGiftToChannel));
+                         otherItem.setSubItemShown(gift_premium, chatInfo != null && chatInfo.stargifts_available);
++                        }
+                         giftAction = true;
+                     }
+                     if (chatInfo != null && chatInfo.linked_chat_id != 0) {
+@@ -12916,11 +12939,11 @@
+             actionsView.set(ProfileActionsView.KEY_VIDEO, videoCallItemVisible);
+             actionsView.set(ProfileActionsView.KEY_DISCUSS, discussAction);
+             actionsView.set(ProfileActionsView.KEY_LEAVE, leaveAction);
+-            actionsView.set(ProfileActionsView.KEY_STORY, addStoryAction);
+-            actionsView.set(ProfileActionsView.KEY_VOICE_CHAT, voiceChatAction);
+-            actionsView.set(ProfileActionsView.KEY_STREAM, streamAction);
++            actionsView.set(ProfileActionsView.KEY_STORY, addStoryAction && !desu.inugram.InuConfig.HIDE_PROFILE_STORY_BUTTON.getValue());
++            actionsView.set(ProfileActionsView.KEY_VOICE_CHAT, voiceChatAction && !desu.inugram.InuConfig.HIDE_PROFILE_LIVE_ACTIONS_BUTTON.getValue());
++            actionsView.set(ProfileActionsView.KEY_STREAM, streamAction && !desu.inugram.InuConfig.HIDE_PROFILE_LIVE_ACTIONS_BUTTON.getValue());
+ 
+-            actionsView.set(ProfileActionsView.KEY_GIFT, giftAction && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue());
++            actionsView.set(ProfileActionsView.KEY_GIFT, giftAction && desu.inugram.InuConfig.SHOW_PROFILE_GIFT_BUTTON.getValue() && !desu.inugram.InuConfig.HIDE_PROFILE_GIFT_BUTTON.getValue());
+             callItemVisible = videoCallItemVisible = false;
+             if (!discussAction) {
+                 if (isTopic) {
+@@ -17508,7 +17531,7 @@
+             themeDelegateThemeColors();
+             updateThemeColorsExtra();
+             applyProfileHeaderColors();
+-    
++
+         } catch (Exception e) {
+             FileLog.e(e);
+         }

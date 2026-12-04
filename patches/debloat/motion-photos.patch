@@ -1,30 +1,29 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Wed, 22 Apr 2026 08:10:29 +0300
-Subject: disable "motion photos" throughout the app, both sending and rendering
-
----
- .../main/java/org/telegram/messenger/MediaController.java  | 1 +
- .../main/java/org/telegram/messenger/MessageObject.java    | 7 ++++++-
- 2 files changed, 7 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-index 0000000..0000000 100644
+index b94ec2d0f5..8e0b790a67 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-@@ -617,6 +617,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+@@ -640,6 +640,7 @@
          @Override
          public boolean isLivePhoto() {
-             if (isVideo || parsedXmp) return isLivePhoto;
+             if (parsedXmp) return isLivePhoto;
 +            if (desu.inugram.InuConfig.DISABLE_MOTION_PHOTOS.getValue()) return false;
-             parsedXmp = true;
-             final long start = System.currentTimeMillis();
-             try {
+             synchronized (this) {
+                 if (!parsedXmp) {
+                     if (!isVideo) {
+@@ -652,7 +653,7 @@
+         }
+ 
+         public boolean isLivePhotoLoaded() {
+-            return parsedXmp || isVideo && !loadingLivePhoto;
++            return parsedXmp || isVideo && !loadingLivePhoto || desu.inugram.InuConfig.DISABLE_MOTION_PHOTOS.getValue();
+         }
+ 
+         // UI thread only: returns true if isLivePhoto() won't block, otherwise parses it once on a background queue and calls onLoaded on the UI thread
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-index 0000000..0000000 100644
+index 183b83825c..4b681682b0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-@@ -10681,6 +10681,9 @@ public class MessageObject {
+@@ -11020,6 +11020,9 @@
          if (getMedia(message) instanceof TLRPC.TL_messageMediaWebPage) {
              return isVideoDocument(getMedia(message).webpage.document);
          }
@@ -34,7 +33,7 @@ index 0000000..0000000 100644
          return getMedia(message) != null && isVideoDocument(getMedia(message).document);
      }
  
-@@ -11205,7 +11208,8 @@ public class MessageObject {
+@@ -11544,7 +11547,8 @@
      }
  
      public boolean isDocument() {
@@ -44,7 +43,7 @@ index 0000000..0000000 100644
      }
  
      public boolean isVoice() {
-@@ -11225,6 +11229,7 @@ public class MessageObject {
+@@ -11564,6 +11568,7 @@
      }
  
      public boolean isLivePhoto() {

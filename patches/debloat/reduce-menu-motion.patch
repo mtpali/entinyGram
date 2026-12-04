@@ -1,19 +1,21 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Tue, 19 May 2026 19:38:54 +0400
-Subject: reduce menu motion (disable stagger in some menus, simplify chat context menu animation)
-
----
- .../telegram/ui/ActionBar/ActionBarPopupWindow.java | 13 +++++++++++++
- .../src/main/java/org/telegram/ui/ChatActivity.java |  2 +-
- .../ui/Components/ReactionsContainerLayout.java     | 10 ++++++++--
- 3 files changed, 22 insertions(+), 3 deletions(-)
-
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
+index 5ec969c934..2c367f064e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
+@@ -884,7 +884,7 @@
+     private boolean toggleSubMenuInOverlay() {
+         final MenuOverlayHost host = getSubMenuOverlayHost();
+         final SimpleActionBarMenuOverlay overlay = host != null ? getSubMenuOverlay() : null;
+-        if (overlay == null || popupWindow != null && popupWindow.isShowing()) {
++        if (overlay == null || desu.inugram.helpers.theme.MenuMotionHelper.getEnabled() || popupWindow != null && popupWindow.isShowing()) {
+             return false;
+         }
+         layoutLazyItems();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
-index 0000000..0000000 100644
+index d84da35b1e..5549499293 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
-@@ -380,6 +380,10 @@ public class ActionBarPopupWindow extends PopupWindow {
+@@ -382,6 +382,10 @@
  
          private void startChildAnimation(View child) {
              if (animationEnabled) {
@@ -24,7 +26,7 @@ index 0000000..0000000 100644
                  AnimatorSet animatorSet = new AnimatorSet();
                  animatorSet.playTogether(
                          ObjectAnimator.ofFloat(child, View.ALPHA, 0f, child.isEnabled() ? 1f : 0.5f),
-@@ -678,6 +682,7 @@ public class ActionBarPopupWindow extends PopupWindow {
+@@ -684,6 +688,7 @@
          }
  
          public void setReactionsTransitionProgress(float transitionEnterProgress) {
@@ -32,7 +34,7 @@ index 0000000..0000000 100644
              this.reactionsEnterProgress = transitionEnterProgress;
              invalidate();
          }
-@@ -891,12 +896,16 @@ public class ActionBarPopupWindow extends PopupWindow {
+@@ -897,12 +902,16 @@
          });
          content.updateAnimation = false;
          content.clipChildren = true;
@@ -49,7 +51,7 @@ index 0000000..0000000 100644
          windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
              @Override
              public void onAnimationEnd(Animator animation) {
-@@ -962,10 +971,14 @@ public class ActionBarPopupWindow extends PopupWindow {
+@@ -968,10 +977,14 @@
                  finalScaleY = content.backScaleY;
              }
              windowAnimatorSet = new AnimatorSet();
@@ -65,10 +67,21 @@ index 0000000..0000000 100644
                  @Override
                  public void onAnimationEnd(Animator animation) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index 40e032cd66..440a6c7321 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -32678,7 +32678,7 @@ public class ChatActivity extends BaseFragment implements
+@@ -34096,6 +34096,10 @@
+ 
+                             @Override
+                             public void onSwipeBackProgress(PopupSwipeBackLayout layout, float toProgress, float progress) {
++                                if (desu.inugram.helpers.theme.MenuMotionHelper.getEnabled()) {
++                                    finalReactionsLayout.setAlpha(1f - progress);
++                                    return;
++                                }
+                                 if (toProgress == 0 && !isEnter) {
+                                     finalReactionsLayout.startEnterAnimation(false);
+                                     isEnter = true;
+@@ -34282,7 +34286,7 @@
              scrimPopupWindow.setDismissAnimationDuration(220);
              scrimPopupWindow.setOutsideTouchable(true);
              scrimPopupWindow.setClippingEnabled(true);
@@ -78,10 +91,10 @@ index 0000000..0000000 100644
              } else {
                  scrimPopupWindow.setAnimationStyle(0);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ReactionsContainerLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ReactionsContainerLayout.java
-index 0000000..0000000 100644
+index b4afcd0571..c0a9726dde 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ReactionsContainerLayout.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ReactionsContainerLayout.java
-@@ -801,7 +801,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
+@@ -813,7 +813,7 @@
                  } else {
                      if (child == premiumLockContainer) {
                          if (child.getX() + child.getMeasuredWidth() / 2f > 0 && child.getX() + child.getMeasuredWidth() / 2f < recyclerListView.getWidth()) {
@@ -90,7 +103,7 @@ index 0000000..0000000 100644
                                  if (transitionProgress != 1f) {
                                      premiumLockIconView.resetAnimation();
                                  }
-@@ -815,7 +815,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
+@@ -827,7 +827,7 @@
                      }
                      if (child == customReactionsContainer) {
                          if (child.getX() + child.getMeasuredWidth() / 2f > 0 && child.getX() + child.getMeasuredWidth() / 2f < recyclerListView.getWidth()) {
@@ -99,7 +112,7 @@ index 0000000..0000000 100644
                                  if (transitionProgress != 1f) {
                                      customEmojiReactionsIconView.resetAnimation();
                                  }
-@@ -1494,6 +1494,12 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
+@@ -1539,6 +1539,12 @@
  
      public void startEnterAnimation(boolean animatePopup) {
          this.animatePopup = animatePopup;

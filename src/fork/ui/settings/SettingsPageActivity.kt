@@ -3,28 +3,21 @@ package desu.inugram.ui.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Paint.FontMetricsInt
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.text.Layout
-import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.text.style.ReplacementSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.withTranslation
-import desu.inugram.InuConfig
+import androidx.core.view.WindowInsetsCompat
 import desu.inugram.SearchRegistry
 import desu.inugram.helpers.InuUtils
 import org.telegram.messenger.AndroidUtilities
@@ -34,6 +27,8 @@ import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
+import org.telegram.ui.ActionBar.ActionBar
+import org.telegram.ui.ActionBar.ActionBarMenuItem
 import org.telegram.ui.ActionBar.SimpleTextView
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Cells.NotificationsCheckCell
@@ -41,14 +36,16 @@ import org.telegram.ui.Cells.TextCell
 import org.telegram.ui.Cells.TextCheckCell
 import org.telegram.ui.Components.Bulletin
 import org.telegram.ui.Components.BulletinFactory
-import org.telegram.ui.Components.ColoredImageSpan
 import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.LayoutHelper
+import org.telegram.ui.Components.RecyclerListView
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import org.telegram.ui.Components.UniversalFragment
 import org.telegram.ui.Components.UniversalRecyclerView
 import org.telegram.ui.LaunchActivity
+import org.telegram.utils.glass.BaseFragmentSimpleGlass
+import java.util.Locale
 
 abstract class SettingsPageActivity : UniversalFragment() {
     @Suppress("OVERRIDE_DEPRECATION")
@@ -56,25 +53,32 @@ abstract class SettingsPageActivity : UniversalFragment() {
 
     private var highlightItemId: Int = -1
 
-    fun withHighlight(itemId: Int) = apply { highlightItemId = itemId }
+    protected open val expandableGroups: List<ExpandableBoolGroup> get() = emptyList()
+
+    open fun withHighlight(itemId: Int): SettingsPageActivity = apply {
+        highlightItemId = itemId
+        for (group in expandableGroups) group.expandIfContains(itemId)
+    }
+
+    override fun useSimpleActionBar(): Boolean = true
+
+    override fun getListViewForSimpleGlass(): RecyclerListView? = listView
+
+    // entiny: best-effort auto-collection of searchable items for settings search
+    fun collectSearchEntries(): List<UItem> {
+        val items = ArrayList<UItem>()
+        fillItems(items, null)
+        return items
+    }
 
     @Suppress("DEPRECATION")
     override fun createView(context: Context): View {
         // entiny: resize content for IME so focused inline fields remain reachable when keyboard opens
         parentActivity?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        setHasOwnBackground(true)
         return super.createView(context).also {
-            if (actionBar.backButtonImageView == null) {
-                actionBar.setBackButtonImage(R.drawable.ic_ab_back)
-            }
-            if (actionBar.actionBarMenuOnItemClick == null) {
-                actionBar.setActionBarMenuOnItemClick(object : org.telegram.ui.ActionBar.ActionBar.ActionBarMenuOnItemClick() {
-                    override fun onItemClick(id: Int) {
-                        if (id == -1) finishFragment()
-                    }
-                })
-            }
             listView.setSections()
-            actionBar.setAdaptiveBackground(listView)
+            listView.setSectionsDrawBackground(true)
             listView.clipToPadding = false
             // entiny: pre-scroll before first layout so target row is on-screen without post-transition jump
             listView.setOnItemClickListener { view, position, x, y ->
@@ -108,16 +112,44 @@ abstract class SettingsPageActivity : UniversalFragment() {
         }
     }
 
-    override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
-        lastBottomInset = bottom
-        val lv = listView ?: return
-        val container = stickyButtonContainer
-        if (container != null) {
-            lv.setPadding(0, 0, 0, bottom + dp(STICKY_BUTTON_HEIGHT))
-            container.setPadding(dp(16), dp(8), dp(16), dp(8) + bottom)
-        } else {
-            lv.setPadding(lv.paddingLeft, lv.paddingTop, lv.paddingRight, bottom)
+    private var keyboardOverlap = 0
+
+    // entiny: edge-to-edge screens ignore adjustResize and the stock insets drop the keyboard height
+    override fun onInsetsInternal(view: View, windowInsets: WindowInsetsCompat): WindowInsetsCompat {
+        val keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val system = AndroidUtilities.getDefaultWindowInsets(windowInsets, false).bottom
+        val overlap = (keyboard - system).coerceAtLeast(0)
+        val raised = overlap > keyboardOverlap
+        keyboardOverlap = overlap
+        val result = super.onInsetsInternal(view, windowInsets)
+        if (raised) revealFocusedField()
+        return result
+    }
+
+    private fun revealFocusedField() {
+        val list = listView ?: return
+        list.post {
+            val field = list.findFocus() as? EditText ?: return@post
+            field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height))
         }
+    }
+
+    override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
+        stickyButtonContainer?.setPadding(dp(16), dp(8), dp(16), dp(8) + bottom)
+        updateListPadding()
+    }
+
+    protected open fun getListExtraBottomPadding(): Int =
+        if (stickyButtonContainer != null) dp(STICKY_BUTTON_HEIGHT) else 0
+
+    protected fun updateListPadding() {
+        BaseFragmentSimpleGlass.setListViewParams(
+            listView ?: return,
+            mSystemInsets.top,
+            mSystemInsets.bottom,
+            ActionBar.getCurrentActionBarHeight(),
+            getListExtraBottomPadding() + keyboardOverlap,
+        )
     }
 
     override fun onFragmentDestroy() {
@@ -126,12 +158,11 @@ abstract class SettingsPageActivity : UniversalFragment() {
     }
 
     private var stickyButtonContainer: FrameLayout? = null
-    private var lastBottomInset = 0
 
     protected fun attachStickyButton(rootView: View, button: View) {
         val container = FrameLayout(rootView.context).apply {
             setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite))
-            setPadding(dp(16), dp(8), dp(16), dp(8) + lastBottomInset)
+            setPadding(dp(16), dp(8), dp(16), dp(8) + mSystemInsets.bottom)
             addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48f))
         }
         stickyButtonContainer = container
@@ -139,7 +170,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
             container,
             LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM)
         )
-        listView.setPadding(0, 0, 0, lastBottomInset + dp(STICKY_BUTTON_HEIGHT))
+        updateListPadding()
         Bulletin.addDelegate(this, object : Bulletin.Delegate {
             override fun getBottomOffset(tag: Int): Int = stickyButtonContainer?.height ?: 0
         })
@@ -159,14 +190,48 @@ abstract class SettingsPageActivity : UniversalFragment() {
         LaunchActivity.instance?.rebuildAllFragments(false)
     }
 
-    protected fun mkTwoLineEntry(id: Int, iconRes: Int, title: CharSequence, subtitle: CharSequence): UItem =
-        TwoLineEntryCell.Factory.of(id, iconRes, title, subtitle)
+    protected fun addSearch(
+        id: Int = 0,
+        locale: Locale = Locale.getDefault(),
+        trim: Boolean = false,
+        onExpand: ((Boolean) -> Unit)? = null,
+        onQuery: (String) -> Unit,
+    ): ActionBarMenuItem {
+        val item = simpleActionBar.createMenu().addItem(id, R.drawable.outline_header_search).setIsSearchField(true)
+        item.setSearchFieldHint(LocaleController.getString(R.string.Search))
+        item.setActionBarMenuItemSearchListener(object : ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+            override fun onSearchExpand() {
+                onExpand?.invoke(true)
+            }
+
+            override fun onSearchCollapse() {
+                onExpand?.invoke(false)
+            }
+
+            override fun onTextChanged(editText: EditText) {
+                val text = editText.text.toString()
+                onQuery((if (trim) text.trim() else text).lowercase(locale))
+            }
+        })
+        return item
+    }
+
+    protected fun mkTwoLineEntry(id: Int, iconRes: Int, title: CharSequence, subtitle: CharSequence, chevron: Boolean = false): UItem =
+        TwoLineEntryCell.Factory.of(id, iconRes, title, subtitle, chevron)
 
     protected fun setCellChecked(view: View, checked: Boolean) {
         when (view) {
             is NotificationsCheckCell -> view.isChecked = checked
             is TextCheckCell -> view.isChecked = checked
         }
+    }
+
+    fun rebuildAll() {
+        val lm = listView.layoutManager
+        val position = lm.findFirstVisibleItemPosition()
+        val offset = lm.findViewByPosition(position)?.let { it.top - listView.paddingTop } ?: 0
+        LaunchActivity.instance?.rebuildAllFragments(true)
+        if (position >= 0) listView?.layoutManager?.scrollToPositionWithOffset(position, offset)
     }
 
     protected fun invalidateVisibleRows() {
@@ -177,7 +242,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
         walk(listView ?: return)
     }
 
-    protected fun showRestartBulletin() {
+    fun showRestartBulletin() {
         BulletinFactory.of(this)
             .createSimpleBulletin(
                 R.raw.chats_infotip,
@@ -195,24 +260,18 @@ abstract class SettingsPageActivity : UniversalFragment() {
         textRes: Int,
         infoRes: Int,
         checked: Boolean,
-        experimental: Boolean = false
+        experimental: Boolean = false,
+        split: Boolean = false,
+        slug: String = "",
     ): UItem {
-        val rawText = LocaleController.getString(textRes)
-        val text = if (experimental) addExperimentalSpan(rawText) else rawText
+        val text = SettingsBadge.title(LocaleController.getString(textRes), slug = slug, experimental = experimental)
         val subtext = if (infoRes == 0) null else LocaleController.getString(infoRes)
         return UItem.asButtonCheck(id, text, subtext).also {
             it.checked = checked
             it.bind = Utilities.Callback { view ->
-                // entiny: read it.checked instead of captured local because DiffUtil treats flipped row as unchanged
-                (view as? NotificationsCheckCell)?.setTextAndValueAndCheck(
-                    text,
-                    subtext,
-                    it.checked,
-                    0,
-                    subtext != null,
-                    true
-                )
-                (view as? NotificationsCheckCell)?.setDrawLine(false)
+                if (view !is NotificationsCheckCell) return@Callback
+                view.setTextAndValueAndCheck(text, subtext, checked, 0, subtext != null, view.needDivider)
+                view.setDrawLine(split)
             }
         }
     }
@@ -227,7 +286,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
         experimental: Boolean = false
     ): UItem {
         val rawText = LocaleController.getString(textRes)
-        val text = if (experimental) addExperimentalSpan(rawText) else rawText
+        val text = SettingsBadge.title(rawText, experimental = experimental)
         val subtext = if (infoRes == 0) null else LocaleController.getString(infoRes)
         return UItem(UniversalAdapter.VIEW_TYPE_ICON_TEXT_CHECK, false).also {
             it.id = id
@@ -250,7 +309,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
         }
     }
 
-    protected fun mkSubPageButton(id: Int, text: CharSequence): UItem {
+    internal fun mkSubPageButton(id: Int, text: CharSequence): UItem {
         return UItem.asButton(id, text).also {
             it.bind = Utilities.Callback { view ->
                 val cell = view as? TextCell ?: return@Callback
@@ -298,88 +357,12 @@ abstract class SettingsPageActivity : UniversalFragment() {
         }
     }
 
-    protected fun mkIconSubPageButton(id: Int, iconRes: Int, text: CharSequence, subtext: CharSequence): UItem {
-        return UItem.asButton(id, text, subtext).also {
-            it.bind = Utilities.Callback { view ->
-                val cell = view as? TextCell ?: return@Callback
-                cell.setTextAndValueAndIcon(text, subtext, iconRes, false)
-                val iv = cell.valueImageView
-                iv.setImageResource(R.drawable.msg_arrowright)
-                iv.scaleX = if (LocaleController.isRTL) -1f else 1f
-                iv.colorFilter = PorterDuffColorFilter(
-                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon),
-                    PorterDuff.Mode.MULTIPLY,
-                )
-                iv.visibility = View.VISIBLE
-            }
-        }
-    }
-
     protected fun mkSplitCheckItem(
         id: Int,
         textRes: Int,
         infoRes: Int,
         checked: Boolean,
-        experimental: Boolean = false
-    ): UItem {
-        val rawText = LocaleController.getString(textRes)
-        val text = if (experimental) addExperimentalSpan(rawText) else rawText
-        val subtext = if (infoRes == 0) null else LocaleController.getString(infoRes)
-        return UItem.asButtonCheck(id, text, subtext).also {
-            it.checked = checked
-            it.bind = Utilities.Callback { view ->
-                (view as? NotificationsCheckCell)?.setTextAndValueAndCheck(
-                    text,
-                    subtext,
-                    checked,
-                    0,
-                    subtext != null,
-                    true
-                )
-                (view as? NotificationsCheckCell)?.setDrawLine(true)
-            }
-        }
-    }
-
-
-    protected fun addExperimentalSpan(string: CharSequence): CharSequence {
-        val pill = SpannableString(" ")
-        pill.setSpan(
-            BetaPillSpan(LocaleController.getString(R.string.InuBetaPill), Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader)),
-            0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
-        return SpannableStringBuilder().append(pill).append("  ").append(string)
-    }
-
-    /** small tinted "beta" pill drawn before a title, same look as the value pills on settings rows */
-    private class BetaPillSpan(private val label: String, tint: Int) : ReplacementSpan() {
-        private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = AndroidUtilities.bold()
-            textSize = AndroidUtilities.dp(11f).toFloat()
-            color = tint
-        }
-        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = tint
-            alpha = 40
-        }
-        private val padX = AndroidUtilities.dp(6f)
-        private val padY = AndroidUtilities.dp(2.5f)
-
-        override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: FontMetricsInt?): Int =
-            (textPaint.measureText(label) + padX * 2).toInt() + AndroidUtilities.dp(2f)
-
-        override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-            val w = textPaint.measureText(label)
-            val fm = textPaint.fontMetrics
-            val cy = y + (paint.ascent() + paint.descent()) / 2f
-            val half = (fm.descent - fm.ascent) / 2f + padY
-            val left = x + AndroidUtilities.dp(1f)
-            val r = AndroidUtilities.dp(5f).toFloat()
-            AndroidUtilities.rectTmp.set(left, cy - half, left + w + padX * 2, cy + half)
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, bgPaint)
-            canvas.drawText(label, left + padX, cy - (fm.ascent + fm.descent) / 2f, textPaint)
-        }
-    }
+    ): UItem = mkTwoLineCheckItem(id, textRes, infoRes, checked, split = true)
 
     override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {
         val opts = ItemOptions.makeOptions(this, view).setLongPressSelectionEnabled(false)
@@ -456,3 +439,14 @@ abstract class SettingsPageActivity : UniversalFragment() {
         }
     }
 }
+
+internal fun View?.updateSettingsCheck(checked: Boolean) {
+    when (this) {
+        is SettingButtonCell -> setChecked(checked)
+        is NotificationsCheckCell -> this.isChecked = checked
+    }
+}
+
+internal fun View.isSettingsSwitchClick(x: Float): Boolean =
+    (this as? SettingButtonCell)?.isOnSwitch(x)
+        ?: if (LocaleController.isRTL) x < AndroidUtilities.dp(76f) else x > measuredWidth - AndroidUtilities.dp(76f)

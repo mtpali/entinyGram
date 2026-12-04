@@ -1,18 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Thu, 21 May 2026 23:00:51 +0400
-Subject: click to open photos in webpage preview
-
----
- .../src/main/java/org/telegram/messenger/FileLoader.java      | 4 ++--
- .../src/main/java/org/telegram/ui/Cells/ChatMessageCell.java  | 4 ++++
- 2 files changed, 6 insertions(+), 2 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
-index 0000000..0000000 100644
+index ad8d00a0ab..9802fdf946 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
-@@ -1249,7 +1249,7 @@ public class FileLoader extends BaseController {
+@@ -1257,7 +1257,7 @@
                  } else if (MessageObject.getMedia(message).webpage.photo != null) {
                      ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
                      if (sizes.size() > 0) {
@@ -21,7 +11,7 @@ index 0000000..0000000 100644
                          if (sizeFull != null) {
                              return getAttachFileName(sizeFull);
                          }
-@@ -1304,7 +1304,7 @@ public class FileLoader extends BaseController {
+@@ -1312,7 +1312,7 @@
                  } else if (MessageObject.getMedia(message).webpage.photo != null) {
                      ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
                      if (sizes.size() > 0) {
@@ -30,18 +20,44 @@ index 0000000..0000000 100644
                          if (sizeFull != null) {
                              return getPathToAttach(sizeFull, null, forceCache, useFileDatabaseQueue);
                          }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index e69a8c8313..972d65d688 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -7204,7 +7204,7 @@
+     public static boolean canPreviewDocument(TLRPC.Document document) {
+         if (document != null && document.mime_type != null) {
+             String mime = document.mime_type;
+-            if (isDocumentHasThumb(document) && (mime.equalsIgnoreCase("image/png") || mime.equalsIgnoreCase("image/jpg") || mime.equalsIgnoreCase("image/jpeg")) || (Build.VERSION.SDK_INT >= 26 && (mime.equalsIgnoreCase("image/heic")))) {
++            if (isDocumentHasThumb(document) && (mime.equalsIgnoreCase("image/png") || mime.equalsIgnoreCase("image/jpg") || mime.equalsIgnoreCase("image/jpeg") || mime.equalsIgnoreCase("image/webp")) || (Build.VERSION.SDK_INT >= 26 && (mime.equalsIgnoreCase("image/heic")))) {
+                 for (int a = 0; a < document.attributes.size(); a++) {
+                     TLRPC.DocumentAttribute attribute = document.attributes.get(a);
+                     if (attribute instanceof TLRPC.TL_documentAttributeImageSize) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-index 0000000..0000000 100644
+index be1659b82e..6a7528d802 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-@@ -3202,6 +3202,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+@@ -944,7 +944,7 @@
+         return delegate != null ? delegate.getDraftMessageMeasureController() : null;
+     }
+ 
+-    private final static int DOCUMENT_ATTACH_TYPE_NONE = 0;
++    final static int DOCUMENT_ATTACH_TYPE_NONE = 0;
+     final static int DOCUMENT_ATTACH_TYPE_DOCUMENT = 1;
+     final static int DOCUMENT_ATTACH_TYPE_GIF = 2;
+     final static int DOCUMENT_ATTACH_TYPE_AUDIO = 3;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
+index 837ed85d59..5dd4f7a305 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
+@@ -933,6 +933,10 @@
                          } else {
-                             MediaController.getInstance().pauseMessage(currentMessageObject);
+                             MediaController.getInstance().pauseMessage(cell.currentMessageObject);
                          }
-+                    } else if (drawPhotoImage && (documentAttachType == DOCUMENT_ATTACH_TYPE_NONE || documentAttachType == DOCUMENT_ATTACH_TYPE_GIF) && photoImage.isInsideImage(lastTouchX, lastTouchY) && currentMessageObject != null && !currentMessageObject.preview && MessageObject.getMedia(currentMessageObject.messageOwner).webpage != null && TextUtils.isEmpty(MessageObject.getMedia(currentMessageObject.messageOwner).webpage.embed_url)) {
-+                        if (delegate != null) {
-+                            delegate.didPressImage(this, lastTouchX, lastTouchY, false);
++                    } else if (cell.drawPhotoImage && (cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_NONE || cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_GIF || cell.currentMessageObject != null && cell.currentMessageObject.canPreviewDocument()) && cell.photoImage.isInsideImage(cell.lastTouchX, cell.lastTouchY) && cell.currentMessageObject != null && !cell.currentMessageObject.preview && MessageObject.getMedia(cell.currentMessageObject.messageOwner).webpage != null && TextUtils.isEmpty(MessageObject.getMedia(cell.currentMessageObject.messageOwner).webpage.embed_url)) {
++                        if (cell.delegate != null) {
++                            cell.delegate.didPressImage(cell, cell.lastTouchX, cell.lastTouchY, false);
 +                        }
-                     } else if (drawInstantView || currentMessageObject != null && currentMessageObject.currentEvent != null && currentMessageObject.currentEvent.action instanceof TLRPC.TL_channelAdminLogEventActionEditMessage) {
-                         if (delegate != null) {
-                             delegate.didPressInstantButton(this, drawInstantViewType);
+                     } else if (cell.drawInstantView || cell.currentMessageObject != null && cell.currentMessageObject.currentEvent != null && cell.currentMessageObject.currentEvent.action instanceof TLRPC.TL_channelAdminLogEventActionEditMessage) {
+                         if (cell.delegate != null) {
+                             cell.delegate.didPressInstantButton(cell, cell.drawInstantViewType);

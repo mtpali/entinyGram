@@ -25,10 +25,6 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
     private fun canToggle(entry: MenuOrderEntry<MessageMenuConfig.Item>): Boolean =
         !entry.bottom || entry.item.isSlot
 
-    // entiny: the forward pro row only makes sense while the feature is on
-    override fun rowVisible(entry: MenuOrderEntry<MessageMenuConfig.Item>): Boolean =
-        entry.item != MessageMenuConfig.Item.FORWARD_PRO || InuConfig.FORWARD_PRO.value
-
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         fillMainSection(items, adapter)
 
@@ -61,6 +57,7 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
             adapter.reorderSectionEnd()
         }
 
+        items.add(UItem.asShadow(null))
         fillResetSection(items, adapter)
     }
 
@@ -206,7 +203,6 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
                 R.string.InuLongTapAction,
                 listOf(
                     InuConfig.ForwardLongTapItem.OFF to R.string.InuForwardLongTapOff,
-                    InuConfig.ForwardLongTapItem.CHOOSE_MODE to R.string.InuLongTapChooseMode,
                     InuConfig.ForwardLongTapItem.WITHOUT_AUTHOR to R.string.InuForwardWithoutAuthor,
                     InuConfig.ForwardLongTapItem.WITHOUT_CAPTION to R.string.InuForwardWithoutCaption,
                 ),
@@ -217,7 +213,6 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
                 R.string.InuLongTapAction,
                 listOf(
                     InuConfig.ReplyLongTapItem.OFF to R.string.InuForwardLongTapOff,
-                    InuConfig.ReplyLongTapItem.CHOOSE_MODE to R.string.InuLongTapChooseMode,
                     InuConfig.ReplyLongTapItem.REPLY_IN to R.string.InuReplyIn,
                     InuConfig.ReplyLongTapItem.REPLY_IN_DMS to R.string.InuReplyInDms,
                 ),
@@ -229,7 +224,6 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
                 listOf(
                     InuConfig.RepeatModeItem.COPY to R.string.Copy,
                     InuConfig.RepeatModeItem.FORWARD to R.string.Forward,
-                    InuConfig.RepeatModeItem.ASK to R.string.InuLongTapChooseMode,
                 ),
                 { InuConfig.REPEAT_MODE.value },
                 { InuConfig.REPEAT_MODE.value = it },

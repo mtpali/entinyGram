@@ -1,0 +1,25 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+index fc2c6bb425..b59cbe8b12 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java
+@@ -5617,6 +5617,7 @@
+ 
+     public static boolean shouldShowUrlInAlert(String url) {
+         try {
++            if (desu.inugram.InuConfig.CONFIRM_INTERNAL_LINKS.getValue() && Browser.isInternalUrl(url, null)) return true;
+             Uri uri = Uri.parse(url);
+             url = uri.getHost();
+             return checkHostForPunycode(url);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java
+index 6b0697122b..3a6357bd85 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java
+@@ -1786,7 +1786,7 @@
+     public static void showOpenUrlAlert(Context context, String url, boolean punycode, boolean tryTelegraph, boolean ask, boolean forceNotInternalForApps, long inlineReturn, Browser.Progress progress, @Nullable TLRPC.WebPage webPage, Theme.ResourcesProvider resourcesProvider) {
+         if (!AndroidUtilities.isContextSafe(context)) return;
+         final String scheme = url == null ? null : Uri.parse(url).getScheme();
+-        if (Browser.isInternalUrl(url, null) || !ask || "mailto".equalsIgnoreCase(scheme)) {
++        if ((Browser.isInternalUrl(url, null) && !desu.inugram.InuConfig.CONFIRM_INTERNAL_LINKS.getValue()) || (!Browser.isInternalUrl(url, null) && desu.inugram.InuConfig.SKIP_LINK_CONFIRM.getValue()) || !ask || "mailto".equalsIgnoreCase(scheme)) {
+             Browser.openUrl(context, Uri.parse(url), inlineReturn == 0, tryTelegraph, forceNotInternalForApps && checkInternalBotApp(url), progress, null, false, true, false);
+             return;
+         }

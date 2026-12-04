@@ -1,0 +1,60 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
+index 7bfef05acf..e721cad9bc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenuItem.java
+@@ -923,6 +923,9 @@
+         }
+         if (popupWindow == null || !popupWindow.isShowing()) {
+             layoutLazyItems();
++            if (inu_reorderable) {
++                desu.inugram.helpers.chat.ChatActionsHelper.checkMenuRevision(this);
++            }
+         }
+         if (popupLayout == null || parentMenu != null && parentMenu.isActionMode && parentMenu.parentActionBar != null && !parentMenu.parentActionBar.isActionModeShowed()) {
+             return;
+@@ -2626,6 +2629,7 @@
+     private ArrayList<Item> lazyList;
+     private HashMap<Integer, Item> lazyMap;
+     public boolean inu_reorderable = false;
++    private ArrayList<Item> inu_lazyItemsAll;
+ 
+     public static class Item {
+         public int viewType;
+@@ -2892,6 +2896,14 @@
+             return;
+         }
+         if (inu_reorderable) {
++            if (inu_lazyItemsAll == null) {
++                inu_lazyItemsAll = new ArrayList<>();
++            }
++            for (int i = 0; i < lazyList.size(); ++i) {
++                if (!inu_lazyItemsAll.contains(lazyList.get(i))) {
++                    inu_lazyItemsAll.add(lazyList.get(i));
++                }
++            }
+             desu.inugram.helpers.chat.ChatActionsHelper.reorder(lazyList);
+         }
+         for (int i = 0; i < lazyList.size(); ++i) {
+@@ -2900,6 +2912,22 @@
+         lazyList.clear();
+     }
+ 
++    /**
++     * Rebuilds the lazily-added sub-menu from the untouched item list, so a changed fork menu
++     * order can be applied to an item that was already materialized. {@link Item#add} is private
++     * to this class, hence the rebuild lives here; whether it is needed is decided by
++     * {@code ChatActionsHelper.checkMenuRevision}.
++     */
++    public void inu_rematerializeLazyItems() {
++        if (inu_lazyItemsAll == null || popupLayout == null) {
++            return;
++        }
++        removeAllSubItems();
++        lazyList = new ArrayList<>(inu_lazyItemsAll);
++        layoutLazyItems();
++        measurePopup = true;
++    }
++
+     public static ActionBarMenuSubItem addItem(ViewGroup windowLayout, int icon, CharSequence text, boolean needCheck, Theme.ResourcesProvider resourcesProvider) {
+         return addItem(false, false, windowLayout, icon, text, needCheck, resourcesProvider);
+     }

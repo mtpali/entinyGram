@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Nika Krasnova <nika@nikableh.moe>
-Date: Sun, 11 Oct 2026 14:50:45 +0200
-Subject: Prevent Add post from flashing when opening your profile
-
----
- .../src/main/java/org/telegram/ui/ProfileActivity.java         | 3 ++-
- 1 file changed, 2 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
-index 0000000..0000000 100644
+index b40ebe4afe..0f8a8ad204 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
-@@ -3531,6 +3531,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+@@ -3528,6 +3528,7 @@
  
          if (myProfile) {
              bottomButtonsContainer = new FrameLayout(context);
@@ -19,7 +10,7 @@ index 0000000..0000000 100644
  
              bottomButtonContainer = new FrameLayout[2];
              bottomButton = new ButtonWithCounterView[2];
-@@ -6140,7 +6141,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+@@ -6336,7 +6337,7 @@
          } else {
              buttonsTranslationY = dp(72);
          }

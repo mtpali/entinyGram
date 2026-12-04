@@ -1,6 +1,9 @@
 package desu.inugram.helpers
 
-import desu.inugram.helpers.chat.SavedMessagesHelper
+import desu.inugram.helpers.archive.ArchiveStore
+import desu.inugram.InuConfig
+import desu.inugram.helpers.archive.ArchiveCache
+import desu.inugram.helpers.archive.ArchiveMediaHelper
 import desu.inugram.helpers.dialogs.RecentChatsHelper
 import desu.inugram.helpers.security.PresenceHelper
 import org.telegram.messenger.AndroidUtilities
@@ -11,7 +14,7 @@ import org.telegram.messenger.MessagesStorage
 import java.io.File
 
 object CacheStatsHelper {
-    enum class Kind { DELETED, EDITS, REACTIONS, MEDIA, PRESENCE, RECENT, TEMP, LOGS }
+    enum class Kind { DELETED, EDITS, MEDIA, PRESENCE, RECENT, TEMP, LOGS }
 
     data class Stat(val kind: Kind, val count: Int, val size: Long)
 
@@ -21,16 +24,14 @@ object CacheStatsHelper {
             val db = storage.database ?: return@postRunnable
             val deleted = InuDatabaseHelper.getTableStat(db, "inu_deleted_messages", "text", 250L)
             val edits = InuDatabaseHelper.getTableStat(db, "inu_edit_history", "text", 150L)
-            val reactions = InuDatabaseHelper.getTableStat(db, "inu_deleted_reactions", null, 40L)
             val recent = InuDatabaseHelper.getTableStat(db, "inu_recent_dialogs", null, 16L)
-            val presence = InuDatabaseHelper.getPresenceLogsStats(db)
-            val media = SavedMessagesHelper.getSavedMediaDir(account).let(::filesIn)
+            val presence = InuDatabaseHelper.getTableStat(db, "inu_presence_logs", "status_type", 24L)
+            val media = ArchiveMediaHelper.savedMediaFiles(account, db)
             val temp = tempDirs().flatMap(::filesIn)
             val logs = logFiles()
             val stats = listOf(
                 Stat(Kind.DELETED, deleted.count, deleted.estimatedSize),
                 Stat(Kind.EDITS, edits.count, edits.estimatedSize),
-                Stat(Kind.REACTIONS, reactions.count, reactions.estimatedSize),
                 Stat(Kind.MEDIA, media.size, media.sumOf { it.length() }),
                 Stat(Kind.PRESENCE, presence.count, presence.estimatedSize),
                 Stat(Kind.RECENT, recent.count, recent.estimatedSize),
@@ -43,13 +44,14 @@ object CacheStatsHelper {
 
     fun clear(account: Int, kind: Kind, onDone: Runnable) {
         when (kind) {
-            Kind.DELETED -> SavedMessagesHelper.clearCache(account, null, true, onDone)
-            Kind.EDITS -> SavedMessagesHelper.clearEditHistory(account, onDone)
-            Kind.REACTIONS -> onStorage(account, onDone) { InuDatabaseHelper.clearDeletedReactions(it) }
+            Kind.DELETED -> ArchiveCache.clearCache(account, null, true, onDone)
+            Kind.EDITS -> ArchiveCache.clearEditHistory(account, onDone)
             Kind.MEDIA -> onStorage(account, onDone) {
-                InuDatabaseHelper.detachSavedMedia(it)
-                SavedMessagesHelper.getSavedMediaDir(account).listFiles()?.filter { f -> f.isFile && f.name != ".nomedia" }?.forEach { f -> f.delete() }
-                SavedMessagesHelper.invalidateMediaCache(account)
+                val files = ArchiveMediaHelper.savedMediaFiles(account, it)
+                ArchiveStore.detachSavedMedia(it)
+                desu.inugram.helpers.archive.KeptMedia.release(account, it)
+                files.forEach(ArchiveMediaHelper::deleteSavedMediaFile)
+                ArchiveCache.invalidateMediaCache(account)
             }
             Kind.PRESENCE -> PresenceHelper.clearLogs(account, null, onDone)
             Kind.RECENT -> {
@@ -59,7 +61,7 @@ object CacheStatsHelper {
             Kind.TEMP -> onFiles(onDone) { tempDirs().flatMap(::filesIn).forEach { runCatching { it.delete() } } }
             Kind.LOGS -> onFiles(onDone) {
                 FileLog.cleanupLogs()
-                logFiles().forEach { runCatching { it.delete() } }
+                for (f in listOf(CrashReporter.getLogFile(), CrashReporter.getHeapDumpFile())) runCatching { f.delete() }
             }
         }
     }

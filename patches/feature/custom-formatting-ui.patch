@@ -1,19 +1,21 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Mon, 20 Apr 2026 09:36:16 +0300
-Subject: custom formatting ui for rich text fields with better ux
-
----
- .../telegram/ui/Components/EditTextBoldCursor.java |  6 ++++--
- .../telegram/ui/Components/EditTextCaption.java    |  5 +++--
- .../telegram/ui/Components/EditTextEffects.java    | 14 +++++++++++++-
- 3 files changed, 20 insertions(+), 5 deletions(-)
-
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index 8611a74963..ae65a44fec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -17726,7 +17726,7 @@
+         if (emojiButton == null) {
+             return;
+         }
+-        final boolean show = parentFragment != null && messageEditText != null && messageEditText.getSelectionEnd() != messageEditText.getSelectionStart();
++        final boolean show = !desu.inugram.ui.FormattingPopup.isEnabled() && parentFragment != null && messageEditText != null && messageEditText.getSelectionEnd() != messageEditText.getSelectionStart();
+         emojiButton.setFormatMode(show, animated);
+         if (!show && formatOptions != null) {
+             formatOptions.dismiss();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java
-index 0000000..0000000 100644
+index a15df63262..0db425a1f5 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java
-@@ -1207,8 +1207,10 @@ public class EditTextBoldCursor extends EditTextEffects {
+@@ -1313,8 +1313,10 @@
              };
              callback.onCreateActionMode(floatingActionMode, floatingActionMode.getMenu());
              extendActionMode(floatingActionMode, floatingActionMode.getMenu());
@@ -27,19 +29,19 @@ index 0000000..0000000 100644
              return floatingActionMode;
          } else {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
-index 0000000..0000000 100644
+index ae2306c126..bda83c8f52 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextCaption.java
-@@ -81,7 +81,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
-     private int lineCount;
+@@ -83,7 +83,7 @@
      private boolean isInitLineCount;
      private final Theme.ResourcesProvider resourcesProvider;
+     private int themedQuoteColor;
 -    private AlertDialog creationLinkDialog;
 +    public AlertDialog creationLinkDialog;
      public boolean adaptiveCreateLinkDialog;
  
      public interface EditTextCaptionDelegate {
-@@ -243,7 +243,8 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
+@@ -245,7 +245,8 @@
          }
          final int setSelection = QuoteSpan.putQuoteToEditable(getText(), start, end, collapse);
          if (setSelection >= 0) {
@@ -50,10 +52,10 @@ index 0000000..0000000 100644
          }
          invalidateQuotes(true);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextEffects.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextEffects.java
-index 0000000..0000000 100644
+index 43222ea431..dcf1d71aa0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextEffects.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextEffects.java
-@@ -450,7 +450,19 @@ public class EditTextEffects extends EditText {
+@@ -454,7 +454,19 @@
          invalidateSpoilers();
      }
  

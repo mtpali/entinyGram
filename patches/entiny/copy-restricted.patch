@@ -1,0 +1,75 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index e307ad097a..358fed8d86 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -3652,7 +3652,7 @@
+             if (chatActivity != null && chatActivity.getDialogId() == UserObject.VERIFY) {
+                 return true;
+             }
+-            return chatActivity == null || !(
++            return chatActivity == null || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.copyAllowed() || !(
+                 !DialogObject.isEncryptedDialog(chatActivity.getDialogId()) && chatActivity.isPeerNoForwards() ||
+                 selectedView != null && selectedView.getMessageObject() != null && (selectedView.getMessageObject().messageOwner != null && desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(selectedView.getMessageObject().messageOwner))
+             );
+@@ -20939,7 +20939,7 @@
+             if (selectedMessagesIds[index].indexOfKey(messageObject.getId()) >= 0) {
+                 selectedMessagesIds[index].remove(messageObject.getId());
+                 if (!isReport()) {
+-                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
++                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && (desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.copyAllowed() || !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards))) {
+                         selectedMessagesCanCopyIds[index].remove(messageObject.getId());
+                     }
+                     if (!messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
+@@ -20968,7 +20968,7 @@
+             } else {
+                 selectedMessagesIds[index].put(messageObject.getId(), messageObject);
+                 if (!isReport()) {
+-                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
++                    if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && (desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.copyAllowed() || !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards))) {
+                         selectedMessagesCanCopyIds[index].put(messageObject.getId(), messageObject);
+                     }
+                     if (!messageObject.isSendError() && !messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
+@@ -49036,6 +49036,7 @@
+         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
+         boolean noforwards = (isEphemeral && !desu.inugram.helpers.security.SelfDestructHelper.shouldBypassOneTimeGate(message.getDialogId())) || isPeerNoForwards() || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(message.messageOwner) || getDialogId() == UserObject.VERIFY;
+         boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
++        boolean copyOk = !noforwardsOrPaidMedia || isEphemeral || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.copyAllowed() && message.type != MessageObject.TYPE_PAID_MEDIA;
+         boolean allowUnpin = !isEphemeral && message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
+         boolean allowEdit = !isEphemeral && message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
+         if (allowEdit && groupedMessages != null) {
+@@ -49104,7 +49105,7 @@
+         }
+ 
+         if (type == -1) {
+-            if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral) && !message.isExpiredStory()) {
++            if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && copyOk && !message.isExpiredStory()) {
+                 items.add(LocaleController.getString(R.string.Copy));
+                 options.add(OPTION_COPY);
+                 icons.add(R.drawable.msg_copy);
+@@ -49206,7 +49207,7 @@
+             items.add(LocaleController.getString(R.string.Retry));
+             options.add(OPTION_RETRY);
+             icons.add(R.drawable.msg_retry);
+-            if (!noforwardsOrPaidMedia || isEphemeral) {
++            if (copyOk) {
+                 items.add(LocaleController.getString(R.string.Copy));
+                 options.add(OPTION_COPY);
+                 icons.add(R.drawable.msg_copy);
+@@ -49237,7 +49238,7 @@
+                     options.add(OPTION_REPLY);
+                     icons.add(R.drawable.menu_reply);
+                 }
+-                if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isDice() || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral) && !selectedObject.sponsoredCanReport) {
++                if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isDice() || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && copyOk && !selectedObject.sponsoredCanReport) {
+                     items.add(LocaleController.getString(R.string.Copy));
+                     options.add(OPTION_COPY);
+                     icons.add(R.drawable.msg_copy);
+@@ -49565,7 +49566,7 @@
+                     options.add(OPTION_REPLY);
+                     icons.add(R.drawable.menu_reply);
+                 }
+-                if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral)) {
++                if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && copyOk) {
+                     items.add(LocaleController.getString(R.string.Copy));
+                     options.add(OPTION_COPY);
+                     icons.add(R.drawable.msg_copy);

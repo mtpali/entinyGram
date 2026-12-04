@@ -1,0 +1,14 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index bfb382c158..39a4946590 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -9318,6 +9318,9 @@
+                     if (w == 0 || h == 0) {
+                         w = h = dp(150);
+                     }
++                    if (InuConfig.SMALL_GIFS.getValue() && messageObject.type == MessageObject.TYPE_GIF) {
++                        w = h = dp(120);
++                    }
+                     if (messageObject.type == MessageObject.TYPE_VIDEO) {
+                         if (w < infoWidth + dp(16 + 24)) {
+                             w = infoWidth + dp(16 + 24);

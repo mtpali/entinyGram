@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+index 17964805bf..f732dbb182 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java
+@@ -943,6 +943,7 @@
+         super.onResume();
+         if (newAccount) {
+             ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
++            LoginHelper.warnManyAccounts(this);
+         }
+         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
+         if (fragmentView != null) {

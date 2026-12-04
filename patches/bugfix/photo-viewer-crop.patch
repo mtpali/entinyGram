@@ -1,19 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Thu, 21 May 2026 23:12:41 +0400
-Subject: fix glitch when quickly dismissing editor after cropping + persist crop when rotating the image in PhotoViewer
-
----
- .../telegram/ui/Components/Crop/CropView.java | 83 ++++++++++++++++++-
- .../telegram/ui/Components/PhotoCropView.java |  7 ++
- .../java/org/telegram/ui/PhotoViewer.java     | 32 +++++--
- 3 files changed, 114 insertions(+), 8 deletions(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Crop/CropView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Crop/CropView.java
-index 0000000..0000000 100644
+index ea627b4de4..6db6ee637a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Crop/CropView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Crop/CropView.java
-@@ -46,6 +46,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
+@@ -46,6 +46,7 @@
      private PaintingOverlay paintingOverlay;
      private VideoEditTextureView videoEditTextureView;
      private CropTransform cropTransform;
@@ -21,7 +10,7 @@ index 0000000..0000000 100644
  
      private RectF previousAreaRect;
      private RectF initialAreaRect;
-@@ -304,6 +305,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
+@@ -304,6 +305,7 @@
          paintingOverlay = null;
          videoEditTextureView = null;
          cropTransform = transform;
@@ -29,7 +18,7 @@ index 0000000..0000000 100644
          bitmapRotation = rotation;
          bitmap = null;
          areaView.setIsVideo(videoEditTextureView != null);
-@@ -379,6 +381,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
+@@ -379,6 +381,7 @@
          paintingOverlay = overlay;
          videoEditTextureView = videoView;
          cropTransform = transform;
@@ -37,7 +26,7 @@ index 0000000..0000000 100644
          bitmapRotation = rotation;
          bitmap = b;
          areaView.setIsVideo(videoEditTextureView != null);
-@@ -897,6 +900,84 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
+@@ -897,6 +900,84 @@
          return state.getOrientationOnly() != 0;
      }
  
@@ -79,7 +68,7 @@ index 0000000..0000000 100644
 +
 +        int w = getCurrentWidth();
 +        int h = getCurrentHeight();
-+        float aspect = areaView.getAspectRatio();
++        float aspect = state.getBaseRotation() % 180 != 0 ? h / (float) w : w / (float) h;
 +        float stateWidth;
 +        float stateHeight;
 +        int rotatedW;
@@ -122,7 +111,7 @@ index 0000000..0000000 100644
      @Override
      public boolean onTouchEvent(MotionEvent event) {
          if (animating) {
-@@ -1111,7 +1192,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
+@@ -1111,7 +1192,7 @@
      RectF sizeRect = new RectF(0, 0, RESULT_SIDE, RESULT_SIDE);
  
      private void updateCropTransform() {
@@ -132,10 +121,10 @@ index 0000000..0000000 100644
          }
          areaView.getCropRect(cropRect);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoCropView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoCropView.java
-index 0000000..0000000 100644
+index 39851949a6..404a24867a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoCropView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/PhotoCropView.java
-@@ -240,6 +240,13 @@ public class PhotoCropView extends FrameLayout {
+@@ -240,6 +240,13 @@
          return cropView.rotate(diff);
      }
  
@@ -150,10 +139,10 @@ index 0000000..0000000 100644
          return cropView.mirror();
      }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-index 0000000..0000000 100644
+index 62928f06d1..6d09e4a9e3 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-@@ -7690,6 +7690,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -7803,6 +7803,7 @@
                  return;
              }
              Runnable onEnd = () -> {
@@ -161,7 +150,7 @@ index 0000000..0000000 100644
                  cropTransform.setViewTransform(previousHasTransform, previousCropPx, previousCropPy, previousCropRotation, previousCropOrientation, previousCropScale, scale1(), scale1(), previousCropPw, previousCropPh, 0, 0, previousCropMirrored);
  //                if (previousHasTransform) {
  //                    editState.cropState = new MediaController.CropState();
-@@ -9245,7 +9246,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -9314,7 +9315,7 @@
      }
  
      private boolean cropRotate(float diff) {
@@ -170,7 +159,7 @@ index 0000000..0000000 100644
      }
  
      private float scale1() {
-@@ -9283,13 +9284,19 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -9352,13 +9353,19 @@
      }
  
      private boolean cropRotate(final float diff, boolean restoreMirror, Runnable onEnd) {
@@ -191,7 +180,7 @@ index 0000000..0000000 100644
          rotate = 0;
          animateToRotate = rotate + diff;
          if (restoreMirror) {
-@@ -9307,9 +9314,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -9376,9 +9383,14 @@
                  bitmapWidth = bitmapHeight;
                  bitmapHeight = temp;
              }
@@ -209,13 +198,13 @@ index 0000000..0000000 100644
              }
              float oldScale = Math.min(getContainerViewWidth(EDIT_MODE_CROP) / (float) bitmapWidth, getContainerViewHeight(EDIT_MODE_CROP) / (float) bitmapHeight);
              float newScale = oldScale;
-@@ -9345,13 +9357,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -9414,13 +9426,16 @@
                  photoCropView.cropView.areaView.setRotationScaleTranslation(0, scale1(false), 0, 0);
                  photoCropView.wheelView.setRotated(false);
                  if (Math.abs(diff) > 0) {
 -                    if (photoCropView.rotate(diff)) {
 +                    if (keepCrop ? photoCropView.inu_rotateKeepingCrop(diff) : photoCropView.rotate(diff)) {
-                         rotateItem.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_editMediaButton), PorterDuff.Mode.MULTIPLY));
+                         ThemeBind.colorFilter(rotateItem, Theme.key_chat_editMediaButton, PhotoViewer.this.resourcesProvider, PorterDuff.Mode.MULTIPLY);
                      } else {
                          rotateItem.setColorFilter(null);
                      }
@@ -228,7 +217,7 @@ index 0000000..0000000 100644
                      editState.cropState.cropPx = editState.cropState.cropPy = 0;
                      editState.cropState.cropPw = editState.cropState.cropPh = 1;
                  }
-@@ -18082,6 +18097,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+@@ -18206,6 +18221,9 @@
                  return;
              }
              if (currentEditMode == EDIT_MODE_CROP) {

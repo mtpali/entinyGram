@@ -1,5 +1,7 @@
 package desu.inugram.helpers.chat
 
+import desu.inugram.helpers.archive.DeletedMessagesHelper
+import desu.inugram.helpers.archive.EditHistoryHelper
 import android.content.Context
 import android.content.Intent
 import android.media.MediaExtractor
@@ -448,9 +450,9 @@ object MessageDetailsHelper {
             datesItems.add(DetailItem(LocaleController.getString(R.string.InuMsgDetailDate), dateStr, R.drawable.msg_calendar2))
         }
 
-        val savedDeleted = SavedMessagesHelper.getDeletedDate(activity.currentAccount, messageObject.dialogId, messageObject.id)
+        val savedDeleted = DeletedMessagesHelper.getDeletedDate(activity.currentAccount, messageObject.dialogId, messageObject.id)
         val deleteTs = when {
-            savedDeleted > 0 -> (savedDeleted / 1000).toInt()
+            savedDeleted > 0 -> savedDeleted.toInt()
             owner.destroyTime != 0 -> owner.destroyTime
             else -> 0
         }
@@ -468,7 +470,7 @@ object MessageDetailsHelper {
             datesItems.add(DetailItem(LocaleController.getString(R.string.InuMsgDetailForwardDate), formatDate(fwd.date), R.drawable.msg_recent))
         }
 
-        val isEdited = messageObject.isEdited || SavedMessagesHelper.hasEditHistory(activity.currentAccount, messageObject.dialogId, messageObject.id)
+        val isEdited = messageObject.isEdited || EditHistoryHelper.hasEditHistory(activity.currentAccount, messageObject.dialogId, messageObject.id)
         if (isEdited && owner.edit_date > 0) {
             datesItems.add(DetailItem(LocaleController.getString(R.string.InuMsgDetailEdited), formatDate(owner.edit_date), R.drawable.msg_edit))
         }
@@ -580,7 +582,7 @@ object MessageDetailsHelper {
 
         if (!filePath.isNullOrEmpty() && File(filePath).exists()) {
             try {
-                MediaMetadataRetriever().use { r ->
+                withRetriever { r ->
                     r.setDataSource(filePath)
                     if (attrPerformer.isNullOrEmpty()) {
                         attrPerformer = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
@@ -602,7 +604,7 @@ object MessageDetailsHelper {
 
             try {
                 val extractor = MediaExtractor()
-                extractor.setDataSource(filePath)
+                try { extractor.setDataSource(filePath) } catch (e: Exception) { extractor.release(); throw e }
                 for (i in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(i)
                     val trkMime = format.getString(MediaFormat.KEY_MIME).orEmpty()
@@ -717,7 +719,7 @@ object MessageDetailsHelper {
         if (!filePath.isNullOrEmpty() && File(filePath).exists()) {
             try {
                 val extractor = MediaExtractor()
-                extractor.setDataSource(filePath)
+                try { extractor.setDataSource(filePath) } catch (e: Exception) { extractor.release(); throw e }
                 var isVideo = false
                 for (i in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(i)
@@ -737,7 +739,7 @@ object MessageDetailsHelper {
                 extractor.release()
 
                 if (isVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    MediaMetadataRetriever().use { r ->
+                    withRetriever { r ->
                         r.setDataSource(filePath)
                         val fc = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull() ?: 0L
                         val dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
@@ -1031,4 +1033,14 @@ object MessageDetailsHelper {
     }
 
     data class Tuple4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+}
+
+// entiny: MediaMetadataRetriever is AutoCloseable only since API 29, so use{} breaks on API 26-28
+private inline fun <T> withRetriever(block: (MediaMetadataRetriever) -> T): T {
+    val retriever = MediaMetadataRetriever()
+    try {
+        return block(retriever)
+    } finally {
+        retriever.release()
+    }
 }

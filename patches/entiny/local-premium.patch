@@ -1,0 +1,113 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index 21b93edc61..beb27cadee 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -739,7 +739,7 @@
+     }
+ 
+     public int getMaxUserReactionsCount() {
+-        return getUserConfig().isPremium() ? config.reactionsUserMaxPremium.get() : config.reactionsUserMaxDefault.get();
++        return getUserConfig().isPremium() && !desu.inugram.InuConfig.LOCAL_PREMIUM.getValue() ? config.reactionsUserMaxPremium.get() : config.reactionsUserMaxDefault.get();
+     }
+ 
+     public int getChatReactionsCount() {
+@@ -755,10 +755,13 @@
+     }
+ 
+     public boolean isPremiumUser(TLRPC.User currentUser) {
+-        return currentUser != null && currentUser.premium && !isSupportUser(currentUser);
++        return currentUser != null && (currentUser.premium || (currentUser.self && desu.inugram.InuConfig.LOCAL_PREMIUM.getValue())) && !isSupportUser(currentUser);
+     }
+ 
+     public boolean didPressTranscribeButtonEnough() {
++        if (desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()) {
++            return true;
++        }
+         return transcribeButtonPressed >= 2;
+     }
+ 
+@@ -2452,6 +2455,8 @@
+             TLRPC.User user = getUserConfig().getCurrentUser();
+             if (user != null) {
+                 user.emoji_status = new_emoji_status;
++                desu.inugram.helpers.LocalPremiumHelper.persistEmojiStatus(new_emoji_status, currentAccount);
++                getUserConfig().saveConfig(true);
+                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+             }
+         } else {
+@@ -4715,6 +4720,7 @@
+         if (user == null) {
+             return false;
+         }
++        desu.inugram.helpers.LocalPremiumHelper.applyToSelfUser(user, currentAccount);
+         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
+         TLRPC.User oldUser = users.get(user.id);
+         if (oldUser == user && !force) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index d734fb07bd..18a71509f2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -262,6 +262,7 @@
+     public void setCurrentUser(TLRPC.User user) {
+         synchronized (sync) {
+             TLRPC.User oldUser = currentUser;
++            desu.inugram.helpers.LocalPremiumHelper.applyToSelfUser(user, currentAccount);
+             currentUser = user;
+             clientUserId = user.id;
+             checkPremiumSelf(oldUser, user);
+@@ -573,6 +574,9 @@
+     }
+ 
+     public boolean isPremium() {
++        if (desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()) {
++            return true;
++        }
+         TLRPC.User user = currentUser;
+         if (user == null) {
+             return false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
+index c3c7917b15..52a795db2b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
+@@ -45,7 +45,7 @@
+         } else if (user != null && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
+             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
+             statusDrawable.setColor(colorFilter);
+-        } else if (user != null && user.premium) {
++        } else if (user != null && (user.premium || (user.self && desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()))) {
+             statusDrawable.set(PremiumGradient.getInstance().premiumStarDrawableMini, animated);
+             statusDrawable.setColor(colorFilter);
+         } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+index 0649b8f60a..0915bba6a0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+@@ -2054,6 +2054,8 @@
+                 }
+                 getMessagesController().updateEmojiStatus(0, new_emoji_status, gift);
+             }
++            desu.inugram.helpers.LocalPremiumHelper.onSelfColorsApplied(me, currentAccount);
++            desu.inugram.helpers.LocalPremiumHelper.persistEmojiStatus(me.emoji_status, currentAccount);
+             getMessagesController().putUser(me, false);
+             getUserConfig().saveConfig(true);
+             finishFragment();
+@@ -4207,4 +4209,4 @@
+             v.invalidate();
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 2b34a5b39d..83ecc0a61f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1199,7 +1199,7 @@
+             emojiStatusDrawable.setColor(Theme.getColor(Theme.key_profile_verifiedBackground, resourcesProvider));
+             if (emojiStatusId != null) {
+                 emojiStatusDrawable.set(emojiStatusId, false);
+-            } else if (user != null && user.premium) {
++            } else if (user != null && (user.premium || (user.self && desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()))) {
+                 emojiStatusDrawable.set(getContext().getResources().getDrawable(R.drawable.msg_premium_liststar).mutate(), false);
+             } else {
+                 emojiStatusDrawable.set((Drawable) null, false);

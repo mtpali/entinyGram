@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index 246139cfb0..58dd7e78a2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -2797,7 +2797,7 @@
+         }
+ 
+         setBackgroundColor(ColorUtils.blendARGB(lowerColor, topColor, factor));
+-        setShadowAlpha((int) ((1.0f - factor) * 0xFF));
++        setShadowAlpha((int) ((1.0f - factor) * 0x7F));
+         if (blurredBackground) {
+             invalidate();
+         }

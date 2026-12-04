@@ -1,0 +1,43 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index a242b01463..8eb790af87 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -2701,7 +2701,7 @@
+                 hasAudioFocus = 0;
+                 int index = -1;
+                 if (voiceMessagesPlaylist != null) {
+-                    if (byVoiceEnd && (index = voiceMessagesPlaylist.indexOf(lastFile)) >= 0) {
++                    if (byVoiceEnd && !desu.inugram.helpers.media.NextAudioHelper.stopAfterVoice() && (index = voiceMessagesPlaylist.indexOf(lastFile)) >= 0) {
+                         voiceMessagesPlaylist.remove(index);
+                         voiceMessagesPlaylistMap.remove(lastFile.getId());
+                         if (voiceMessagesPlaylist.isEmpty()) {
+@@ -3114,6 +3114,11 @@
+         }
+ 
+         boolean last = traversePlaylist(currentPlayList, isPlaylistOrderReversed() ? +1 : -1);
++        int inu_playlistNum = currentPlaylistNum;
++        if (byStop && SharedConfig.repeatMode == 0 && !forceLoopCurrentPlaylist && desu.inugram.helpers.media.NextAudioHelper.stopAfterMusic()) {
++            last = true;
++            currentPlaylistNum = inu_playlistNum;
++        }
+         if (last && byStop && SharedConfig.repeatMode == 0 && !forceLoopCurrentPlaylist) {
+             if (audioPlayer != null || videoPlayer != null) {
+                 if (audioPlayer != null) {
+@@ -3230,7 +3235,7 @@
+     }
+ 
+     private void checkIsNextVoiceFileDownloaded(int currentAccount) {
+-        if (voiceMessagesPlaylist == null || voiceMessagesPlaylist.size() < 2) {
++        if (voiceMessagesPlaylist == null || voiceMessagesPlaylist.size() < 2 || desu.inugram.helpers.media.NextAudioHelper.skipPreload()) {
+             return;
+         }
+         MessageObject nextAudio = voiceMessagesPlaylist.get(1);
+@@ -3249,7 +3254,7 @@
+     }
+ 
+     private void checkIsNextMusicFileDownloaded(int currentAccount) {
+-        if (!DownloadController.getInstance(currentAccount).canDownloadNextTrack()) {
++        if (!DownloadController.getInstance(currentAccount).canDownloadNextTrack() || desu.inugram.helpers.media.NextAudioHelper.skipPreload()) {
+             return;
+         }
+         ArrayList<MessageObject> currentPlayList = SharedConfig.shuffleMusic ? shuffledPlaylist : playlist;

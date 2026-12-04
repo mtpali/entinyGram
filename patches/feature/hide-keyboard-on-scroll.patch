@@ -1,17 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.su>
-Date: Fri, 10 Apr 2026 00:36:18 +0300
-Subject: hide keyboard when scrolling the chat
-
----
- .../src/main/java/org/telegram/ui/ChatActivity.java        | 7 +++++++
- 1 file changed, 7 insertions(+)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 0000000..0000000 100644
+index 2669706abb..75634782b0 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -6856,6 +6856,13 @@ public class ChatActivity extends BaseFragment implements
+@@ -6948,6 +6948,13 @@
                          wasManualScroll = true;
                          scrollingChatListView = true;
                      } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {

@@ -1,0 +1,63 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index 701b1799e7..c975f0958d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -4728,6 +4728,7 @@
+             return false;
+         }
+         desu.inugram.helpers.LocalPremiumHelper.applyToSelfUser(user, currentAccount);
++        desu.inugram.helpers.badges.BadgeRegistry.applyTo(user);
+         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
+         TLRPC.User oldUser = users.get(user.id);
+         if (oldUser == user && !force) {
+@@ -4883,6 +4884,7 @@
+         if (chat == null) {
+             return;
+         }
++        desu.inugram.helpers.badges.BadgeRegistry.applyTo(chat);
+         TLRPC.Chat oldChat = chats.get(chat.id);
+         if (oldChat == chat) {
+             return;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+index 21d6ab6c05..e076d907a9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+@@ -1285,6 +1285,9 @@
+                     if (((AnimatedEmojiDrawable) drawables[0]).imageReceiver != null) {
+                         ((AnimatedEmojiDrawable) drawables[0]).imageReceiver.setRoundRadius(dp(4));
+                     }
++                    if (cacheType == CACHE_TYPE_EMOJI_STATUS && desu.inugram.helpers.badges.BadgeRegistry.isBadgeEmoji(((AnimatedEmojiDrawable) drawables[0]).getDocumentId())) {
++                        canvas.scale(1.18f, 1.18f, bounds.centerX(), bounds.centerY());
++                    }
+                     if (progress < 1) {
+                         float scale = overshootInterpolator.getInterpolation(progress);
+                         canvas.scale(scale, scale, bounds.centerX(), bounds.centerY());
+@@ -1564,4 +1567,4 @@
+             }
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index a1ee310dc7..d99948d99f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -3014,7 +3014,7 @@
+         }
+         Long emojiStatusId = UserObject.getEmojiStatusDocumentId(user);
+         statusDrawableGiftId = null;
+-        if (emojiStatusId != null) {
++        if (emojiStatusId != null && !desu.inugram.InuConfig.HIDE_PREMIUM_BADGE.getValue()) {
+             final boolean isCollectible = user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible;
+             statusDrawable.set(emojiStatusId, animated);
+             statusDrawable.setParticles(isCollectible, animated);
+@@ -3029,7 +3029,7 @@
+                 showSelectStatusDialog();
+             });
+             SelectAnimatedEmojiDialog.preload(currentAccount);
+-        } else if (user != null && MessagesController.getInstance(currentAccount).isPremiumUser(user)) {
++        } else if (user != null && MessagesController.getInstance(currentAccount).isPremiumUser(user) && !desu.inugram.InuConfig.HIDE_PREMIUM_BADGE.getValue()) {
+             if (premiumStar == null) {
+                 premiumStar = getContext().getResources().getDrawable(R.drawable.msg_premium_liststar).mutate();
+                 premiumStar = new AnimatedEmojiDrawable.WrapSizeDrawable(premiumStar, dp(18), dp(18)) {

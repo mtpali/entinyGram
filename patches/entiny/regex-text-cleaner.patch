@@ -1,0 +1,97 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index 02df0b9ba6..78ab25b905 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -352,6 +352,7 @@
+ 
+     public boolean forceUpdate;
+     public boolean inu_spoiled;
++    public TLRPC.TL_textWithEntities inu_rewrite;
+ 
+     public SendAnimationData sendAnimationData;
+ 
+@@ -3940,7 +3941,7 @@
+             if (type == TYPE_ARTICLE) {
+                 generateLayout(null);
+             } else {
+-                applyNewText(messageOwner.message);
++                applyNewText(inu_rewrite != null ? inu_rewrite.text : messageOwner.message);
+                 generateCaption();
+             }
+             return replyUpdated || true;
+@@ -3999,7 +4000,8 @@
+     public void applyNewText() {
+         translated = false;
+         summarized = false;
+-        applyNewText(messageOwner.message);
++        inu_rewrite = desu.inugram.helpers.chat.TextCleanerHelper.getRewrite(this);
++        applyNewText(inu_rewrite != null ? inu_rewrite.text : messageOwner.message);
+     }
+ 
+     public void applyNewText(CharSequence text) {
+@@ -4868,6 +4870,7 @@
+     }
+ 
+     private void updateMessageText(AbstractMap<Long, TLRPC.User> users, AbstractMap<Long, TLRPC.Chat> chats, LongSparseArray<TLRPC.User> sUsers, LongSparseArray<TLRPC.Chat> sChats) {
++        inu_rewrite = desu.inugram.helpers.chat.TextCleanerHelper.getRewrite(this);
+         TLRPC.User fromUser = null;
+         TLRPC.Chat fromChat = null;
+         if (messageOwner.from_id instanceof TLRPC.TL_peerUser) {
+@@ -6407,6 +6410,9 @@
+                 } else {
+                     messageText = messageOwner.message;
+                 }
++                if (inu_rewrite != null) {
++                    messageText = inu_rewrite.text;
++                }
+             }
+         }
+ 
+@@ -7959,6 +7965,11 @@
+         captionLinksHidden = hideLinks;
+         String text = messageOwner.message;
+         ArrayList<TLRPC.MessageEntity> entities = messageOwner.entities;
++        inu_rewrite = desu.inugram.helpers.chat.TextCleanerHelper.getRewrite(this);
++        if (inu_rewrite != null) {
++            text = inu_rewrite.text;
++            entities = inu_rewrite.entities;
++        }
+         boolean forceManualEntities = false;
+         if (type == TYPE_STORY) {
+             if (messageOwner.media != null && messageOwner.media.storyItem != null) {
+@@ -8342,6 +8353,9 @@
+                 return inu_tt != null ? inu_tt.entities : null;
+             }
+         }
++        if (inu_rewrite != null) {
++            return inu_rewrite.entities;
++        }
+         return messageOwner.entities;
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+index c2e3c74649..59ee154566 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+@@ -2638,7 +2638,7 @@
+         if (messageObject == null || messageObject.messageOwner == null) {
+             return null;
+         }
+-        String text = messageObject.messageOwner.message;
++        String text = messageObject.inu_rewrite != null ? messageObject.inu_rewrite.text : messageObject.messageOwner.message;
+         if (text == null || messageObject.messageOwner.entities == null && !desu.inugram.helpers.chat.BlockedMessagesHelper.shouldSpoil(messageObject)) {
+             return null;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index d78d214f0f..f1b45e5ccb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -6289,7 +6289,7 @@
+                 }
+             }
+         } else if (message.messageOwner.message != null) {
+-            CharSequence mess = message.messageOwner.message;
++            CharSequence mess = message.inu_rewrite != null ? message.inu_rewrite.text : message.messageOwner.message;
+             if (message.hasHighlightedWords()) {
+                 if (message.messageTrimmedToHighlight != null) {
+                     mess = message.messageTrimmedToHighlight;

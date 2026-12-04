@@ -1,0 +1,22 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 865893fe3a..18f7fabe74 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -368,4 +368,4 @@
+     }
+ }
+ 
+-preBuild.dependsOn checkVisibility
++preBuild.dependsOn checkVisibility, preprocessInuSources
+diff --git a/build.gradle b/build.gradle
+index 128443e650..8cadde4ab2 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -80,6 +80,7 @@
+ def currentVerCode = System.getenv('INU_BUILD') ? Integer.parseInt(System.getenv('INU_BUILD')) : getNextLocalBuildNumber()
+ 
+ ext {
++  inuPluginless = true
+   verName = "${APP_VERSION_NAME}${commitId != null ? "-${commitId.take(7)}" : ''}"
+   verCode = currentVerCode
+   stockVerCode = Integer.parseInt(APP_VERSION_CODE)

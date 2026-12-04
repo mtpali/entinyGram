@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index fe771a1b4e..84d3202aa1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -7694,6 +7694,7 @@
+                 checkNavigationBarColor = (boolean) args[1];
+             }
+             checkSystemBarColors(args.length > 2 && (boolean) args[2], true, checkNavigationBarColor && !isNavigationBarColorFrozen && !actionBarLayout.isTransitionAnimationInProgress());
++            desu.inugram.helpers.SplashScreenHelper.sync(this);
+         } else if (id == NotificationCenter.needSetDayNightTheme) {
+             debugInstantThemeSwitch = false;
+             // theme colors never fade: a switch either plays the reveal from a point or recolors everything in one frame

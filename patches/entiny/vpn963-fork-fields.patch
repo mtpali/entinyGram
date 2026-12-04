@@ -1,0 +1,68 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+index b4dfb23b36..1c7b48e46e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+@@ -4081,7 +4081,7 @@
+                         shouldOverwrite = true;
+                     } else if (!newSettingsHash.equals(settings)) {
+                         SharedPreferences.Editor editor = null;
+-                        if (channelImportance == NotificationManager.IMPORTANCE_NONE) {
++                        if (channelImportance == NotificationManager.IMPORTANCE_NONE && NotificationsHelper.syncSystemChannelMute()) {
+                             editor = preferences.edit();
+                             if (isDefault) {
+                                 if (!isInApp) {
+@@ -4104,7 +4104,7 @@
+                                 updateServerNotificationsSettings(dialogId, topicId, true);
+                             }
+                             edited = true;
+-                        } else if (channelImportance != importance) {
++                        } else if (channelImportance != importance && channelImportance != NotificationManager.IMPORTANCE_NONE) {
+                             if (!isInApp) {
+                                 editor = preferences.edit();
+                                 int priority;
+@@ -4308,7 +4308,7 @@
+ 
+         String defaultPath = Settings.System.DEFAULT_NOTIFICATION_URI.getPath();
+ 
+-        boolean isDefault = true;
++        boolean isDefault = !NotificationsHelper.perChatChannelsEnabled(systemNotificationManager);
+         boolean isInApp = !ApplicationLoader.mainInterfacePaused;
+         int chatType = TYPE_PRIVATE;
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index 25cd1a2bda..1f2c92184d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -207,6 +207,7 @@
+     private boolean glassModeIsForum;
+ 
+     private ChatAvatarContainer chatAvatarContainer;
++    public desu.inugram.helpers.chat.BackButtonBadge inu_backBadge;
+ 
+     public boolean inu_backPillMode() {
+         return glassDrawableBack != null && !inu_nonIsland;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+index 8ee46da8bd..8a60b38f31 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+@@ -59,6 +59,7 @@
+ 
+     private int maxWidthPx;
+     public boolean inu_v2Tabs;
++    public int inu_widthMode;
+ 
+     public void setMaxWidth(int maxWidthPx) {
+         if (this.maxWidthPx != maxWidthPx) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index c033247161..1d2da164e9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -15467,8 +15467,6 @@
+                 Object o = recentSearches.get(a);
+                 if (o instanceof SearchResult) {
+                     ((SearchResult) o).num = a;
+-                } else if (o instanceof MessagesController.FaqSearchResult) {
+-                    ((MessagesController.FaqSearchResult) o).num = a;
+                 }
+                 toSave.add(o.toString());
+             }

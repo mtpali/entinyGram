@@ -1,0 +1,33 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 16efc40369..26bd95d539 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -460,6 +460,7 @@
+             return;
+         }
+         desu.inugram.helpers.feed.FeedRequestNormalizer.normalize(currentAccount, object);
++        desu.inugram.helpers.proxy.CensorshipHelper.onSendRequest(object);
+         try {
+             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
+             object.serializeToStream(buffer);
+@@ -734,6 +735,9 @@
+                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
+             }
+         }
++        if (desu.inugram.helpers.proxy.CensorshipHelper.isTunnelActive()) {
++            native_setProxySettings(currentAccount, desu.inugram.helpers.proxy.CensorshipHelper.tunnelHost(), desu.inugram.helpers.proxy.CensorshipHelper.tunnelPort(), "", "", desu.inugram.helpers.proxy.CensorshipHelper.tunnelSecret());
++        }
+         String installer = "";
+         try {
+             Context context = ApplicationLoader.applicationContext;
+@@ -1037,6 +1041,10 @@
+     }
+ 
+     public static void setProxySettings(boolean enabled, ProxySettings settings) {
++        if (desu.inugram.helpers.proxy.CensorshipHelper.isTunnelActive()) {
++            enabled = true;
++            settings = desu.inugram.helpers.proxy.CensorshipHelper.tunnelSettings();
++        }
+         String address = "";
+         int port = 0;
+         String username = "";

@@ -1,18 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: alina sireneva <alina@tei.pet>
-Date: Wed, 12 Aug 2026 22:55:15 +0400
-Subject: local overrides for forum topics view
-
----
- .../src/main/java/org/telegram/messenger/ChatObject.java      | 4 ++++
- .../src/main/java/org/telegram/messenger/MessagesStorage.java | 2 +-
- 2 files changed, 5 insertions(+), 1 deletion(-)
-
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ChatObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/ChatObject.java
-index 0000000..0000000 100644
+index 7e4279d430..2bfb8c5fd7 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/ChatObject.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/ChatObject.java
-@@ -2629,6 +2629,10 @@ public class ChatObject {
+@@ -2629,11 +2629,19 @@
      }
  
      public static boolean areTabsEnabled(TLRPC.Chat chat) {
@@ -22,12 +12,21 @@ index 0000000..0000000 100644
 +        }
          return SharedConfig.forceForumTabs || chat != null && chat.forum_tabs;
      }
+ 
+     /** The topics in a panel that slides in from the right: a forum's own choice, apart from its tabs; always in direct messages. */
+     public static boolean isSidebarEnabled(TLRPC.Chat chat) {
++        final int inuOverride = chat == null || !chat.forum ? 0 : desu.inugram.helpers.chat.ForumDisplayHelper.getOverride(chat.id);
++        if (inuOverride != 0) {
++            return inuOverride == desu.inugram.helpers.chat.ForumDisplayHelper.MODE_SIDEBAR;
++        }
+         return chat != null && (chat.forum && chat.forum_sidebar || chat.monoforum);
+     }
  }
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
-index 0000000..0000000 100644
+index 261d297766..257b596cbc 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
-@@ -19087,7 +19087,7 @@ public class MessagesStorage extends BaseController {
+@@ -19517,7 +19517,7 @@
                  TLRPC.Chat chat = getChat(-dialogId);
                  if (chat != null && chat.forum) {
                      value |= FORUM_TYPE_CHAT;
@@ -36,3 +35,12 @@ index 0000000..0000000 100644
                          value |= FORUM_TYPE_CHAT_TABS;
                      }
                  }
+@@ -19549,7 +19549,7 @@
+         return (value & type) != 0;
+     }
+ 
+-    private void isForumCacheInvalidate(long dialogId) {
++    public void isForumCacheInvalidate(long dialogId) {
+         dialogIsForumTyped.delete(dialogId);
+     }
+ 

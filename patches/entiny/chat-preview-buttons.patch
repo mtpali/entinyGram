@@ -1,0 +1,30 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+index bd25e4f89e..4b8f4ea48e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+@@ -2593,6 +2593,12 @@
+ 
+     @Override
+     public void expandPreviewFragment() {
++        if (previewMenu != null) {
++            if (previewMenu.getParent() != null) {
++                ((ViewGroup) previewMenu.getParent()).removeView(previewMenu);
++            }
++            previewMenu = null;
++        }
+         previewOpenAnimationInProgress = true;
+         inPreviewMode = false;
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 61abcb95be..1afd4f0a21 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -9302,6 +9302,8 @@
+             previewMenu[0].addView(deleteItem);
+         }
+ 
++        desu.inugram.helpers.dialogs.ChatPreviewButtonsHelper.addItems(this, previewMenu[0]);
++
+ 
+         if (isCommunityCell) {
+             if (searchString != null) {

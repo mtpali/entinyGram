@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index b46588833a..45813facf5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -9185,7 +9185,7 @@
+                     availableTimeWidth = photoWidth - dp(14);
+                     backgroundWidth = photoWidth + dp(12);
+ 
+-                    photoImage.setRoundRadius(0);
++                    desu.inugram.helpers.chat.StickerShapeHelper.apply(photoImage, messageObject);
+                     canChangeRadius = false;
+                     if (!messageObject.isOutOwner() && MessageObject.isPremiumSticker(messageObject.getDocument())) {
+                         flipImage = true;

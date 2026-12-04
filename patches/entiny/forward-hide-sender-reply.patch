@@ -1,0 +1,22 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index c722a95786..3dbd8f3798 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -2688,7 +2688,7 @@
+                         newMsg.media_unread = true;
+                     }
+                 }
+-                if (replyToTopMsg == null && suggestionParams == null && msgObj.messageOwner.reply_to != null) {
++                if (!forwardFromMyName && replyToTopMsg == null && suggestionParams == null && msgObj.messageOwner.reply_to != null) {
+                     if (
+                         !(msgObj.messageOwner.reply_to.reply_to_peer_id == null || MessageObject.peersEqual(msgObj.messageOwner.reply_to.reply_to_peer_id, msgObj.messageOwner.peer_id)) ||
+                         ids != null && (msgObj.messageOwner.reply_to.flags & 16) != 0 && ids.contains(msgObj.messageOwner.reply_to.reply_to_msg_id)
+@@ -2718,7 +2718,7 @@
+                 arr.add(newMsg);
+                 StarsController.getInstance(currentAccount).beforeSendingMessage(newMsgObj);
+ 
+-                if (msgObj.replyMessageObject != null) {
++                if (!forwardFromMyName && msgObj.replyMessageObject != null) {
+                     for (int i = 0; i < messages.size(); i++) {
+                         if (messages.get(i).getId() == msgObj.replyMessageObject.getId()) {
+                             newMsgObj.messageOwner.replyMessage = msgObj.replyMessageObject.messageOwner;

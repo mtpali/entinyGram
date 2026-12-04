@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 85dbc37437..54c5d7e047 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -6691,7 +6691,9 @@
+                             canvas.scale(1f - getSideMenuAlpha(), 1f - getSideMenuAlpha(), imageReceiver.getImageX2(), imageReceiver.getImageY2());
+                             canvas.translate(dp(24) * getSideMenuAlpha(), 0f);
+                         }
+-                        imageReceiver.draw(canvas);
++                        if (updateVisibility) {
++                            imageReceiver.draw(canvas);
++                        }
+                         canvas.restore();
+ 
+                         if (!replaceAnimation && child.getTranslationY() != 0) {

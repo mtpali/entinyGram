@@ -1,0 +1,25 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 701b1a8024..6d01627917 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -7012,7 +7012,7 @@
+                         wasManualScroll = true;
+                         scrollingChatListView = true;
+                     } else if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+-                        if (InuConfig.HIDE_KEYBOARD_ON_SCROLL.getValue()) {
++                        if (InuConfig.HIDE_KEYBOARD_ON_SCROLL.getValue() && !(InuConfig.KEEP_KEYBOARD_WHILE_TYPING.getValue() && chatActivityEnterView != null && chatActivityEnterView.hasText())) {
+                             if (isKeyboardVisible()) {
+                                 AndroidUtilities.hideKeyboard(getParentActivity().getCurrentFocus());
+                             } else if (chatActivityEnterView != null) {
+@@ -36652,6 +36652,11 @@
+                             }
+                         };
+                         chatActivity.showFieldPanelForReplyQuote(replyingMessageObject, replyingQuote);
++                        AndroidUtilities.runOnUIThread(() -> {
++                            if (chatActivity.chatActivityEnterView != null) {
++                                chatActivity.chatActivityEnterView.openKeyboard();
++                            }
++                        }, 350);
+                     } else {
+                         chatActivity.showFieldPanelForForward(true, fmessages);
+                     }

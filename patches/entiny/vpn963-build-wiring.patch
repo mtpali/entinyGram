@@ -1,0 +1,99 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 6280c1cee1..865893fe3a 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -45,7 +45,6 @@
+ dependencies {
+     testImplementation 'junit:junit:4.13.2'
+     implementation project(':InuCore')
+-    if (!rootProject.ext.inuPluginless) api project(':InuPluginGuard')
+     implementation 'androidx.core:core:1.16.0'
+     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
+     // with the runtime one, so the version that ships in the APK has to be declared here.
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
+index 6d709262a8..486beb5588 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
+@@ -67,7 +67,6 @@
+     private boolean closeButtonForcedVisible;
+     public final EditTextBoldCursor editText;
+     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+-    public desu.inugram.ui.BlurBehindHelper inu_blurHelper;
+     public desu.inugram.ui.ClassicBarDrawable inu_classicBackground;
+ 
+     public FragmentSearchField(Context context, Theme.ResourcesProvider resourcesProvider) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
+index c2df628ee4..4c730ad292 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java
+@@ -662,7 +662,6 @@
+         INU_PROFILE(TabAnimationType.STATIC, R.drawable.msg_openprofile),
+         INU_SAVED(TabAnimationType.STATIC, R.drawable.msg_saved),
+         INU_ARCHIVE(TabAnimationType.STATIC, R.drawable.msg_archive),
+-        INU_PLUGINS(TabAnimationType.STATIC, R.drawable.entiny_plugins),
+         ARTICLE(R.raw.tab_article, R.raw.tab_article_reverse),
+         GRAM(R.raw.gram, R.raw.gram_reverse),
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index 8314737a03..7d37459dc9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -109,7 +109,6 @@
+     private static final int INDEX_PROFILE = 4;
+     private static final int inu_INDEX_FEED = 5;
+     private static final int INDEX_SEARCH = 6;
+-    private static final int inu_INDEX_PLUGINS = desu.inugram.helpers.menu.MainTabsMenuConfig.Item.PLUGINS.getIndex();
+ 
+     private static int indexToPosition(int index) {
+         return MainTabsHelper.indexToPosition(index);
+@@ -947,8 +946,6 @@
+             return dialogsActivity;
+         } else if (index == inu_INDEX_FEED) {
+             return prepareTabFragment(desu.inugram.ui.feed.FeedActivity.openFeed(true));
+-        } else if (index == inu_INDEX_PLUGINS) {
+-            return prepareTabFragment(MainTabsHelper.createPluginsTab());
+         } else if (index == INDEX_PROFILE) {
+             Bundle args = new Bundle();
+             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
+@@ -964,15 +961,6 @@
+         return dialogsActivity;
+     }
+ 
+-    @Override
+-    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+-        super.onActivityResultFragment(requestCode, resultCode, data);
+-        final BaseFragment fragment = getCurrentVisibleFragment();
+-        if (fragment != null && MainTabsHelper.indexAtPosition(viewPager.getCurrentPosition()) == inu_INDEX_PLUGINS) {
+-            fragment.onActivityResultFragment(requestCode, resultCode, data);
+-        }
+-    }
+-
+     /* */
+ 
+     public GlassTabView[] tabs;
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetEngineService.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetEngineService.java
+index 898e11cf69..55bcb9d8f5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetEngineService.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetEngineService.java
+@@ -102,7 +102,7 @@
+             }
+             processName = name;
+         }
+-        return name.contains(PROCESS_SUFFIX) || name.endsWith(":plugin_analyzer");
++        return name.contains(PROCESS_SUFFIX);
+     }
+ 
+     private final IWidgetEngine.Stub engine = new IWidgetEngine.Stub() {
+diff --git a/settings.gradle b/settings.gradle
+index 91c63d6b02..5a5d40e662 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -44,8 +44,6 @@
+ }.get()
+ 
+ include ':InuCore'
+-include ':InuPluginGuard'
+-project(':InuPluginGuard').projectDir = file('../src/plugin-guard')
+ include ':TMessagesProj'
+ include ':TMessagesProj_App'
+ // Third-party modules, kept in TMessagesProj_Modules (media3 is an included build there, below).

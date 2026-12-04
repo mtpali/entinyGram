@@ -24,7 +24,6 @@ import android.window.OnBackAnimationCallback
 import androidx.annotation.RequiresApi
 import org.telegram.messenger.AndroidUtilities.dpf2
 import org.telegram.ui.ActionBar.ActionBarLayout
-import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
 import kotlin.math.abs
 
@@ -38,7 +37,6 @@ object Material3PredictiveBack {
     private const val COMMIT_DURATION = 450L
     private const val CANCEL_DURATION = 200L
 
-    private val GESTURE_INTERP: Interpolator = PathInterpolator(0.1f, 0.1f, 0f, 1f)
     private val VERTICAL_INTERP: Interpolator = DecelerateInterpolator()
     private val EMPHASIZED_DECELERATE: Interpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
@@ -68,6 +66,8 @@ object Material3PredictiveBack {
         private var savedClipToOutline = false
         private var savedCvbBackground: Drawable? = null
         private var savedCvbForeground: Drawable? = null
+        // cvb children can be detached mid-gesture (attached sheets) and must still get reset
+        private val transformedChildren = HashSet<View>()
         private val scrim = ColorDrawable(Color.BLACK).apply { alpha = Material3BackMotion.SCRIM_ALPHA_BYTE }
 
         private val outlineProvider = object : ViewOutlineProvider() {
@@ -113,7 +113,7 @@ object Material3PredictiveBack {
                 layout.invalidate()
                 attachOverlays()
             }
-            val p = GESTURE_INTERP.getInterpolation(
+            val p = Material3BackMotion.GESTURE.getInterpolation(
                 ((rawP - LAZY_START) / (1f - LAZY_START)).coerceIn(0f, 1f)
             )
             applyFrame(p, backEvent.touchY)
@@ -169,7 +169,12 @@ object Material3PredictiveBack {
             cvb.background = enterBg?.constantState?.newDrawable()
                 ?: ColorDrawable(Theme.getColor(Theme.key_windowBackgroundWhite))
             cvb.foreground = scrim
-            cvb.eachChild { it.setLayerType(View.LAYER_TYPE_HARDWARE, null) }
+            // Promote entering children to HW layers so per-frame scale/translate is texture-only.
+            // (stock already put cv on a HW layer in prepareForMoving.)
+            cvb.eachChild {
+                it.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                transformedChildren.add(it)
+            }
         }
 
         private fun applyFrame(p: Float, touchY: Float) {
@@ -198,6 +203,7 @@ object Material3PredictiveBack {
             cv.invalidateOutline()
 
             cvb.eachChild {
+                transformedChildren.add(it)
                 it.translationX = -enterOffsetPx
                 it.translationY = ty
                 it.scaleX = scale
@@ -210,7 +216,10 @@ object Material3PredictiveBack {
         ): ValueAnimator = ValueAnimator.ofFloat(from, to).apply {
             addUpdateListener {
                 val v = it.animatedValue as Float
-                cvb.eachChild { c -> apply(c, v) }
+                cvb.eachChild { c ->
+                    transformedChildren.add(c)
+                    apply(c, v)
+                }
             }
         }
 
@@ -285,14 +294,16 @@ object Material3PredictiveBack {
                 it.clipToOutline = savedClipToOutline
                 it.outlineProvider = savedOutlineProvider ?: ViewOutlineProvider.BACKGROUND
             }
+            layout.containerViewBack?.eachChild { transformedChildren.add(it) }
+            transformedChildren.forEach {
+                it.translationX = 0f
+                it.translationY = 0f
+                it.scaleX = 1f
+                it.scaleY = 1f
+                it.setLayerType(View.LAYER_TYPE_NONE, null)
+            }
+            transformedChildren.clear()
             layout.containerViewBack?.let { cvb ->
-                cvb.eachChild {
-                    it.translationX = 0f
-                    it.translationY = 0f
-                    it.scaleX = 1f
-                    it.scaleY = 1f
-                    it.setLayerType(View.LAYER_TYPE_NONE, null)
-                }
                 cvb.background = savedCvbBackground
                 cvb.foreground = savedCvbForeground
             }

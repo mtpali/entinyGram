@@ -1,0 +1,120 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 18f7fabe74..5502b2c3aa 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -140,63 +140,12 @@
+ 
+ }
+ 
+-def inuSourceDir = file('src/inu/kotlin')
+ def inuGeneratedSources = layout.buildDirectory.dir('generated/inu/kotlin')
+-def inuSources = fileTree(inuSourceDir) {
+-    include '**/*.kt'
+-    if (rootProject.ext.inuPluginless) {
+-        exclude '**/helpers/plugins/**', '**/ui/settings/Plugin*.kt',
+-            '**/ui/settings/GrantPresentations.kt', '**/ui/settings/ButtonCellFactory.kt'
+-    }
+-}
+-def preprocessInuSources = tasks.register('preprocessInuSources') {
+-    inputs.files(inuSources).withPathSensitivity(PathSensitivity.RELATIVE)
+-    inputs.property('plugins', !rootProject.ext.inuPluginless)
+-    outputs.dir(inuGeneratedSources)
+-    doLast {
+-        def processed = inuSources.files.collectEntries { source ->
+-            def stack = []
+-            def active = true
+-            def output = new StringBuilder()
+-            source.getText('UTF-8').split('(?<=\n)', -1).eachWithIndex { line, index ->
+-                def directive = line =~ /^[\t ]*\/\/[\t ]*#(\w+)(?:[\t ]+([^\r\n]*?))?[\t ]*(?:\r?\n)?$/
+-                def newline = line.endsWith('\r\n') ? '\r\n' : line.endsWith('\n') ? '\n' : ''
+-                if (!directive.matches()) {
+-                    output.append(active ? line : newline)
+-                    return
+-                }
+-                def argument = directive.group(2)?.trim() ?: ''
+-                switch (directive.group(1)) {
+-                    case 'if':
+-                        if (argument != 'PLUGINS') throw new GradleException("${source}:${index + 1}: expected #if PLUGINS")
+-                        stack.add([parent: active, alternate: false, line: index + 1])
+-                        active = active && !rootProject.ext.inuPluginless
+-                        break
+-                    case 'else':
+-                        if (argument || stack.empty || stack.last().alternate) throw new GradleException("${source}:${index + 1}: unexpected #else")
+-                        stack.last().alternate = true
+-                        active = stack.last().parent && rootProject.ext.inuPluginless
+-                        break
+-                    case 'endif':
+-                        if (argument || stack.empty) throw new GradleException("${source}:${index + 1}: unexpected #endif")
+-                        active = stack.removeLast().parent
+-                        break
+-                    default:
+-                        throw new GradleException("${source}:${index + 1}: unknown directive #${directive.group(1)}")
+-                }
+-                output.append(newline)
+-            }
+-            if (!stack.empty) throw new GradleException("${source}:${stack.last().line}: unclosed #if")
+-            [(inuSourceDir.toPath().relativize(source.toPath()).toString()): output.toString()]
+-        }
+-        def targetDir = inuGeneratedSources.get().asFile
+-        delete targetDir
+-        processed.each { path, contents ->
+-            def target = new File(targetDir, path)
+-            target.parentFile.mkdirs()
+-            target.setText(contents, 'UTF-8')
+-        }
+-    }
++def syncInuSources = tasks.register('syncInuSources', Sync) {
++    from('src/inu/kotlin') {
++        include '**/*.kt'
++    }
++    into(inuGeneratedSources)
+ }
+ 
+ // wallet-engine carries patches-native, so its committed prebuilt archive and bindings are stale
+@@ -228,15 +177,7 @@
+     ndkVersion "27.2.12479018"
+ 
+     sourceSets.main.jniLibs.srcDirs = ['./jni/']
+-    sourceSets.androidTest.kotlin.srcDirs += ['src/androidTest/kotlin']
+     sourceSets.main.kotlin.srcDir inuGeneratedSources.get().asFile
+-    if (rootProject.ext.inuPluginless) {
+-        sourceSets.androidTest.kotlin.setSrcDirs([])
+-        sourceSets.androidTest.assets.setSrcDirs([])
+-    } else {
+-        sourceSets.androidTest.jniLibs.srcDirs += ["$rootDir/TMessagesProj_App/build/inuTestJniLibs"]
+-    }
+-
+     // inu
+     sourceSets.main.java.srcDirs += 'src/main/kotlin-osmdroid'
+     // end inu
+@@ -368,4 +309,4 @@
+     }
+ }
+ 
+-preBuild.dependsOn checkVisibility, preprocessInuSources
++preBuild.dependsOn checkVisibility, syncInuSources
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index c745af5ec5..e456b37e12 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -644,8 +644,6 @@
+             </intent-filter>
+         </receiver>
+ 
+-        <provider android:name="desu.inugram.helpers.PluginDropProvider" android:authorities="${applicationId}.plugindev" android:exported="true" android:permission="android.permission.DUMP" />
+-
+         <receiver android:name=".voip.VoIPActionsReceiver" android:exported="false"/>
+ 
+         <receiver android:name=".ShortcutResultReceiver" android:exported="false"/>
+diff --git a/build.gradle b/build.gradle
+index 8cadde4ab2..128443e650 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -80,7 +80,6 @@
+ def currentVerCode = System.getenv('INU_BUILD') ? Integer.parseInt(System.getenv('INU_BUILD')) : getNextLocalBuildNumber()
+ 
+ ext {
+-  inuPluginless = true
+   verName = "${APP_VERSION_NAME}${commitId != null ? "-${commitId.take(7)}" : ''}"
+   verCode = currentVerCode
+   stockVerCode = Integer.parseInt(APP_VERSION_CODE)

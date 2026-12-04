@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 96ff1f47ac..c85c796d2e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -3190,7 +3190,7 @@
+     }
+     
+     // saved music lists are stored top to bottom, while chat playlists are stored oldest first
+-    private boolean isPlaylistOrderReversed() {
++    public boolean isPlaylistOrderReversed() {
+         return currentSavedMusicList != null ? !SharedConfig.playOrderReversed : SharedConfig.playOrderReversed;
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+index 7275a4e11f..849c4f80b6 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+@@ -1631,7 +1631,7 @@
+                     idx++;
+                 }
+                 if (idx >= 0) {
+-                    if (SharedConfig.playOrderReversed) {
++                    if (MediaController.getInstance().isPlaylistOrderReversed()) {
+                         layoutManager.scrollToPosition(idx);
+                     } else {
+                         layoutManager.scrollToPosition(playlist.size() - idx);

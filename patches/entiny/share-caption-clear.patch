@@ -1,0 +1,21 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 4ea27c6acc..c0b8e01323 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -6575,11 +6575,14 @@
+                 });
+                 mainFragmentsStack.get(mainFragmentsStack.size() - 1).showDialog(alert);
+             } else {
+-                if (!TextUtils.isEmpty(message)) {
++                final boolean hasSharedMediaEntries = dialogsFragment != null && dialogsFragment.hasSharedMediaEntries();
++                if (hasSharedMediaEntries) {
++                    sendingText = dialogsFragment.getSharedMediaCaption();
++                    message = null;
++                } else if (!TextUtils.isEmpty(message)) {
+                     sendingText = message;
+                     message = null;
+                 }
+-                final boolean hasSharedMediaEntries = dialogsFragment != null && dialogsFragment.hasSharedMediaEntries();
+                 if (hasSharedMediaEntries) {
+                     final ArrayList<MediaController.PhotoEntry> sharedEntries = dialogsFragment.getSharedMediaEntries();
+                     photoPathsArray = buildSendingInfosFromEntries(sharedEntries);

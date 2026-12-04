@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -32,7 +31,7 @@ import org.telegram.ui.Components.Bulletin
 import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.LayoutHelper
-import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode
+import org.telegram.utils.glass.source.GlassSourceRenderNode
 import org.telegram.ui.MainTabsActivity
 
 // entiny: feed as an embedded ChatActivity in search mode, ported from exteraless (https://github.com/exteraless/exteraless)
@@ -43,6 +42,7 @@ class FeedActivity @JvmOverloads constructor(
 
     private var chatContainer: ChatActivityContainer? = null
     private var embeddedChatCreated = false
+    private var lastSelectionKey = ""
     private var lastConfigGeneration = 0
     private var lastWindowInsets: WindowInsetsCompat? = null
     private var parentTabsGlassInvalidationCallback: Runnable? = null
@@ -62,6 +62,7 @@ class FeedActivity @JvmOverloads constructor(
         val nc = NotificationCenter.getInstance(currentAccount)
         nc.addObserver(this, NotificationCenter.didReceiveNewMessages)
         nc.addObserver(this, NotificationCenter.feedNeedReload)
+        lastSelectionKey = FeedConfig.getInstance(currentAccount).selectionKey
         lastConfigGeneration = FeedConfig.getInstance(currentAccount).generation
         return super.onFragmentCreate()
     }
@@ -234,7 +235,9 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     private fun currentFolderName(): String? {
-        val filterId = FeedConfig.getInstance(currentAccount).folderFilterId
+        val config = FeedConfig.getInstance(currentAccount)
+        config.categories.selected?.let { return it.title }
+        val filterId = config.folderFilterId
         if (filterId == 0) return null
         val filter = MessagesController.getInstance(currentAccount).dialogFilters?.firstOrNull { it.id == filterId } ?: return null
         if (filter.isDefault) return null
@@ -246,31 +249,56 @@ class FeedActivity @JvmOverloads constructor(
 
     private fun showFolderPicker(anchor: View) {
         val folders = pickableFolders()
-        if (folders.isEmpty()) {
+        val config = FeedConfig.getInstance(currentAccount)
+        val categories = config.categories.categories.filterNot { it.hidden }
+        if (folders.isEmpty() && categories.isEmpty()) {
             presentFragment(FeedExcludedChannelsSettingsActivity())
             return
         }
-        val current = FeedConfig.getInstance(currentAccount).folderFilterId
+        val current = config.folderFilterId
+        val selectedCategory = config.categories.selected?.id
         val options = ItemOptions.makeOptions(this, anchor)
         options.setGravity(Gravity.LEFT)
-        if (current != 0) {
+        if (current != 0 || selectedCategory != null) {
             options.add(R.drawable.msg_channel, LocaleController.getString(R.string.InuFeedAllChannels)) { selectFolder(0) }
         }
+        for (category in categories) {
+            if (category.id == selectedCategory) continue
+            options.add(R.drawable.msg_folders, category.title) { selectCategory(category.id) }
+        }
         for (filter in folders) {
-            if (filter.id == current) continue
+            if (selectedCategory == null && filter.id == current) continue
             val info = FolderHelper.getTabInfo(filter)
             val name = info.first.takeIf { it.isNotEmpty() } ?: continue
             options.add(FolderHelper.getTabIcon(info.second), name) { selectFolder(filter.id) }
         }
+        options.add(R.drawable.msg_settings, LocaleController.getString(R.string.InuFeedManageChannels)) {
+            presentFragment(FeedExcludedChannelsSettingsActivity())
+        }
         options.show()
+    }
+
+    private fun selectCategory(id: String) {
+        chat?.saveFeedScrollPosition()
+        FeedConfig.getInstance(currentAccount).selectCategory(id)
+        reloadSelection()
+    }
+
+    private fun reloadSelection() {
+        val config = FeedConfig.getInstance(currentAccount)
+        lastSelectionKey = config.selectionKey
+        lastConfigGeneration = config.generation
+        chat?.clearSelectionMode()
+        chat?.reloadFeed()
+        updateFeedSubtitle()
+        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, 0)
     }
 
     private fun selectFolder(filterId: Int) {
         val config = FeedConfig.getInstance(currentAccount)
+        chat?.saveFeedScrollPosition()
         config.setFolder(filterId)
-        lastConfigGeneration = config.generation
-        chat?.applyFeedConfigChange()
-        updateFeedSubtitle()
+        reloadSelection()
     }
 
     private fun showMarkAllReadDialog() {
@@ -296,7 +324,9 @@ class FeedActivity @JvmOverloads constructor(
     private fun destroyEmbeddedChat() {
         val chatActivity = chat
         if (chatActivity != null) {
-            if (!hasMainTabs && embeddedChatCreated) chatActivity.saveFeedScrollPosition()
+            if (!hasMainTabs && embeddedChatCreated && lastSelectionKey == FeedConfig.getInstance(currentAccount).selectionKey) {
+                chatActivity.saveFeedScrollPosition()
+            }
             chatActivity.setFeedChannelsChangedCallback(null)
             chatActivity.setGlassSourceInvalidationCallback(null)
             if (embeddedChatCreated) chatActivity.onFragmentDestroy()
@@ -351,7 +381,9 @@ class FeedActivity @JvmOverloads constructor(
         invalidateEmbeddedActionBar()
 
         val generation = FeedConfig.getInstance(currentAccount).generation
-        if (generation != lastConfigGeneration) {
+        if (lastSelectionKey != FeedConfig.getInstance(currentAccount).selectionKey) {
+            reloadSelection()
+        } else if (generation != lastConfigGeneration) {
             lastConfigGeneration = generation
             chat?.applyFeedConfigChange()
         } else if (resumedOnce) {
@@ -366,6 +398,7 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     override fun onPause() {
+        chat?.saveFeedScrollPosition()
         super.onPause()
         chatContainer?.let {
             updateFeedViewportActive(false)
@@ -432,7 +465,9 @@ class FeedActivity @JvmOverloads constructor(
         chat?.onPageDownClicked()
     }
 
-    override fun getGlassSource(): BlurredBackgroundSourceRenderNode? = chat?.glassSource
+    override fun getGlassSource(): GlassSourceRenderNode? = chat?.glassSource
+
+    override fun getFrostedGlassSource(): GlassSourceRenderNode? = chat?.frostedGlassSource
 
     override fun onParentBecomeFullyVisible() {
         reattachCurrentFeedVideoTexture()
@@ -442,12 +477,18 @@ class FeedActivity @JvmOverloads constructor(
         parentTabsGlassInvalidationCallback = callback
     }
 
-    private companion object {
-        const val ARG_HAS_MAIN_TABS = "hasMainTabs"
-        const val FEED_SEARCH_TYPE = 4
-        const val MENU_FEED_SETTINGS = 75
-        const val MENU_MARK_ALL_READ = 76
-        const val MENU_FEED_FOLDER = 77
-        const val LOAD_NEW_POSTS_DELAY = 1000L
+    companion object {
+        @JvmStatic
+        @JvmOverloads
+        fun openFeed(hasMainTabs: Boolean = false): BaseFragment =
+            if (InuConfig.USE_TELEGRAM_FEED.value) org.telegram.ui.NewsActivity()
+            else FeedActivity(hasMainTabs = hasMainTabs)
+
+        private const val ARG_HAS_MAIN_TABS = "hasMainTabs"
+        private const val FEED_SEARCH_TYPE = 4
+        private const val MENU_FEED_SETTINGS = 75
+        private const val MENU_MARK_ALL_READ = 76
+        private const val MENU_FEED_FOLDER = 77
+        private const val LOAD_NEW_POSTS_DELAY = 1000L
     }
 }

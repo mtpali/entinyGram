@@ -1,0 +1,14 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index fa5b4d2e1f..869ca20b12 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -41509,6 +41509,9 @@
+             if (chatActivityEnterView != null) {
+                 chatActivityEnterView.closeKeyboard();
+             }
++            if (desu.inugram.helpers.chat.DoubleTapActionHelper.onSideButton(ChatActivity.this, cell)) {
++                return;
++            }
+             MessageObject messageObject = cell.getMessageObject();
+             if (chatMode == MODE_PINNED) {
+                 chatActivityDelegate.openReplyMessage(messageObject.getId());

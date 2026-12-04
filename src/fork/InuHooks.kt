@@ -6,10 +6,14 @@ import android.os.Build
 import desu.inugram.helpers.CrashReporter
 import desu.inugram.helpers.LoginHelper
 import desu.inugram.helpers.ProxyVpnHelper
+import desu.inugram.helpers.SafeModeHelper
 import desu.inugram.helpers.ShortcutHelper
+import desu.inugram.helpers.SplashScreenHelper
+import desu.inugram.helpers.TabletModeHelper
 import desu.inugram.helpers.UrlCleanerHelper
 import desu.inugram.helpers.cloud.CloudSettingsHelper
 import desu.inugram.helpers.dialogs.DrawerHelper
+import desu.inugram.helpers.dialogs.LinkedChatsHelper
 import desu.inugram.helpers.font.FontHelper
 import desu.inugram.helpers.maps.MapsHelper
 import desu.inugram.helpers.security.PasscodeHelper
@@ -17,15 +21,19 @@ import desu.inugram.helpers.theme.MonetHelper
 import desu.inugram.helpers.theme.NonIslandHelper
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.BuildConfig
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
+import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.tl.TL_update
+import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.Components.AnimatedEmojiDrawable
 import org.telegram.ui.Components.AnimatedFloat
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.ChatActivityEnterView
@@ -40,7 +48,12 @@ object InuHooks {
     fun preInit(context: Context) {
         CrashReporter.install()
         InuConfig.load(context)
-        desu.inugram.helpers.network.CensorshipHelper.init()
+        SafeModeHelper.init(context)
+        // entiny: isTablet is read from AndroidUtilities' static block before the config exists, so re-apply it after loading
+        TabletModeHelper.sync()
+        AndroidUtilities.inu_resetTabletCache()
+        CrashReporter.collectNativeExit(context)
+        desu.inugram.helpers.proxy.CensorshipHelper.init()
     }
 
     /**
@@ -56,7 +69,7 @@ object InuHooks {
         syncDoubleTapDelay()
         syncAnimationSpeed()
         syncChatInputRowHeight()
-        desu.inugram.helpers.media.DownloadKeepAliveHelper.startPolling()
+        desu.inugram.helpers.archive.ArchiveScope.init()
         (context.applicationContext as? android.app.Application)?.let { desu.inugram.helpers.MemoryTrimHelper.init(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MonetHelper.registerOverlayChangeReceiver(context)
@@ -67,15 +80,23 @@ object InuHooks {
             ProxyVpnHelper.init(context)
             UrlCleanerHelper.preload()
         }
+        if (BuildConfig.INU_BUILD_TYPE == "debug") SearchRegistry.verifySlugs()
+    }
+
+    @JvmStatic
+    fun resolveClockFormat(): Boolean = when (InuConfig.CLOCK_FORMAT.value) {
+        InuConfig.ClockFormatItem.TWELVE_HOUR -> false
+        InuConfig.ClockFormatItem.TWENTY_FOUR_HOUR -> true
+        else -> android.text.format.DateFormat.is24HourFormat(
+            org.telegram.messenger.ApplicationLoader.applicationContext.createConfigurationContext(
+                android.content.res.Resources.getSystem().configuration
+            )
+        )
     }
 
     @JvmStatic
     fun syncClockFormat() {
-        org.telegram.messenger.LocaleController.is24HourFormat = when (InuConfig.CLOCK_FORMAT.value) {
-            InuConfig.ClockFormatItem.TWELVE_HOUR -> false
-            InuConfig.ClockFormatItem.TWENTY_FOUR_HOUR -> true
-            else -> android.text.format.DateFormat.is24HourFormat(org.telegram.messenger.ApplicationLoader.applicationContext)
-        }
+        org.telegram.messenger.LocaleController.is24HourFormat = resolveClockFormat()
         org.telegram.messenger.LocaleController.getInstance().recreateFormatters()
     }
 
@@ -103,12 +124,15 @@ object InuHooks {
     fun onMessagesControllerCreated(messagesController: MessagesController, account: Int) {
         MapsHelper.syncMapProvider(messagesController)
         desu.inugram.helpers.dialogs.PinHelper.load(account)
+        desu.inugram.helpers.dialogs.HiddenDialogsHelper.load(account)
+        desu.inugram.helpers.dialogs.JoinedChannelRepair.run(account)
         desu.inugram.helpers.dialogs.FolderMembershipHelper.load(account)
         desu.inugram.helpers.dialogs.RecentChatsHelper.load(account)
+        desu.inugram.helpers.chat.BookmarksHelper.load(account)
         desu.inugram.helpers.security.PresenceHelper.load(account)
         desu.inugram.helpers.security.GhostHelper.syncPresence(account)
         desu.inugram.helpers.badges.BadgeRegistry.init(account)
-        desu.inugram.helpers.chat.SavedMessagesHelper.schedulePrune(account)
+        desu.inugram.helpers.archive.ArchiveCache.schedulePrune(account)
         desu.inugram.helpers.security.PresenceHelper.pruneIfNeeded(account)
         AndroidUtilities.runOnUIThread {
             val nc = NotificationCenter.getInstance(account)
@@ -121,6 +145,7 @@ object InuHooks {
     }
 
     fun onNewMessage(message: MessageObject, account: Int) {
+        desu.inugram.helpers.dialogs.HiddenDialogsHelper.unhide(account, message.dialogId)
     }
 
     private fun systemAnimatorScale(): Float = try {
@@ -138,7 +163,7 @@ object InuHooks {
         try {
             Class.forName("android.animation.ValueAnimator")
                 .getMethod("setDurationScale", Float::class.javaPrimitiveType)
-                .invoke(null, systemAnimatorScale() / InuConfig.ANIMATION_SPEED.value)
+                .invoke(null, 1f / InuConfig.ANIMATION_SPEED.value)
         } catch (_: Throwable) {
         }
         AnimatedFloat.inu_multiplier = InuConfig.ANIMATION_SPEED.value
@@ -153,7 +178,7 @@ object InuHooks {
     }
 
     @JvmStatic
-    fun handleIntent(activity: LaunchActivity, intent: Intent?): Boolean {
+    fun handleIntent(activity: LaunchActivity, intent: Intent?, restore: Boolean): Boolean {
         return PasscodeHelper.tryHandleDeepLink(activity, intent)
             || SearchRegistry.tryHandleDeepLink(activity, intent)
             || tryHandleFunDeepLink(activity, intent)
@@ -165,13 +190,17 @@ object InuHooks {
         val uri = intent?.data ?: return false
         if (uri.scheme != "tg") return false
         val host = uri.host ?: uri.schemeSpecificPart?.removePrefix("//")?.substringBefore('/')
-        val (icon, text) = when (host) {
-            "nya" -> R.raw.msg_emoji_cat to "meow~"
-            "woof" -> R.raw.msg_emoji_activities to "woof :3"
+        val (emojiId, text) = when (host) {
+            "nya" -> 6323275213672810256L to "meow~"
+            "woof" -> 5776133475794950313L to "woof :3"
             else -> return false
         }
-        val fragment = activity.actionBarLayout?.lastFragment ?: return false
-        BulletinFactory.of(fragment).createSimpleBulletin(icon, text).show()
+        val account = UserConfig.selectedAccount
+        if (!UserConfig.getInstance(account).isClientActivated) return true
+        AnimatedEmojiDrawable.getDocumentFetcher(account).fetchDocument(emojiId) { document ->
+            val fragment = activity.actionBarLayout?.lastFragment ?: return@fetchDocument
+            BulletinFactory.of(fragment).createEmojiBulletin(document, text).show()
+        }
         return true
     }
 
@@ -183,10 +212,10 @@ object InuHooks {
 
     @JvmStatic
     fun onResume(launchActivity: LaunchActivity) {
+        SplashScreenHelper.sync(launchActivity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MonetHelper.refreshMonetThemeIfChanged()
         }
-        desu.inugram.helpers.SplashThemeHelper.apply(launchActivity)
         val bg = Theme.getColor(Theme.key_windowBackgroundWhite)
         launchActivity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
         CrashReporter.maybeShowReportSheet(launchActivity)
@@ -195,6 +224,16 @@ object InuHooks {
         ProxyVpnHelper.reconcile()
         DrawerHelper.refreshUpdateState()
         desu.inugram.helpers.security.GhostHelper.syncPresence(org.telegram.messenger.UserConfig.selectedAccount)
+    }
+
+    @JvmStatic
+    fun onFragmentResume(fragment: BaseFragment) {
+        LinkedChatsHelper.onFragmentResume(fragment)
+    }
+
+    @JvmStatic
+    fun onFragmentPause(fragment: BaseFragment) {
+        LinkedChatsHelper.onFragmentPause(fragment)
     }
 
     @JvmStatic

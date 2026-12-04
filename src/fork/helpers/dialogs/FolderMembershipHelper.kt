@@ -23,6 +23,14 @@ object FolderMembershipHelper {
         }
     }
 
+    // entiny: local premium raises the client limit only, the server still counts folder chats as a regular account
+    @JvmStatic
+    fun serverLimit(account: Int): Int {
+        val controller = MessagesController.getInstance(account)
+        val premium = org.telegram.messenger.UserConfig.getInstance(account).isPremium
+        return if (premium) controller.config.dialogFiltersChatsLimitPremium.get() else controller.config.dialogFiltersChatsLimitDefault.get()
+    }
+
     @JvmStatic
     fun isLocallyIncluded(account: Int, filterId: Int, dialogId: Long): Boolean {
         if (!InuConfig.UNLIMITED_FOLDER_CHATS.value) return false
