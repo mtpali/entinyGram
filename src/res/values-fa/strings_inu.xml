@@ -1754,4 +1754,22 @@
 <string name="InuNotificationIconNagramXF">NagramXF</string>
 <string name="InuForceLtr">اجبار چیدمان چپ‌به‌راست (Force LTR)</string>
 <string name="InuForceLtrInfo">چیدمان رابط را بدون تغییر زبان انتخاب‌شده یا متن فارسی، چپ‌به‌راست نگه می‌دارد. برای اعمال تغییر، برنامه را دوباره راه‌اندازی کنید.</string>
+    <string name="InuAdditional">اضافی</string>
+    <string name="InuCategoryBackup">اضافی</string>
+    <string name="InuCurrencyLensAuto">خودکار</string>
+    <string name="InuDataBackup">پشتیبان‌گیری و همگام‌سازی</string>
+    <string name="InuDatacenterStatus">وضعیت مراکز داده</string>
+    <string name="InuDonateHidden">کارت حمایت پنهان شد</string>
+    <string name="InuForwardPro">بازارسال حرفه‌ای</string>
+    <string name="InuForwardProEditedNotice">به‌صورت کپی از طرف شما و بدون برچسب بازارسال ارسال می‌شود</string>
+    <string name="InuForwardProEmptyNotice">متن پیام نمی‌تواند خالی باشد</string>
+    <string name="InuForwardProHideCaption">پنهان کردن توضیح‌ها</string>
+    <string name="InuForwardProInfo">کلیدهای فرستنده، توضیح و ارسال بی‌صدا به‌علاوه ویرایش پیش از بازارسال.</string>
+    <string name="InuForwardProPlaceholder">متن پیام</string>
+    <string name="InuIconReplacementOff">پیش‌فرض</string>
+    <string name="InuNotifChannelSync">کانال سیستم گفتگوها را بی‌صدا می‌کند</string>
+    <string name="InuNotifChannelSyncInfo">خاموش کردن اعلان‌های یک کانال در تنظیمات سیستم، آن گفتگوها را داخل برنامه و روی سرور هم بی‌صدا می‌کند. در حالت خاموش، بی‌صدا شدن فقط در تنظیمات سیستم می‌ماند.</string>
+    <string name="InuNotificationIconInfo">در Xiaomi (MIUI/HyperOS) ممکن است سیستم این آیکون را با آیکون برنامه جایگزین کند، پس انتخاب شما آنجا دیده نشود</string>
+    <string name="InuPerChatNotifChannels">کانال جداگانه برای هر گفتگو</string>
+    <string name="InuPerChatNotifChannelsInfo">به‌جای یک کانال مشترک برای هر نوع، برای هر گفتگو یک کانال اعلان سیستمی جداگانه می‌سازد تا بی‌صدا کردن یک کانال یا موضوع بقیه را ساکت نکند. کانال‌های موجود دوباره ساخته می‌شوند.</string>
 </resources>

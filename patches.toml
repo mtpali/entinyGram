@@ -3659,3 +3659,8 @@ message = "Highlight and convert prices in messages."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-03T21:08:43+03:30"
 message = "Preserve VPN963 behavior on Telegram 13.4.0."
+
+[patches."entiny/vpn963-build-wiring.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T07:51:41+03:30"
+message = "Remove plugin-only build wiring and restore stock setting hooks."

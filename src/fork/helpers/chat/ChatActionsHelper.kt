@@ -216,7 +216,7 @@ object ChatActionsHelper {
         val notEncrypted = activity.currentEncryptedChat == null && dialogId != 0L
         if (InuConfig.CHAT_EXPORT.value && notEncrypted) {
             headerItem.lazilyAddSubItem(
-                ChatMenuConfig.Item.CHAT_EXPORT.id, R.drawable.msg_share_solar,
+                ChatMenuConfig.Item.CHAT_EXPORT.id, R.drawable.msg_share,
                 LocaleController.getString(R.string.InuChatExport),
             )
         }

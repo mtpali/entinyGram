@@ -183,7 +183,7 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
         DELETED_MESSAGES("deleted_messages", R.string.InuDeletedArchive, R.drawable.msg_delete),
         EDITED_MESSAGES("edited_messages", R.string.InuEditedArchive, R.drawable.msg_edit),
         GHOST_MODE("ghost_mode", R.string.InuGhostMode, R.drawable.inu_ghost),
-        CHAT_EXPORT("chat_export", R.string.InuChatExport, R.drawable.msg_share_solar),
+        CHAT_EXPORT("chat_export", R.string.InuChatExport, R.drawable.msg_share),
         CHAT_PROXY("chat_proxy", R.string.ProxySettings, R.drawable.outline_shield_check),
         SILENT_BROADCAST("silent_broadcast", R.string.InuSilentBroadcast, R.drawable.input_notify_on),
         BUSINESS_BOT("business_bot", R.string.InuBusinessBot, R.drawable.msg_bot),
@@ -191,8 +191,7 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
         CHAT_DELETE_MY_MESSAGES("chat_delete_my_messages", R.string.InuDeleteMyMessages, R.drawable.msg_delete),
         CHAT_DELETE_MY_REACTIONS("chat_delete_my_reactions", R.string.InuDeleteMyReactions, R.drawable.msg_reactions2),
         CHAT_FORWARD_ALL("chat_forward_all", R.string.InuForwardAll, R.drawable.msg_forward),
-        ENTINY_MENU("entiny_menu", R.string.InuChatMenuEntinyGram, R.drawable.icon_settings_inu),
-        ACTIONS("actions", R.string.InuActions, R.drawable.msg_settings_old);
+        ENTINY_MENU("entiny_menu", R.string.InuChatMenuEntinyGram, R.drawable.icon_settings_inu);
 
         // entiny: fork-owned entries get an id from their position, no ACTION_* constant to keep in sync
         constructor(key: String, labelRes: Int, iconRes: Int) : this(key, emptyList(), labelRes, iconRes)
@@ -263,13 +262,11 @@ class MainTabsMenuConfig(key: String) : MenuOrderConfig<MainTabsMenuConfig.Item>
         FEED("feed", 5, R.string.InuFeed, R.drawable.msg_channel),
         SEARCH("search", 6, R.string.Search, R.drawable.msg_search),
         SAVED("saved", 7, R.string.SavedMessages, R.drawable.msg_saved),
-        ARCHIVE("archive", 8, R.string.ArchivedChats, R.drawable.msg_archive),
-        PLUGINS("plugins", 9, R.string.InuPlugins, R.drawable.entiny_plugins);
+        ARCHIVE("archive", 8, R.string.ArchivedChats, R.drawable.msg_archive);
 
         override val isFeatureOn: Boolean
             get() = when (this) {
                 FEED -> FeedHelper.isEnabled()
-                PLUGINS -> !BuildConfig.INU_PLUGINLESS
                 else -> true
             }
 
@@ -296,7 +293,7 @@ class MainTabsMenuConfig(key: String) : MenuOrderConfig<MainTabsMenuConfig.Item>
     }
 
     companion object {
-        private val OFF_BY_DEFAULT = setOf(Item.CALLS, Item.FEED, Item.SEARCH, Item.SAVED, Item.ARCHIVE, Item.PLUGINS)
+        private val OFF_BY_DEFAULT = setOf(Item.CALLS, Item.FEED, Item.SEARCH, Item.SAVED, Item.ARCHIVE)
     }
 }
 
@@ -369,7 +366,7 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         COMPOSE("compose", R.string.InuMenuCompose, R.drawable.menu_topic_add),
         SAVED_MESSAGES("saved_messages", R.string.SavedMessages, R.drawable.outline_saved_24),
         WALLET("wallet", R.string.WalletAttachMoney, R.drawable.inu_ic_gram),
-        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent_solar),
+        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent),
         BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
         CLEAR_CACHE("clear_cache", R.string.InuClearCache, R.drawable.entiny_trash),
         FEED("feed", R.string.InuFeed, R.drawable.msg_channel),
@@ -550,7 +547,6 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         GHOST_MODE("ghost_mode", R.string.InuGhostMode, R.drawable.inu_ghost),
         SETTINGS("settings", R.string.Settings, R.drawable.msg_settings_old),
         ENTINY_SETTINGS("entiny_settings", R.string.InuSettings, R.drawable.icon_settings_inu),
-        PLUGIN_SETTINGS("plugin_settings", R.string.InuPlugins, R.drawable.msg_customize),
         RESTART_APP("restart_app", R.string.InuRestartApp, R.drawable.msg_retry),
         DIVIDER_2("divider_2", R.string.InuMenuDivider, R.drawable.msg_list),
         DIVIDER_3("divider_3", R.string.InuMenuDivider, R.drawable.msg_list),
@@ -594,7 +590,6 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         private val OFF_BY_DEFAULT = setOf(
             Item.RECENT_CHATS,
             Item.ENTINY_SETTINGS,
-            Item.PLUGIN_SETTINGS,
             Item.RESTART_APP,
             Item.NEW_CHANNEL,
             Item.DIVIDER_2,

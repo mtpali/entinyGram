@@ -158,9 +158,19 @@ export interface IconPack {
   height?: number
 }
 
-export const loadIconPack = (_prefix: string): IconPack => JSON.parse(readFileSync(join(rootDir, 'node_modules/entiny-icons/icons.json'), 'utf8'))
+export const loadIconPack = (prefix: string): IconPack => {
+  const path = prefix === 'tabler' ? '@iconify-json/tabler/icons.json' : 'entiny-icons/icons.json'
+  return JSON.parse(readFileSync(join(rootDir, 'node_modules', path), 'utf8'))
+}
 
 // every glyph here becomes a vector drawable `inu_<set>_<name>` when `bun run setup` runs
 export const ICON_SETS: Record<string, IconSet> = {
   'entiny': { filePrefix: 'entiny', icons: Object.keys(loadIconPack('entiny').icons) },
+  'tabler': {
+    options: { overrideStrokeWidth: 1.67, paddingInset: 1 },
+    icons: [
+      'brand-telegram', 'cloud', 'credit-card', 'currency-bitcoin', 'currency-ethereum', 'currency-solana',
+      'device-floppy', 'diamond', 'heart', 'list', 'menu-2', 'pig-money', 'server', 'terminal-2', 'trash-x', 'world',
+    ],
+  },
 }

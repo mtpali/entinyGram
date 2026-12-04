@@ -1754,4 +1754,22 @@
 <string name="InuNotificationIconNagramXF">NagramXF</string>
 <string name="InuForceLtr">Force LTR</string>
 <string name="InuForceLtrInfo">Keep the interface left-to-right without changing the selected language or Persian text. Restart the app to apply.</string>
+    <string name="InuAdditional">Additional</string>
+    <string name="InuCategoryBackup">Additional</string>
+    <string name="InuCurrencyLensAuto">Automatic</string>
+    <string name="InuDataBackup">Backup &amp; Sync</string>
+    <string name="InuDatacenterStatus">Datacenter status</string>
+    <string name="InuDonateHidden">Support card hidden</string>
+    <string name="InuForwardPro">Forward Pro</string>
+    <string name="InuForwardProEditedNotice">Will be sent as a copy from you, without a forward label</string>
+    <string name="InuForwardProEmptyNotice">Message text can\'t be empty</string>
+    <string name="InuForwardProHideCaption">Hide captions</string>
+    <string name="InuForwardProInfo">Author, caption and silent-send toggles plus editing before forwarding.</string>
+    <string name="InuForwardProPlaceholder">Message text</string>
+    <string name="InuIconReplacementOff">Default</string>
+    <string name="InuNotifChannelSync">System channel mutes chats</string>
+    <string name="InuNotifChannelSyncInfo">Turning notifications off for a channel in the system settings also mutes those chats inside the app and on the server. When off, the mute stays in the system settings only.</string>
+    <string name="InuNotificationIconInfo">On Xiaomi (MIUI/HyperOS) the system may replace this icon with the app icon, so the choice might not be visible there</string>
+    <string name="InuPerChatNotifChannels">Separate channel for every chat</string>
+    <string name="InuPerChatNotifChannelsInfo">Creates an individual system notification channel per chat instead of one shared channel per type, so muting one channel or topic cannot silence the others. Existing channels are recreated.</string>
 </resources>

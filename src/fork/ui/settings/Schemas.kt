@@ -349,6 +349,7 @@ object Schemas {
         }
         section(R.string.InuForwardAndReplies) {
             toggle(InuConfig.CHAT_REMEMBER_ALL_REPLIES, R.string.InuChatRememberAllReplies)
+            toggle(InuConfig.FORWARD_PRO, R.string.InuForwardPro, R.string.InuForwardProInfo)
         }
         section(R.string.InuDoubleTapActions, R.string.InuDoubleTapInfo) {
             custom(
@@ -1213,19 +1214,10 @@ object Schemas {
         section(R.string.InuTypographyAndIcons) {
             link(R.string.InuFonts, R.drawable.entiny_fonts, slug = "font") { FontsSettingsActivity() }
             link(R.string.InuIconReplacement, R.drawable.entiny_icon_pack, slug = "icon-replacement") { IconPacksSettingsActivity() }
-            choice(
-                InuConfig.NOTIFICATION_ICON, R.string.InuNotificationIcon,
-                listOf(R.string.InuNotificationIconTelegram, R.string.InuNotificationIconInugram, R.string.InuNotificationIconOldEntinygram),
-                values = intArrayOf(
-                    InuConfig.NotificationIconItem.TELEGRAM,
-                    InuConfig.NotificationIconItem.INUGRAM,
-                    InuConfig.NotificationIconItem.OLD_ENTINYGRAM,
-                ),
-                onChange = { page -> page.showRestart() },
-            )
         }
         section(R.string.InuDesignStyle) {
             link(R.string.InuMessageDesign, R.drawable.entiny_message_design, slug = "message-design-open") { MessageDesignSettingsActivity() }
+            toggle(InuConfig.UNREAD_BADGE_ON_BACK_BUTTON, R.string.InuUnreadBadgeOnBackButton, R.string.InuUnreadBadgeOnBackButtonInfo)
             group("non-island-ui", R.string.InuNonIslandUI, infoRes = R.string.InuNonIslandHint, onChange = { page, changed ->
                 if (InuConfig.NON_ISLAND_HEADERS in changed) page.rebuildAll()
                 else if (InuConfig.NON_ISLAND_FOLDERS_BAR in changed || InuConfig.NON_ISLAND_GLOBAL_SEARCH in changed || InuConfig.HIDE_FADE_VIEW in changed) page.rebuildSoft()

@@ -210,7 +210,6 @@ object MainTabsHelper {
             MainTabsMenuConfig.Item.SEARCH -> GlassTabView.TabAnimation.INU_SEARCH
             MainTabsMenuConfig.Item.SAVED -> GlassTabView.TabAnimation.INU_SAVED
             MainTabsMenuConfig.Item.ARCHIVE -> GlassTabView.TabAnimation.INU_ARCHIVE
-            MainTabsMenuConfig.Item.PLUGINS -> GlassTabView.TabAnimation.INU_PLUGINS
         }
         val label = if (item == MainTabsMenuConfig.Item.CHATS) R.string.MainTabsChats else item.labelRes
         val tab = if (item == MainTabsMenuConfig.Item.PROFILE && !InuConfig.BOTTOM_TABS_HIDE_PROFILE_AVATAR.value) {
@@ -241,12 +240,6 @@ object MainTabsHelper {
         }
         return true
     }
-
-    @JvmStatic
-    fun createPluginsTab(): BaseFragment? {
-        return null
-    }
-
 
     private const val MENU_ICON_SIZE_DP = 28
 

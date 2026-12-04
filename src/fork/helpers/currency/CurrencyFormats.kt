@@ -32,7 +32,7 @@ object CurrencyFormats {
 
     fun getTargetCurrencyLabel(code: String?): CharSequence {
         if (code.isNullOrEmpty() || AUTO.equals(code, ignoreCase = true)) {
-            return LocaleController.getString(R.string.InuPillStackCurrencyAuto)
+            return LocaleController.getString(R.string.InuCurrencyLensAuto)
         }
         val normalized = normalize(code)
         val name = getTargetCurrencyName(normalized)
