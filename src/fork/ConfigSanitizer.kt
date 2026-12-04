@@ -2,7 +2,6 @@ package desu.inugram
 
 import android.content.SharedPreferences
 import android.util.Log
-import org.telegram.messenger.BuildConfig
 
 object ConfigSanitizer {
     private val stateKeyPrefixes = listOf(
@@ -32,10 +31,6 @@ object ConfigSanitizer {
 
         val activeKeys = items.mapTo(HashSet()) { it.key }
         activeKeys.add("profile_settings_discovered")
-        if (BuildConfig.INU_PLUGINLESS) {
-            activeKeys.add("chat_plugin_actions")
-            activeKeys.add("message_plugin_actions")
-        }
         for (key in prefs.all.keys) {
             if (key in activeKeys || stateKeyPrefixes.any { key.startsWith(it) }) continue
             if (editor == null) editor = prefs.edit()

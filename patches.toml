@@ -3664,3 +3664,8 @@ message = "Preserve VPN963 behavior on Telegram 13.4.0."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-04T07:51:41+03:30"
 message = "Remove plugin-only build wiring and restore stock setting hooks."
+
+[patches."entiny/vpn963-prepare-fork-sources.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-04T08:01:31+03:30"
+message = "Prepare the fork sources for pluginless compilation."
