@@ -1,0 +1,1050 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index c9496674fe..4f88ddea4a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -99,6 +99,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+     private BlurredBackgroundDrawable glassDrawable;
+     private BlurredBackgroundDrawable glassDrawableBack;
+     private BlurredBackgroundDrawable glassDrawableMenu;
++    private Drawable glassDrawableAvatar;
+     public boolean inu_nonIsland;
+     private INavigationLayout.BackButtonState backButtonState = INavigationLayout.BackButtonState.BACK;
+     public ImageView backButtonImageView;
+@@ -212,6 +213,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+ 
+     private ChatAvatarContainer chatAvatarContainer;
+     public boolean doNotDrawCenterGlass;
++    public int inu_glassTitleLeft;
++    public int inu_glassTitleRight;
++    public int inu_glassTop;
++    public int inu_glassBottom;
++    public desu.inugram.helpers.chat.BackButtonBadge inu_backBadge;
++
++    public boolean inu_backPillMode() {
++        return glassDrawableBack != null && !inu_nonIsland;
++    }
++
++    public int inu_backPillExtra() {
++        return inu_backBadge != null && inu_backPillMode() ? inu_backBadge.pillExtra() : 0;
++    }
+ 
+     public void setGlassOnlyBack() {
+         glassOnlyBack = true;
+@@ -221,6 +235,52 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         this.chatAvatarContainer = chatAvatarContainer;
+     }
+ 
++    public int inu_titlePillLeft;
++    public int inu_titlePillRight;
++    public int inu_textBandLeft;
++    public int inu_textBandRight;
++    // entiny: the centered decision latched for the geometry currently in place -- ChatAvatarContainer reads this instead of re-deriving it, so its text can never be laid out for a different pill than the one drawn.
++    public boolean inu_centeredPill;
++    private boolean inu_prevCentered;
++    private final FactorAnimator inu_animatorPillWidth = new FactorAnimator(0, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
++
++    private static final int INU_PILL_TEXT_PADDING_DP = 22;
++    private static final int INU_COMPACT_AVATAR_TEXT_PADDING_DP = 8;
++    private static final int INU_PILL_MIN_WIDTH_DP = 120;
++    // entiny: absorbs the Paint#measureText vs StaticLayout#getLineWidth gap so subtitles don't false-trigger the ellipsis fade.
++    private static final int INU_PILL_TEXT_SLACK_DP = 4;
++
++    private int inu_pillAvatarRoom() {
++        return chatAvatarContainer != null ? chatAvatarContainer.inu_getPillAvatarRoom() : 0;
++    }
++
++    private boolean inu_pillAvatarOnRight() {
++        return chatAvatarContainer != null && chatAvatarContainer.isRightAvatar();
++    }
++
++    // entiny: non-centered header's avatar x, in this action bar's own coords -- see entinyProto/comment-cleanup-notes.md.
++    public int inu_getStaticAvatarLeft() {
++        final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
++        return (hasBackButton ? dp(46) + dp(6) + inu_backPillExtra() : 0) + dp(6) + dp(3);
++    }
++
++    public int inu_getPillTextInsetLeft() {
++        return inu_getPillTextInset(false);
++    }
++
++    public int inu_getPillTextInsetRight() {
++        return inu_getPillTextInset(true);
++    }
++
++    private int inu_getPillTextInset(boolean right) {
++        final int room = inu_pillAvatarRoom();
++        if (room == 0 || inu_pillAvatarOnRight() != right) {
++            return dp(INU_PILL_TEXT_PADDING_DP);
++        }
++        final boolean compact = desu.inugram.helpers.InuUtils.compactChatPill();
++        return room + dp(compact ? INU_COMPACT_AVATAR_TEXT_PADDING_DP : INU_PILL_TEXT_PADDING_DP);
++    }
++
+     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
+         setupGlass(factory, colorProvider, false);
+     }
+@@ -541,7 +601,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+             canvas.save();
+             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? getStatusBarInset() : 0), getMeasuredWidth(), getMeasuredHeight());
+         }
++        final boolean inu_badged = inu_backBadge != null && child == backButtonImageView;
++        if (inu_badged) inu_backBadge.beforeBack(canvas);
+         boolean result = super.drawChild(canvas, child, drawingTime);
++        if (inu_badged) inu_backBadge.afterBack(canvas, child);
+         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
+             Drawable drawable = Theme.getCurrentHolidayDrawable();
+             if (drawable != null) {
+@@ -611,8 +674,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         if (subtitleTextView != null) {
+             return;
+         }
++        if (inu_shouldCenterActionBarTitle()) {
++            isCenterTitle = true;
++        }
+         subtitleTextView = new SimpleTextView(getContext());
+-        subtitleTextView.setGravity(Gravity.LEFT);
++        subtitleTextView.setGravity(isCenterTitle ? Gravity.CENTER : Gravity.LEFT);
+         subtitleTextView.setVisibility(GONE);
+         ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
+         addView(subtitleTextView, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
+@@ -664,7 +730,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         if (titleTextView[i] != null) {
+             return;
+         }
++        if (inu_shouldCenterActionBarTitle()) {
++            isCenterTitle = true;
++        }
+         titleTextView[i] = new SimpleTextView(getContext());
++        if (desu.inugram.InuConfig.CHAT_TITLE_MARQUEE.getValue()) {
++            titleTextView[i].setScrollNonFitText(true);
++            titleTextView[i].setEllipsizeByGradient(false, false);
++        }
+         titleTextView[i].setGravity(isCenterTitle || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+         if (titleColorToSet != 0) {
+             titleTextView[i].setTextColor(titleColorToSet);
+@@ -717,6 +790,46 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         invalidate();
+     }
+ 
++    // entiny: clamp to measured width -- with marquee on, getTextWidth() reports the full untruncated (dp(2000)) layout, which shoved the centering box past the edge.
++    private int inu_clampedTextHalfWidth(SimpleTextView view) {
++        return Math.min(view.getTextWidth(), view.getMeasuredWidth()) / 2;
++    }
++
++    private boolean inu_forceDisableCenterTitle;
++
++    private boolean inu_shouldCenterActionBarTitle() {
++        return !inu_forceDisableCenterTitle && desu.inugram.helpers.InuUtils.shouldCenterTitle(parentFragment);
++    }
++
++    private boolean inu_isRealDialogsMainScreen() {
++        return parentFragment != null && parentFragment.getClass().getSimpleName().equals("DialogsActivity");
++    }
++
++    private void syncInuCenteredGravities() {
++        if (titleTextView != null) {
++            for (int a = 0; a < titleTextView.length; a++) {
++                if (titleTextView[a] != null) {
++                    titleTextView[a].setGravity((isCenterTitle || centerTitleAndGlass) ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
++                }
++            }
++        }
++        if (subtitleTextView != null) {
++            subtitleTextView.setGravity((isCenterTitle || centerTitleAndGlass) ? Gravity.CENTER : Gravity.LEFT);
++        }
++        if (additionalSubtitleTextView != null) {
++            additionalSubtitleTextView.setGravity((isCenterTitle || centerTitleAndGlass) ? Gravity.CENTER : Gravity.LEFT);
++        }
++    }
++
++    public void inu_setForceDisableCenterTitle(boolean value) {
++        if (inu_forceDisableCenterTitle == value) {
++            return;
++        }
++        inu_forceDisableCenterTitle = value;
++        syncInuCenteredGravities();
++        requestLayout();
++    }
++
+     public void setTitleRightMargin(int value) {
+         titleRightMargin = value;
+     }
+@@ -1564,6 +1677,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         int actionBarHeight = getCurrentActionBarHeight();
+         int actionBarHeightSpec = MeasureSpec.makeMeasureSpec(actionBarHeight, MeasureSpec.EXACTLY);
+ 
++        // inu: sync the centered-title flag BEFORE anything is measured so that
++        // widthWrapContent and gravity always agree with the current screen state.
++        // Gravities are re-asserted unconditionally on every pass - a stale LEFT
++        // gravity combined with the symmetric layout throws the title off-center.
++        isCenterTitle = inu_shouldCenterActionBarTitle();
++        syncInuCenteredGravities();
++
+         ignoreLayoutRequest = true;
+         if (actionModeTop != null) {
+             FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) actionModeTop.getLayoutParams();
+@@ -1576,6 +1696,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+ 
+         setMeasuredDimension(width, actionBarHeight + (occupyStatusBar ? getStatusBarInset() : 0) + extraHeight);
+ 
++        // inu: the centered-title pill has to be known before chatAvatarContainer is measured -
++        // that measure sizes title and subtitle to the pill's inner band, so a stale pill here
++        // would ellipsize them against the previous chat's width for a frame.
++        updateGlassBounds(width, getMeasuredHeight());
++
+         int textLeft;
+         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
+             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
+@@ -1583,6 +1708,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         } else {
+             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
+         }
++        if (avatarSearchImageView != null && avatarSearchImageView.getVisibility() != GONE) {
++            textLeft = Math.max(textLeft, dp(56 + 8) + avatarSearchImageView.getMeasuredWidth() + dp(8));
++        }
+         // textLeft += additionalTextLeft;
+ 
+         if (menu != null && menu.getVisibility() != GONE) {
+@@ -1648,6 +1776,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+                 }
+ 
+                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
++                    // inu: keep stock full-width measuring here - the symmetric placement in
++                    // onLayout plus CENTER gravity does the centering; wrapping the view to the
++                    // text width breaks SimpleTextView's internal offsetX and throws it right.
+                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
+                     if (centerScale) {
+                         CharSequence text = titleTextView[i].getText();
+@@ -1695,12 +1826,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+ 
+     @Override
+     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
++        updateGlassBounds(right - left, bottom - top);
+         int additionalTop = occupyStatusBar ? getStatusBarInset() : 0;
+         if (prevWidth != getMeasuredWidth()) {
+             prevWidth = getMeasuredWidth();
+             checkAvatarContainerWidth(animatorAvatarContainerWidth.isAnimating());
+         }
+ 
++        // inu: centered-title state is synced at the top of onMeasure so that
++        // measure (widthWrapContent) and layout always agree with each other.
++
+         int textLeft;
+         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
+             backButtonImageView.layout(0, additionalTop, backButtonImageView.getMeasuredWidth(), additionalTop + backButtonImageView.getMeasuredHeight());
+@@ -1708,11 +1843,30 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         } else {
+             textLeft = glassMode ? dp(24) : dp(AndroidUtilities.isTablet() ? 26 : 18);
+         }
++        if (avatarSearchImageView != null && avatarSearchImageView.getVisibility() != GONE) {
++            textLeft = Math.max(textLeft, dp(56 + 8) + avatarSearchImageView.getMeasuredWidth() + dp(8));
++        }
+         textLeft += additionalTextLeft;
+ 
++        // inu: real right edge of the reserved title band for centered-title layout below —
++        // mirrors menuLeft so the overlap guard adapts to however many menu icons are actually
++        // visible, instead of assuming the full action bar width is free on the right.
++        int inu_centerRightBound = (right - left) - titleRightMargin;
+         if (menu != null && menu.getVisibility() != GONE) {
+             int menuLeft = menu.searchFieldVisible() ? dp(menuOccupyBack ? 0 : AndroidUtilities.isTablet() ? 74 : 66) : (getMeasuredWidth()) - menu.getMeasuredWidth();
+             menu.layout(menuLeft, additionalTop, menuLeft + menu.getMeasuredWidth(), additionalTop + menu.getMeasuredHeight());
++            if (!menu.searchFieldVisible()) {
++                inu_centerRightBound = menuLeft;
++            }
++        }
++        // entiny: on the main dialogs screen, blend the (structurally lopsided) free-band center with the true screen center so the title still reacts to icon count without sitting off-center; elsewhere just use true center.
++        int inu_trueCenter = (right - left) / 2;
++        int inu_centerX;
++        if (inu_isRealDialogsMainScreen()) {
++            int inu_bandCenter = (textLeft + inu_centerRightBound) / 2;
++            inu_centerX = (inu_bandCenter + inu_trueCenter) / 2;
++        } else {
++            inu_centerX = inu_trueCenter;
+         }
+ 
+         for (int i = 0; i < 2; i++) {
+@@ -1727,6 +1881,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+                         textTop = (getCurrentActionBarHeight() - titleTextView[i].getTextHeight()) / 2;
+                     }
+                 }
++                if (isCenterTitle) {
++                    int halfWidth = titleTextView[i].getMeasuredWidth() / 2;
++                    int textHalfWidth = inu_clampedTextHalfWidth(titleTextView[i]);
++                    int drawableBias = titleTextView[i].getCenteringDrawableBias();
++                    int centerX = Math.max(textLeft + textHalfWidth, Math.min(inu_centerRightBound - textHalfWidth, inu_centerX + drawableBias));
++                    titleTextView[i].layout(centerX - halfWidth, additionalTop + textTop - titleTextView[i].getPaddingTop(), centerX + halfWidth, additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
++                    continue;
++                }
+                 int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
+                 titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
+             }
+@@ -1737,13 +1899,27 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         }
+         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
+             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
++            if (isCenterTitle) {
++                int halfWidth = subtitleTextView.getMeasuredWidth() / 2;
++                int textHalfWidth = inu_clampedTextHalfWidth(subtitleTextView);
++                int centerX = Math.max(textLeft + textHalfWidth, Math.min(inu_centerRightBound - textHalfWidth, inu_centerX));
++                subtitleTextView.layout(centerX - halfWidth, additionalTop + textTop, centerX + halfWidth, additionalTop + textTop + subtitleTextView.getTextHeight());
++            } else {
+             int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
+             subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
++            }
+         }
+ 
+         if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
+             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubtitleTextView.getTextHeight()) / 2 - dp(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 1);
+-            additionalSubtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
++            if (isCenterTitle) {
++                int halfWidth = additionalSubtitleTextView.getMeasuredWidth() / 2;
++                int textHalfWidth = inu_clampedTextHalfWidth(additionalSubtitleTextView);
++                int centerX = Math.max(textLeft + textHalfWidth, Math.min(inu_centerRightBound - textHalfWidth, inu_centerX));
++                additionalSubtitleTextView.layout(centerX - halfWidth, additionalTop + textTop, centerX + halfWidth, additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
++            } else {
++                additionalSubtitleTextView.layout(textLeft, additionalTop + textTop, textLeft + additionalSubtitleTextView.getMeasuredWidth(), additionalTop + textTop + additionalSubtitleTextView.getTextHeight());
++            }
+         }
+ 
+         if (avatarSearchImageView != null) {
+@@ -1801,6 +1977,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+             }
+             child.layout(childLeft, childTop, childLeft + width, childTop + height);
+         }
++
++        updateGlassBounds(right - left, bottom - top);
+     }
+ 
+     public void onMenuButtonPressed() {
+@@ -2098,7 +2276,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+                     contains |= glassDrawableMenu != null && glassDrawableMenu.getBounds().contains(x, y);
+                 }
+ 
+-                if (!contains) {
++                if (!contains && !chatAvatarContainer.inu_isIosMenuSlotAvatar()) {
+                     return false;
+                 }
+             }
+@@ -2469,8 +2647,182 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         super.draw(canvas);
+     }
+ 
++    public void updateGlassBounds(int width, int height) {
++        updateGlassBounds(width, height, true);
++    }
++
++    public void updateGlassBounds(int width, int height, boolean allowRequestLayout) {
++        // entiny: latch before anything reads it -- every consumer below (and ChatAvatarContainer) has to resolve the same pass's action-mode/search state.
++        inu_centeredPill = inu_computeCenteredPill();
++        final int p = dp(6);
++        final int s = dp(46);
++        final int menuWidth = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
++        final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
++
++        final int t = height - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
++        final int b = t + s + p * 2;
++
++        final int menuWidthWithPadding = menuWidth + (hasForcedMenuWidth ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
++        // entiny: bound by the menu-slot avatar's own geometry, not the menu's animated width -- the latter measures small before layout/mid-animation and let the pill run under the avatar.
++        final int rightOffset = Math.max(menuWidthWithPadding,
++                chatAvatarContainer == null ? 0 : chatAvatarContainer.inu_getMenuSlotAvatarReserve());
++
++        // entiny: back button's own slot; both the symmetric room and the placement clamp derive from it.
++        final int baseLeft = hasBackButton ? s + p + inu_backPillExtra() : 0;
++        // entiny: static avatar only needs the placement clamp, not the symmetric room -- it implies the compact pill, so clamping is enough to keep clear of it.
++        final int leftLimit = Math.max(baseLeft,
++                chatAvatarContainer == null ? 0 : chatAvatarContainer.inu_getStaticAvatarReserve());
++        int leftDefault = leftLimit;
++        int rightDefault = width - rightOffset;
++
++        final int prevPillLeft = inu_titlePillLeft;
++        final int prevPillRight = inu_titlePillRight;
++        final int prevBandLeft = inu_textBandLeft;
++        final int prevBandRight = inu_textBandRight;
++
++        final boolean centered = inu_centeredPill;
++        if (centered) {
++            // The centered pill positions the container through inu_titlePill* instead of the
++            // stock translation below; drop a translation left over from search or action mode.
++            if (chatAvatarContainer.getTranslationX() != 0) {
++                chatAvatarContainer.setTranslationX(0);
++            }
++            final boolean compactPill = desu.inugram.helpers.InuUtils.compactChatPill();
++            final int symmetricInset = Math.max(baseLeft, rightOffset);
++            final int roomLeft = compactPill ? symmetricInset : leftLimit;
++            final int roomRight = compactPill
++                    ? Math.max(roomLeft + dp(INU_PILL_MIN_WIDTH_DP), width - symmetricInset)
++                    : Math.max(roomLeft, width - rightOffset);
++            final int centerX = (roomLeft + roomRight) / 2;
++            final int textInsetLeft = inu_getPillTextInsetLeft();
++            final int textInsetRight = inu_getPillTextInsetRight();
++
++            int target = compactPill
++                    ? (int) Math.ceil(chatAvatarContainer.inu_getCenteredTextWidth()) + dp(INU_PILL_TEXT_SLACK_DP)
++                        + textInsetLeft + textInsetRight
++                    : roomRight - roomLeft;
++            target = Math.max(target, dp(INU_PILL_MIN_WIDTH_DP));
++            target = Math.min(target, roomRight - Math.max(roomLeft, leftLimit));
++
++            // entiny: snap on the first pass so the header doesn't unfold from nothing on chat open; animate afterwards.
++            if (inu_animatorPillWidth.getFactor() <= 0f) {
++                inu_animatorPillWidth.forceFactor(target);
++            } else if (inu_animatorPillWidth.getToFactor() != target) {
++                inu_animatorPillWidth.animateTo(target);
++            }
++            final int drawn = Math.max(0, (int) inu_animatorPillWidth.getFactor());
++
++            final int pillLeftLimit = Math.max(roomLeft, leftLimit);
++            inu_titlePillLeft = inu_placePill(centerX, target, pillLeftLimit, roomRight);
++            inu_titlePillRight = inu_titlePillLeft + target;
++
++            leftDefault = inu_placePill(centerX, drawn, pillLeftLimit, roomRight);
++            rightDefault = leftDefault + drawn;
++
++            inu_textBandLeft = inu_titlePillLeft + textInsetLeft;
++            inu_textBandRight = inu_titlePillRight - textInsetRight;
++            // entiny: a wide pill is off the screen axis when menu and back sides differ, so center the text on the screen while it fits
++            final int half = Math.min(width / 2 - inu_textBandLeft, inu_textBandRight - width / 2);
++            if (!compactPill && half * 2 >= (int) Math.ceil(chatAvatarContainer.inu_getCenteredTextWidth())) {
++                inu_textBandLeft = width / 2 - half;
++                inu_textBandRight = width / 2 + half;
++            }
++        } else {
++            // entiny: not centered -- pill spans the full back-button-to-menu room, container stays at its own margins (left-aligned), unlike stock's shrink-then-recenter.
++            final int stockRightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
++            final int stockLeft = lerp(hasBackButton ? s + p + inu_backPillExtra() : 0, s + p + (hasBackButton ? inu_backPillExtra() : 0), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
++            leftDefault = stockLeft;
++            rightDefault = width - stockRightOffset;
++            if (chatAvatarContainer != null && chatAvatarContainer.getLayoutParams() instanceof MarginLayoutParams) {
++                // entiny: keep stock's pill-edge-to-avatar inset (p + dp(3)) so the avatar doesn't touch the back button.
++                final float translationX = leftDefault
++                    - ((MarginLayoutParams) chatAvatarContainer.getLayoutParams()).leftMargin
++                    - chatAvatarContainer.getLeftPadding()
++                    + p + dp(3);
++                chatAvatarContainer.setTranslationX(translationX);
++                chatAvatarContainer.setPivotX(chatAvatarContainer.getMeasuredWidth() / 2f - translationX);
++            }
++            inu_titlePillLeft = leftDefault;
++            inu_titlePillRight = rightDefault;
++            inu_textBandLeft = leftDefault;
++            inu_textBandRight = rightDefault;
++            inu_animatorPillWidth.forceFactor(0);
++        }
++
++        inu_glassTitleLeft = leftDefault;
++        inu_glassTitleRight = rightDefault;
++        inu_glassTop = t;
++        inu_glassBottom = b;
++        if (chatAvatarContainer != null && centered) {
++            chatAvatarContainer.inu_followPillEdge(this);
++        }
++
++        // entiny: also request layout on the centered<->not transition itself (action mode/search),
++        // not just bound changes while already centered -- otherwise the pill stays stale through it.
++        // Deliberately not gated on allowRequestLayout: a pass made while only drawing still moves the
++        // pill, and the container would keep drawing its old geometry until some unrelated layout pass.
++        final boolean centeredChanged = centered != inu_prevCentered;
++        inu_prevCentered = centered;
++        if (centeredChanged || (centered && (inu_titlePillLeft != prevPillLeft || inu_titlePillRight != prevPillRight || inu_textBandLeft != prevBandLeft || inu_textBandRight != prevBandRight))) {
++            inu_requestAvatarContainerLayout();
++        }
++    }
++
++    private boolean inu_computeCenteredPill() {
++        return chatAvatarContainer != null
++                && chatAvatarContainer.inu_isCenteredCandidate()
++                && (chatAvatarContainer.getVisibility() == VISIBLE || (!isSearchFieldVisible && !isActionModeShowed()));
++    }
++
++    // Center a pill of the given width, then keep it clear of the back button and the menu.
++    private int inu_placePill(int centerX, int pillWidth, int leftLimit, int rightLimit) {
++        int left = centerX - pillWidth / 2;
++        if (left + pillWidth > rightLimit) {
++            left = rightLimit - pillWidth;
++        }
++        if (left < leftLimit) {
++            left = leftLimit;
++        }
++        return left;
++    }
++
++    // entiny: pill moved outside a layout pass (new subtitle, menu item) -- ask for one; skipped if already pending (self-terminating, pill is a pure function of slot geometry).
++    private void inu_requestAvatarContainerLayout() {
++        final ChatAvatarContainer container = chatAvatarContainer;
++        if (container == null || container.isLayoutRequested() || isLayoutRequested()) {
++            return;
++        }
++        if (isInLayout() || container.isInLayout()) {
++            AndroidUtilities.runOnUIThread(container::requestLayout);
++        } else {
++            container.requestLayout();
++        }
++    }
++
++    private boolean inu_needsUpdateGlassBounds() {
++        return inu_glassTitleRight == 0
++                // entiny: a flip in the decision itself has to be seen while only drawing too -- none of the animators below move for it, so the pill would otherwise stay at the previous shape.
++                || inu_centeredPill != inu_computeCenteredPill()
++                || (inu_animatorPillWidth != null && inu_animatorPillWidth.isAnimating())
++                || (animatorMenuItemsWidth != null && animatorMenuItemsWidth.isAnimating())
++                || (animatorHasMenuItems != null && animatorHasMenuItems.isAnimating())
++                || (animatorAvatarContainerWidth != null && animatorAvatarContainerWidth.isAnimating())
++                || (animatorAvatarContainerHasAvatar != null && animatorAvatarContainerHasAvatar.isAnimating())
++                || (inu_backBadge != null && inu_backBadge.isMoving());
++    }
++
++    public boolean inu_hideChatPill() {
++        return desu.inugram.InuConfig.CHAT_HEADER_NO_PILL.getValue()
++                && chatAvatarContainer != null
++                && chatAvatarContainer.inu_isRealChatHeader()
++                && !isSearchFieldVisible && !actionModeVisible;
++    }
++
+     @Override
+     protected void dispatchDraw(Canvas canvas) {
++        if (inu_needsUpdateGlassBounds()) {
++            updateGlassBounds(getWidth(), getHeight(), false);
++        }
+         if (drawSectionsBackground) {
+             final int color = Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundGray), customHeaderAlpha / 255f);
+ 
+@@ -2514,7 +2866,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
+         final int b = t + s + p * 2;
+ 
+-        if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
++        final boolean hideChatPill = inu_hideChatPill();
++        if (hideChatPill && inu_nonIsland) {
++            blurScrimPaint.setColor(getThemedColor(Theme.key_actionBarDefault));
++            canvas.drawRect(0, 0, getWidth(), getHeight(), blurScrimPaint);
++        }
++        if (glassDrawable != null && !glassOnlyBack && drawGlassTitle && !hideChatPill) {
+             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
+                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
+                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
+@@ -2527,33 +2884,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+                     glassDrawable.draw(canvas);
+                 }
+             } else {
+-                final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
+-                final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
+-
+-                final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
+-                final int rightDefault = getWidth() - rightOffset;
+-                final int widthDefault = rightDefault - leftDefault;
+-                final int left, right;
+-                if (chatAvatarContainer != null && !inu_nonIsland) {
+-                    final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
+-                    left = (rightDefault + leftDefault - width) / 2;
+-                    right = left + width;
+-
+-                    final float translationX = left
+-                            - ((MarginLayoutParams)(chatAvatarContainer.getLayoutParams())).leftMargin
+-                            - chatAvatarContainer.getLeftPadding()
+-                            + p + dp(3);
+-                    chatAvatarContainer.setTranslationX(translationX);
+-                    chatAvatarContainer.setPivotX((chatAvatarContainer.getMeasuredWidth()) / 2f - translationX );
+-                } else {
+-                    left = leftDefault;
+-                    right = rightDefault;
+-                }
+-
+                 if (inu_nonIsland) {
+                     glassDrawable.setBounds(0, 0, getWidth(), getHeight());
+                 } else {
+-                    glassDrawable.setBounds(left, t, right, b);
++                    glassDrawable.setBounds(inu_glassTitleLeft, t, inu_glassTitleRight, b);
+                 }
+                 if (!doNotDrawCenterGlass) {
+                     glassDrawable.draw(canvas);
+@@ -2561,7 +2895,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+             }
+         }
+         if (glassDrawableBack != null && hasBackButton && !inu_nonIsland) {
+-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
++            glassDrawableBack.setBounds(0, t, s + p * 2 + inu_backPillExtra(), b);
+             glassDrawableBack.draw(canvas);
+         }
+         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay() && !inu_nonIsland) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BackDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BackDrawable.java
+index d359213fa6..cd3e175f07 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BackDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BackDrawable.java
+@@ -40,6 +40,7 @@ public class BackDrawable extends Drawable {
+     private boolean rotated = true;
+     private int arrowRotation;
+     private final desu.inugram.helpers.icons.BackIcon inu_packIcon;
++    public float inu_tail = 1f;
+ 
+     public float getRotation() {
+         return finalRotation;
+@@ -128,7 +129,7 @@ public class BackDrawable extends Drawable {
+         }
+ 
+         canvas.save();
+-        canvas.translate(getIntrinsicWidth() / 2f, getIntrinsicHeight() / 2f);
++        canvas.translate(getIntrinsicWidth() / 2f + AndroidUtilities.dp(3.25f) * (1f - inu_tail) * (1f - currentRotation), getIntrinsicHeight() / 2f);
+         if (arrowRotation != 0) {
+             canvas.rotate(arrowRotation);
+         }
+@@ -140,7 +141,8 @@ public class BackDrawable extends Drawable {
+             canvas.rotate(135 + currentRotation * (reverseAngle ? -180 : 180));
+             rotation = 1.0f;
+         }
+-        canvas.drawLine(AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation)), 0, AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation), 0, paint);
++        float inu_x0 = AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation));
++        canvas.drawLine(inu_x0, 0, AndroidUtilities.lerp(inu_x0, AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation), Math.max(inu_tail, rotation)), 0, paint);
+         float startYDiff = AndroidUtilities.dp(-0.25f);
+         float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
+         float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-7f - 0.25f, 0f, rotation));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+index 934250e5c8..11195da7f5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+@@ -83,6 +83,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+     private boolean scrollNonFitText;
+     private boolean textDoesNotFit;
+     private boolean inu_rtlTruncated;
++    public boolean inu_resetScrollWhenFits;
+     private float scrollingOffset;
+     private long lastUpdateTime;
+     private int currentScrollDelay;
+@@ -97,10 +98,13 @@ public class SimpleTextView extends View implements Drawable.Callback {
+     private int layoutOffsetX;
+     private int offsetY;
+     private int textWidth;
++    private float cachedExactTextWidth = -1f;
+     private int totalWidth;
+     private int textHeight;
+     public int rightDrawableX;
+     public int rightDrawableY;
++    public int rightDrawable2X;
++    public int rightDrawable2Y;
+     private boolean wasLayout;
+ 
+     private boolean leftDrawableOutside, rightDrawableOutside;
+@@ -132,6 +136,8 @@ public class SimpleTextView extends View implements Drawable.Callback {
+     private boolean rightDrawableHidden;
+     private OnClickListener rightDrawableOnClickListener;
+     private boolean maybeClick;
++    private OnClickListener rightDrawable2OnClickListener;
++    private boolean maybeClick2;
+     private float touchDownX, touchDownY;
+ 
+     private AnimatedEmojiSpan.EmojiGroupedSpans emojiStack;
+@@ -208,6 +214,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+             return;
+         }
+         textPaint.setTextSize(newSize);
++        cachedExactTextWidth = -1f;
+         if (!recreateLayoutMaybe()) {
+             invalidate();
+         }
+@@ -245,7 +252,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+     }
+ 
+     public void setEllipsizeByGradient(boolean value, Boolean forceLeft) {
+-        if (scrollNonFitText == value) {
++        if (ellipsizeByGradient == value && java.util.Objects.equals(forceEllipsizeByGradientLeft, forceLeft)) {
+             return;
+         }
+         ellipsizeByGradient = value;
+@@ -305,6 +312,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+ 
+     public void setTypeface(Typeface typeface) {
+         textPaint.setTypeface(typeface);
++        cachedExactTextWidth = -1f;
+     }
+ 
+     public int getSideDrawablesSize() {
+@@ -323,6 +331,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
+         return size;
+     }
+ 
++    // entiny: offset so the NAME (text + leading drawable, e.g. our dev badge) centers, not the whole leftDrawable|text|rightDrawables unit -- only trailing decorations (verified/star/status/bell) are discounted.
++    public int getCenteringDrawableBias() {
++        final int left = leftDrawable != null ? leftDrawable.getIntrinsicWidth() + drawablePadding : 0;
++        return Math.max(0, getSideDrawablesSize() - left) / 2;
++    }
++
+     public TextPaint getPaint() {
+         return textPaint;
+     }
+@@ -343,7 +357,8 @@ public class SimpleTextView extends View implements Drawable.Callback {
+ 
+             layoutOffsetX = 0;
+             if ((gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.CENTER_HORIZONTAL) {
+-                offsetX = Math.max(0, (width - textWidth) / 2);
++                int totalContentWidth = textWidth + getSideDrawablesSize();
++                offsetX = Math.max(0, (width - totalContentWidth) / 2);
+                 layoutOffsetX = -(int) layout.getLineLeft(0);
+             } else if ((gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT) {
+                 if (firstLineLayout != null) {
+@@ -371,6 +386,10 @@ public class SimpleTextView extends View implements Drawable.Callback {
+                 }
+             }
+             textDoesNotFit = textWidth + rightDrawableWidth > (width - paddingRight);
++            if (inu_resetScrollWhenFits && !textDoesNotFit) {
++                scrollingOffset = 0;
++                currentScrollDelay = SCROLL_DELAY_MS;
++            }
+             inu_rtlTruncated = ellipsizeByGradient && !scrollNonFitText && textDoesNotFit && layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT && (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT;
+             if (inu_rtlTruncated) {
+                 offsetX -= textWidth + rightDrawableWidth - (width - paddingRight);
+@@ -713,6 +732,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+             return false;
+         }
+         text = value;
++        cachedExactTextWidth = -1f;
+         currentScrollDelay = SCROLL_DELAY_MS;
+         recreateLayoutMaybe();
+         return true;
+@@ -1096,7 +1116,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
+                 } else {
+                     fadePaint.setAlpha(255);
+                 }
+-                canvas.drawRect(textOffsetX, 0, textOffsetX + dp(6), getMeasuredHeight(), fadePaint);
++                // entiny: the fade shader spans 0..6dp, so it has to move past a pinned left drawable
++                final int inu_fadeShift = leftDrawableOutside ? textOffsetX : 0;
++                canvas.save();
++                canvas.translate(inu_fadeShift, 0);
++                canvas.drawRect(textOffsetX - inu_fadeShift, 0, textOffsetX - inu_fadeShift + dp(6), getMeasuredHeight(), fadePaint);
++                canvas.restore();
+                 canvas.save();
+                 canvas.translate(getMaxTextWidth() - paddingRight - dp(6), 0);
+                 canvas.drawRect(0, 0, 0 + dp(6), getMeasuredHeight(), fadePaintBack);
+@@ -1189,17 +1214,22 @@ public class SimpleTextView extends View implements Drawable.Callback {
+         return getMeasuredWidth() - (rightDrawableOutside && rightDrawable != null ? rightDrawable.getIntrinsicWidth() + drawablePadding : 0) - (rightDrawableOutside && rightDrawable2 != null ? rightDrawable2.getIntrinsicWidth() + drawablePadding : 0);
+     }
+ 
++    private float getExactTextWidthOnly() {
++        if (cachedExactTextWidth < 0) {
++            CharSequence t = getText();
++            cachedExactTextWidth = (t != null && t.length() > 0) ? getPaint().measureText(t.toString()) : 0f;
++        }
++        return cachedExactTextWidth;
++    }
++
+     public float getExactWidth() {
+-        return getPaint().measureText(getText().toString())
++        return getExactTextWidthOnly()
+                 + getSideDrawablesSize()
+                 - (leftDrawable != null || rightDrawable != null || rightDrawable2 != null ? drawablePadding : 0);
+     }
+ 
+     public float getExactWidthIncludeDrawables() {
+-        return getExactWidth()
+-            + (leftDrawable != null ? leftDrawable.getIntrinsicWidth() : 0)
+-            + (rightDrawable != null ? rightDrawable.getIntrinsicWidth() : 0)
+-            + (rightDrawable2 != null ? rightDrawable2.getIntrinsicWidth() : 0);
++        return getExactTextWidthOnly() + getSideDrawablesSize();
+     }
+ 
+     private void drawLayout(Canvas canvas) {
+@@ -1351,14 +1381,6 @@ public class SimpleTextView extends View implements Drawable.Callback {
+         return rightDrawableOutside;
+     }
+ 
+-    private int rightDrawableX, rightDrawableY;
+-    private OnClickListener rightDrawableOnClickListener;
+-    private boolean maybeClick;
+-
+-    private int rightDrawable2X, rightDrawable2Y;
+-    private OnClickListener rightDrawable2OnClickListener;
+-    private boolean maybeClick2;
+-
+     public void setRightDrawableOnClick(OnClickListener onClickListener) {
+         rightDrawableOnClickListener = onClickListener;
+     }
+@@ -1369,9 +1391,27 @@ public class SimpleTextView extends View implements Drawable.Callback {
+ 
+     @Override
+     public boolean onTouchEvent(MotionEvent event) {
+-        if (rightDrawableOnClickListener != null && rightDrawable != null) {
+-            AndroidUtilities.rectTmp.set(rightDrawableX - dp(16), rightDrawableY - dp(16), rightDrawableX + dp(16), rightDrawableY + dp(16));
+-            if (event.getAction() == MotionEvent.ACTION_DOWN && AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY())) {
++        if (event.getAction() == MotionEvent.ACTION_DOWN) {
++            boolean in1 = false;
++            boolean in2 = false;
++            if (rightDrawableOnClickListener != null && rightDrawable != null) {
++                AndroidUtilities.rectTmp.set(rightDrawableX - dp(16), rightDrawableY - dp(16), rightDrawableX + dp(16), rightDrawableY + dp(16));
++                in1 = AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY());
++            }
++            if (rightDrawable2OnClickListener != null && rightDrawable2 != null) {
++                AndroidUtilities.rectTmp.set(rightDrawable2X - dp(16), rightDrawable2Y - dp(16), rightDrawable2X + dp(16), rightDrawable2Y + dp(16));
++                in2 = AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY());
++            }
++            if (in1 && in2) {
++                float dist1 = Math.abs(event.getX() - rightDrawableX);
++                float dist2 = Math.abs(event.getX() - rightDrawable2X);
++                if (dist1 <= dist2) {
++                    in2 = false;
++                } else {
++                    in1 = false;
++                }
++            }
++            if (in1) {
+                 maybeClick = true;
+                 touchDownX = event.getX();
+                 touchDownY = event.getY();
+@@ -1379,28 +1419,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
+                 if (rightDrawable instanceof PressableDrawable) {
+                     ((PressableDrawable) rightDrawable).setPressed(true);
+                 }
+-            } else if (event.getAction() == MotionEvent.ACTION_MOVE && maybeClick) {
+-                if (Math.abs(event.getX() - touchDownX) >= AndroidUtilities.touchSlop || Math.abs(event.getY() - touchDownY) >= AndroidUtilities.touchSlop) {
+-                    maybeClick = false;
+-                    getParent().requestDisallowInterceptTouchEvent(false);
+-                    if (rightDrawable instanceof PressableDrawable) {
+-                        ((PressableDrawable) rightDrawable).setPressed(false);
+-                    }
+-                }
+-            } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+-                if (maybeClick && event.getAction() == MotionEvent.ACTION_UP) {
+-                    rightDrawableOnClickListener.onClick(this);
+-                    if (rightDrawable instanceof PressableDrawable) {
+-                        ((PressableDrawable) rightDrawable).setPressed(false);
+-                    }
+-                }
+-                maybeClick = false;
+-                getParent().requestDisallowInterceptTouchEvent(false);
+-            }
+-        }
+-        if (rightDrawable2OnClickListener != null && rightDrawable2 != null) {
+-            AndroidUtilities.rectTmp.set(rightDrawable2X - dp(16), rightDrawable2Y - dp(16), rightDrawable2X + dp(16), rightDrawable2Y + dp(16));
+-            if (event.getAction() == MotionEvent.ACTION_DOWN && AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY())) {
++            } else if (in2) {
+                 maybeClick2 = true;
+                 touchDownX = event.getX();
+                 touchDownY = event.getY();
+@@ -1408,24 +1427,38 @@ public class SimpleTextView extends View implements Drawable.Callback {
+                 if (rightDrawable2 instanceof PressableDrawable) {
+                     ((PressableDrawable) rightDrawable2).setPressed(true);
+                 }
+-            } else if (event.getAction() == MotionEvent.ACTION_MOVE && maybeClick2) {
+-                if (Math.abs(event.getX() - touchDownX) >= AndroidUtilities.touchSlop || Math.abs(event.getY() - touchDownY) >= AndroidUtilities.touchSlop) {
+-                    maybeClick2 = false;
+-                    getParent().requestDisallowInterceptTouchEvent(false);
+-                    if (rightDrawable2 instanceof PressableDrawable) {
+-                        ((PressableDrawable) rightDrawable2).setPressed(false);
+-                    }
+-                }
+-            } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+-                if (maybeClick2 && event.getAction() == MotionEvent.ACTION_UP) {
+-                    rightDrawable2OnClickListener.onClick(this);
+-                    if (rightDrawable2 instanceof PressableDrawable) {
+-                        ((PressableDrawable) rightDrawable2).setPressed(false);
+-                    }
++            }
++        } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
++            if (maybeClick && (Math.abs(event.getX() - touchDownX) >= AndroidUtilities.touchSlop || Math.abs(event.getY() - touchDownY) >= AndroidUtilities.touchSlop)) {
++                maybeClick = false;
++                getParent().requestDisallowInterceptTouchEvent(false);
++                if (rightDrawable instanceof PressableDrawable) {
++                    ((PressableDrawable) rightDrawable).setPressed(false);
+                 }
++            }
++            if (maybeClick2 && (Math.abs(event.getX() - touchDownX) >= AndroidUtilities.touchSlop || Math.abs(event.getY() - touchDownY) >= AndroidUtilities.touchSlop)) {
+                 maybeClick2 = false;
+                 getParent().requestDisallowInterceptTouchEvent(false);
++                if (rightDrawable2 instanceof PressableDrawable) {
++                    ((PressableDrawable) rightDrawable2).setPressed(false);
++                }
++            }
++        } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
++            if (maybeClick && event.getAction() == MotionEvent.ACTION_UP) {
++                rightDrawableOnClickListener.onClick(this);
++            }
++            if (maybeClick2 && event.getAction() == MotionEvent.ACTION_UP) {
++                rightDrawable2OnClickListener.onClick(this);
++            }
++            if (rightDrawable instanceof PressableDrawable) {
++                ((PressableDrawable) rightDrawable).setPressed(false);
++            }
++            if (rightDrawable2 instanceof PressableDrawable) {
++                ((PressableDrawable) rightDrawable2).setPressed(false);
+             }
++            maybeClick = false;
++            maybeClick2 = false;
++            getParent().requestDisallowInterceptTouchEvent(false);
+         }
+         return super.onTouchEvent(event) || maybeClick || maybeClick2;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomSheetWithRecyclerListView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomSheetWithRecyclerListView.java
+index bb54cf4a2f..cfd258a34e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomSheetWithRecyclerListView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/BottomSheetWithRecyclerListView.java
+@@ -503,6 +503,7 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
+                 }
+             });
+ 
++            actionBar.inu_setForceDisableCenterTitle(true); // inu: sheet titles are left-aligned by design
+             containerView.addView(recyclerListView);
+             containerView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 6, 0));
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index ad09511425..1774775b0e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -6092,6 +6092,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         nameTextView.setPivotX(0);
+         nameTextView.setPivotY(0);
+         nameTextView.setScrollNonFitText(true);
++        nameTextView.inu_resetScrollWhenFits = true;
+         nameTextView.setFocusable(true);
+         nameTextView.setEllipsizeByGradient(true);
+         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
+@@ -9417,9 +9418,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         nameY = AndroidUtilities.lerp(minNameY, backwardInitialValues[8], backwardDiff);
+         onlineY = AndroidUtilities.lerp(minOnlineY, backwardInitialValues[9], backwardDiff);
+ 
+-        final float minimizedX = prevAvatarTranslation - dp(109) + dp(desu.inugram.helpers.theme.NonIslandHelper.chatElements() ? 54 : 48);
+-        final float nameX = lerp(getPreviousHeaderTranslationX(nameTextView, PREVIOUS_HEADER_TITLE, minimizedX), backwardInitialValues[12], backwardDiff);
+-        final float onlineX = lerp(getPreviousHeaderTranslationX(onlineTextView, PREVIOUS_HEADER_SUBTITLE, minimizedX + customPhotoOffset) - customPhotoOffset, backwardInitialValues[13], backwardDiff);
++        final float nameX = lerp(getPreviousHeaderTranslationX(nameTextView, PREVIOUS_HEADER_TITLE, inu_getStartTitleX()), backwardInitialValues[12], backwardDiff);
++        final float onlineX = lerp(getPreviousHeaderTranslationX(onlineTextView, PREVIOUS_HEADER_SUBTITLE, inu_getStartSubtitleX(customPhotoOffset)) - customPhotoOffset, backwardInitialValues[13], backwardDiff);
+         nameTextView.setTranslationX(nameX);
+         nameTextView.setTranslationY(nameY);
+         onlineTextView.setTranslationX(onlineX + customPhotoOffset);
+@@ -9885,7 +9885,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 final float avatarBottom = (float) Math.floor(endNameY) + (avatarContainer.getHeight() * avatarContainer.getScaleY() + dpf2(8)) * (openAnimationInProgress ? avatarAnimationProgress : diff);
+                 nameY = avatarBottom + dp(1.3f) + dp(7) * diff + titleAnimationsYDiff * (1f - avatarAnimationProgress);
+                 onlineY = avatarBottom + dp(24) + (float) Math.floor(11 * AndroidUtilities.density) * diff;
+-                final float minimizedX = openAnimationInProgress ? (prevAvatarTranslation - dp(109) + dp(desu.inugram.helpers.theme.NonIslandHelper.chatElements() ? 54 : 48)) : -dpf2(42 + 4);
++                final float minimizedX = openAnimationInProgress ? inu_getStartTitleX() : -dpf2(42 + 4);
++                final float minimizedOnlineX = openAnimationInProgress ? inu_getStartSubtitleX(0) : -dpf2(42 + 4);
+ 
+                 if (showStatusButton != null) {
+                     showStatusButton.setAlpha((int) (0xFF * diff));
+@@ -9913,7 +9914,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 if (openAnimationInProgress) {
+                     // from the title of the chat's header to the centre
+                     nameX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(nameTextView, PREVIOUS_HEADER_TITLE, minimizedX), nameX, diff);
+-                    onlineX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(onlineTextView, PREVIOUS_HEADER_SUBTITLE, minimizedX), onlineX, diff);
++                    onlineX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(onlineTextView, PREVIOUS_HEADER_SUBTITLE, minimizedOnlineX), onlineX, diff);
+                 }
+ 
+                 if (expandAnimator == null || !expandAnimator.isRunning()) {
+@@ -11083,6 +11084,44 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+     boolean profileTransitionInProgress;
+ 
+     private float prevAvatarTranslation;
++    private float prevTitleTranslation = Float.NaN;
++    private float prevSubtitleTranslation = Float.NaN;
++
++    private float inu_getStartTitleX() {
++        if (!Float.isNaN(prevTitleTranslation)) {
++            return prevTitleTranslation - dp(109);
++        }
++        return prevAvatarTranslation - dp(109) + dp(desu.inugram.helpers.theme.NonIslandHelper.chatElements() ? 54 : 48);
++    }
++
++    private float inu_getStartSubtitleX(float photoOffset) {
++        if (!Float.isNaN(prevSubtitleTranslation)) {
++            return prevSubtitleTranslation - dp(109);
++        }
++        return inu_getStartTitleX() + photoOffset;
++    }
++
++    public void inu_captureChatHeader(ChatAvatarContainer header, View root) {
++        if (header == null || root == null || !header.isLaidOut() || header.getVisibility() != View.VISIBLE) return;
++        final boolean centered = header.inu_isCenteredCandidate();
++        final SimpleTextView title = header.getTitleTextView();
++        if (title != null && ViewPositionWatcher.computeRectInParent(title, root, previousAvatarRect)) {
++            // entiny: a left-aligned title is matched by its view edge, so the profile's leading badge lands on the chat's badge
++            prevTitleTranslation = previousAvatarRect.left + (centered ? title.getTextStartX() - title.getX() : 0);
++        }
++        final View subtitle = centered ? header.getSubtitleTextView() : null;
++        if (subtitle != null && subtitle.getVisibility() == View.VISIBLE && ViewPositionWatcher.computeRectInParent(subtitle, root, previousAvatarRect)) {
++            if (subtitle instanceof SimpleTextView) {
++                prevSubtitleTranslation = previousAvatarRect.left + ((SimpleTextView) subtitle).getTextStartX() - subtitle.getX();
++            } else if (subtitle instanceof AnimatedTextView) {
++                final float textWidth = ((AnimatedTextView) subtitle).getDrawable().getCurrentWidth();
++                prevSubtitleTranslation = previousAvatarRect.centerX() + (subtitle.getPaddingLeft() - subtitle.getPaddingRight() - textWidth) / 2f;
++            }
++        }
++        if (header.hasVisibleAvatar() && ViewPositionWatcher.computeRectInParent(header.getAvatarImageView(), root, previousAvatarRect)) {
++            prevAvatarTranslation = previousAvatarRect.left;
++        }
++    }
+ 
+     @Override
+     public AnimatorSet onCustomTransitionAnimation(final boolean isOpen, final Runnable callback) {
+@@ -11150,8 +11189,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         listView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+         // no stand-in for the chat's menu in the old action bar: the glass header comes in with the transition
+ 
+-        if (isOpen) {
++        if (!(previousTransitionFragment instanceof ChatActivity)) {
+             prevAvatarTranslation = 0;
++            prevTitleTranslation = prevSubtitleTranslation = Float.NaN;
++        }
++        if (previousTransitionFragment != null) {
++            inu_captureChatHeader(previousTransitionFragment.getAvatarContainer(), getPreviousTransitionRoot());
++        }
++        if (isOpen) {
+             final FrameLayout.LayoutParams onlineLayoutParams = (FrameLayout.LayoutParams) onlineTextView.getLayoutParams();
+             onlineLayoutParams.rightMargin = (int) (-21 * AndroidUtilities.density + AndroidUtilities.dp(8));
+             onlineTextView.setLayoutParams(onlineLayoutParams);
+@@ -11364,6 +11409,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+             if (previousFragment instanceof ChatActivity) {
+                 ChatAvatarContainer avatarContainer = ((ChatActivity) previousFragment).getAvatarContainer();
+                 AndroidUtilities.doOnPreDraw(avatarContainer, () -> {
++                    if (previousTransitionFragment == previousFragment) inu_captureChatHeader(avatarContainer, getPreviousTransitionRoot());
+                     fixAvatarImageInCenter();
+                 });
+                 View subtitleTextView = avatarContainer.getSubtitleTextView();
+@@ -11377,6 +11423,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 // topics, also in the side panel of the chat list: the avatar goes back to where the header shows it
+                 final ChatAvatarContainer avatarContainer = previousTransitionFragment.getAvatarContainer();
+                 AndroidUtilities.doOnPreDraw(avatarContainer, () -> {
++                    if (previousTransitionFragment != null) inu_captureChatHeader(avatarContainer, getPreviousTransitionRoot());
+                     fixAvatarImageInCenter();
+                 });
+                 if (isPreviousTopicsSubtitleDifferent(avatarContainer)) {
+@@ -11467,11 +11514,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         return animatorSet;
+     }
+ 
+-    /** Where the avatar of the previous header is on the screen: the topics in the side panel are not in their content view. */
+-    private float computePreviousAvatarX(ChatAvatarContainer avatarContainer) {
+-        return ViewPositionWatcher.computeRectInParent(avatarContainer.avatarImageView, getPreviousTransitionRoot(), previousAvatarRect) ? previousAvatarRect.left : 0;
+-    }
+-
+     private View getPreviousTransitionRoot() {
+         return previousTransitionMainFragment != null && previousTransitionMainFragment.getFragmentView() != null ? previousTransitionMainFragment.getFragmentView() : previousTransitionFragment.getContentView();
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+index c6a29e2880..6c18e722f8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+@@ -30,7 +30,7 @@ import android.text.Spanned;
+ import android.text.TextUtils;
+ import android.text.style.ClickableSpan;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -944,7 +944,6 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+             lastViewRight += -cellWidth + getAvatarRight(cellWidth, collapsedProgress) + dp(12);
+             titleView.setTranslationX(lastViewRight);
+             titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress);
+-
+             telegramLogoView.setTranslationX(titleView.getTranslationX() + dp(1));
+             telegramLogoView.setTranslationY(bottomY - barOffset + dp(14 + FAKE_TOP_PADDING + 4.333f) + translationOffset /*titleView.getTranslationY() + dpf2(37.33f)*/);
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+index 4efb027284..466efb09db 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+@@ -281,7 +281,7 @@ public class BaseFragmentSimpleGlass {
+             if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
+                 return;
+             }
+-            actionBar.setCenterTitleAndGlass(true);
++            actionBar.setCenterTitleAndGlass(desu.inugram.InuConfig.CENTER_TITLE_PAGES.getValue());
+             actionBar.setExtraHeight(dp(6));
+             actionBar.doNotDrawCenterGlass = true;
+             actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));

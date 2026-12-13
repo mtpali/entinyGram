@@ -3,17 +3,23 @@ package desu.inugram.ui.settings
 object NewFeatureBadges {
     // entiny: settings added in the current release cycle, keep in sync with the draft changelog (see changelog skill)
     private val SLUGS = setOf(
-        "use-telegram-feed",
-        "feed-channels",
         "bookmarks-master",
         "hide-profile-stories-tab",
         "chat-list-avatar-percent",
         "voice-enhance",
         "bottom-tabs-open",
         "settings-web-links",
-        "ios-profile-open",
+        "profile-new-design",
         "ios-message-menu-trigger",
         "ios-message-menu-swipe",
+        "ghost-live-anonymous",
+        "chat-preview-sheet",
+        "calculator",
+        "streamer-mode",
+        "merge-messages",
+        "message-shot",
+        "reply-swipe-both-ways",
+        "forward-pro-open",
     )
 
     val active: Boolean get() = SLUGS.isNotEmpty()

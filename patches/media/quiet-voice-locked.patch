@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index cc51220114..8523eaa081 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -3759,7 +3759,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+     }
+ 
+     public boolean playMessage(final MessageObject messageObject, boolean silent) {
+-        if (messageObject == null) {
++        if (messageObject == null || desu.inugram.helpers.chat.VoiceLockHelper.blocks(messageObject)) {
+             return false;
+         }
+         isSilent = silent;

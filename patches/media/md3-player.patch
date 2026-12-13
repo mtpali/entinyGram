@@ -1,0 +1,95 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 38d181b451..06004bb10c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -4067,6 +4067,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                         if (Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
+                             audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
+                         }
++                    } else if (desu.inugram.helpers.player.Md3PlayerHelper.enabled() && Math.abs(currentMusicPlaybackSpeed - 1.0f) > 0.001f) {
++                        audioPlayer.setPlaybackSpeed(Math.round(currentMusicPlaybackSpeed * 10f) / 10f);
+                     }
+                 }
+                 if (messageObject.forceSeekTo >= 0) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+index 1d6e3f367f..b09fefbf18 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+@@ -770,9 +770,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+                     if (messageObject.isMusic()) {
+                         final Activity activity = AndroidUtilities.findActivity(getContext());
+                         if (activity instanceof LaunchActivity) {
+-                            new AudioPlayerAlert(activity, resourcesProvider).show();
++                            desu.inugram.helpers.player.Md3PlayerHelper.create(activity, resourcesProvider).show();
+                         } else if (AndroidUtilities.isContextSafe(LaunchActivity.instance)) {
+-                            new AudioPlayerAlert(LaunchActivity.instance, resourcesProvider).show();
++                            desu.inugram.helpers.player.Md3PlayerHelper.create(LaunchActivity.instance, resourcesProvider).show();
+                         }
+                     } else {
+                         long dialogId = 0;
+@@ -1200,6 +1200,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+             }
+         }
+         currentStyle = style;
++        desu.inugram.helpers.player.Md3PlayerHelper.onStyle(this, style == STYLE_AUDIO_PLAYER);
+         frameLayout.setWillNotDraw(currentStyle != STYLE_INACTIVE_GROUP_CALL);
+         if (style != STYLE_INACTIVE_GROUP_CALL) {
+             notifyButtonEnabled = false;
+@@ -1302,7 +1303,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, (isSideMenued ? 64 : 0) + 36, 0));
+                 createPlaybackSpeedButton();
+                 if (playbackSpeedButton != null) {
+-                    playbackSpeedButton.setVisibility(VISIBLE);
++                    playbackSpeedButton.setVisibility(desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this) ? INVISIBLE : VISIBLE);
+                     playbackSpeedButton.setTag(1);
+                 }
+                 closeButton.setContentDescription(getString(R.string.AccDescrClosePlayer));
+@@ -1636,6 +1637,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+     float micAmplitude;
+ 
+     public int getStyleHeight() {
++        if (desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this)) return desu.inugram.helpers.player.Md3PlayerHelper.BAR_HEIGHT_DP;
+         return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : 36;
+     }
+ 
+@@ -1859,7 +1861,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+             }
+         }
+         boolean wasVisible = visible;
+-        if (messageObject == null || messageObject.getId() == 0 || messageObject.isVideo()) {
++        if (messageObject == null || messageObject.getId() == 0 || messageObject.isVideo() || desu.inugram.helpers.player.Md3PlayerHelper.hidesContextPlayer(fragment, messageObject)) {
+             lastMessageObject = null;
+             boolean callAvailable = supportsCalls && VoIPService.getSharedInstance() != null && !VoIPService.getSharedInstance().isHangingUp() && VoIPService.getSharedInstance().getCallState() != VoIPService.STATE_WAITING_INCOMING && !GroupCallPip.isShowing();
+             if (!isPlayingVoice() && !callAvailable && chatActivity != null && !GroupCallPip.isShowing()) {
+@@ -1930,7 +1932,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+                 return;
+             }
+             int prevStyle = currentStyle;
+-            updateStyle(STYLE_AUDIO_PLAYER);
++            updateStyle(STYLE_AUDIO_PLAYER, desu.inugram.helpers.player.Md3PlayerHelper.barChanged(this));
++            desu.inugram.helpers.player.Md3PlayerHelper.syncBar(this, resourcesProvider);
+             if (create && topPadding == 0) {
+                 setTopPadding(AndroidUtilities.dp2(getStyleHeight()));
+                 if (delegate != null) {
+@@ -2688,7 +2691,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+         }
+         super.dispatchDraw(canvas);
+ 
+-        if (currentStyle == STYLE_AUDIO_PLAYER) {
++        if (currentStyle == STYLE_AUDIO_PLAYER && !desu.inugram.helpers.player.Md3PlayerHelper.isBarActive(this)) {
+             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
+             if (playingMessageObject != null) {
+                 final float left = -dpf2(1);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index f4a6bb9a70..ae44c68150 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -4386,7 +4386,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                             MediaController.getInstance().playMessage(savedMusicList.list.get(0));
+                         }
+                     }
+-                    showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()), dialog -> {
++                    showDialog(desu.inugram.helpers.player.Md3PlayerHelper.create(getContext(), getResourceProvider()), dialog -> {
+                         if (MediaController.getInstance().currentSavedMusicList == savedMusicList && MediaController.getInstance().inu_isMessagePreparedOnly()) {
+                             MediaController.getInstance().cleanup();
+                         }

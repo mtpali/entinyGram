@@ -62,6 +62,7 @@ class FontStackActivity : SettingsPageActivity() {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun createView(context: Context): View {
+        FontLibrary.loadStorage(context)
         loadDraft()
         preview = FontStackPreviewCell(context, this)
         val view = super.createView(context)
@@ -414,6 +415,7 @@ class FontStackActivity : SettingsPageActivity() {
             titleRes = R.string.InuAppFont,
             iconRes = R.drawable.msg_text_outlined,
             factory = ::FontStackActivity,
+            parentTitleRes = R.string.InuRootInterface,
             entries = listOf(
                 SearchRegistry.Entry("font-stack-mono", R.string.InuMonoFont, BUTTON_MONO),
                 SearchRegistry.Entry("add-fallback", R.string.InuFontStackAdd, BUTTON_ADD),

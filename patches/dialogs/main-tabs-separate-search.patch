@@ -1,0 +1,83 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedLinearLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedLinearLayout.java
+index 97f8dc4315..e5821b27a0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedLinearLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedLinearLayout.java
+@@ -34,6 +34,10 @@ public class AnimatedLinearLayout extends LinearLayout {
+         super(context);
+     }
+ 
++    protected final void inu_remeasureItems() {
++        listAnimator.measure(true);
++    }
++
+     public boolean isViewVisible(View child) {
+         final Holder holder = viewHolders.get(child);
+         return holder != null && holder.isVisible;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+index 93df5bbf54..1129089b26 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+@@ -59,6 +59,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+ 
+     private int maxWidthPx;
+     public boolean inu_materialTabs;
++    public boolean inu_v2Tabs;
++    public int inu_widthMode;
+ 
+     public void setMaxWidth(int maxWidthPx) {
+         if (this.maxWidthPx != maxWidthPx) {
+@@ -76,9 +78,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+         if (maxWidthPx > 0 && width > maxWidthPx) {
+             width = maxWidthPx;
+         }
++        if (inu_widthMode == 1) width = Math.round(width * 0.78f);
++        if (inu_widthMode == 2) width = Math.round(width * 0.90f);
+ 
+         final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
+-        final int minTotalWidthForTabs = Math.min(dp(320), maxTotalWidthForTabs);
++        final int minTotalWidthForTabs = inu_widthMode == 0 ? Math.min(dp(320), maxTotalWidthForTabs) : maxTotalWidthForTabs;
+ 
+         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
+         float lastMeasuredTextSize = -1;
+@@ -156,6 +160,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+             }
+         }
+ 
++        if (inu_v2Tabs) desu.inugram.helpers.theme.MainTabsV2Helper.fillWidths(this, tabsTextWidthWithMargin, maxTotalWidthForTabs);
++
+         int l = 0;
+         for (int a = 0, N = getChildCount(); a < N; a++) {
+             if (!isViewVisible(getChildAt(a))) {
+@@ -167,6 +173,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+             l += tabsWidth[a];
+         }
+         setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
++        if (inu_v2Tabs) setMeasuredDimension(desu.inugram.helpers.theme.MainTabsV2Helper.animatedWidth(getMetadata().getTotalWidth(), l) + getPaddingLeft() + getPaddingRight(), height);
+         for (int a = 0, N = getChildCount(); a < N; a++) {
+             final View child = getChildAt(a);
+             child.measure(
+@@ -255,6 +262,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+     @Override
+     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+         super.onLayout(changed, l, t, r, b);
++        if (inu_v2Tabs) inu_remeasureItems();
+         checkVisualWidth();
+     }
+ 
+@@ -262,6 +270,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+     protected void onItemsChanged() {
+         super.onItemsChanged();
+         checkVisualWidth();
++        if (inu_v2Tabs) desu.inugram.helpers.theme.MainTabsV2Helper.relayoutIfNeeded(this);
+     }
+ 
+     private void checkVisualWidth() {
+@@ -476,7 +485,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
+ 
+         @Override
+         public boolean needLongPress(float x, float y) {
+-            return !inu_materialTabs;
++            return !inu_materialTabs && !inu_v2Tabs;
+         }
+ 
+         @Override

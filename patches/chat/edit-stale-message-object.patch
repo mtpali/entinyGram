@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index d360a5a59f..1c17d2fdce 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -780,7 +780,7 @@ public class ChatActivityEnterView extends FrameLayout implements
+ 
+     private boolean destroyed;
+ 
+-    private MessageObject editingMessageObject;
++    public MessageObject editingMessageObject;
+     private boolean editingCaption;
+ 
+     private TL_account.TL_businessChatLink editingBusinessLink;

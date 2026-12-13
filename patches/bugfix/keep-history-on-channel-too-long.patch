@@ -1,8 +1,8 @@
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-index 8eb790af87..96ff1f47ac 100644
+index fdb4451d52..f138e83d54 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-@@ -2017,7 +2017,8 @@
+@@ -1933,7 +1933,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
              }
          } else if (id == NotificationCenter.removeAllMessagesFromDialog) {
              long did = (Long) args[0];
@@ -12,25 +12,11 @@ index 8eb790af87..96ff1f47ac 100644
                  cleanupPlayer(false, true);
              }
          } else if (id == NotificationCenter.musicDidLoad) {
-diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index aad6c03ae4..f5847f7fb3 100644
---- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-+++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-@@ -9911,6 +9911,9 @@
-                         if (res.messages.size() > count) {
-                             res.messages.remove(0);
-                         }
-+                        if (mode == 0 && dialogId < 0 && ChatObject.isChannel(getChat(-dialogId))) {
-+                            getMessagesStorage().inu_deleteMessagesMissingFromHistory(dialogId, res.messages);
-+                        }
-                         int mid = max_id;
-                         if (offset_date != 0 && !res.messages.isEmpty()) {
-                             mid = res.messages.get(res.messages.size() - 1).id;
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
-index 358067e8db..815d717248 100644
+index ac12104dcc..1fbb42e44d 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
-@@ -11935,7 +11935,7 @@
+@@ -12584,7 +12584,7 @@ public class MessagesStorage extends BaseController {
  
                  database.executeFast("DELETE FROM chat_pinned_count WHERE uid = " + did).stepThis().dispose();
                  database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid = " + did).stepThis().dispose();
@@ -39,7 +25,7 @@ index 358067e8db..815d717248 100644
                  database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                  database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
                  database.executeFast("UPDATE media_counts_v2 SET old = 1 WHERE uid = " + did).stepThis().dispose();
-@@ -11990,6 +11990,59 @@
+@@ -12639,6 +12639,59 @@ public class MessagesStorage extends BaseController {
          });
      }
  
@@ -99,7 +85,7 @@ index 358067e8db..815d717248 100644
      public void putChannelViews(LongSparseArray<SparseIntArray> channelViews, LongSparseArray<SparseIntArray> channelForwards, LongSparseArray<SparseArray<TLRPC.MessageReplies>> channelReplies, boolean addReply) {
          if (isEmpty(channelViews) && isEmpty(channelForwards) && isEmpty(channelReplies)) {
              return;
-@@ -16777,8 +16830,9 @@
+@@ -17427,8 +17480,9 @@ public class MessagesStorage extends BaseController {
  
                      if (load_type == LOAD_BACKWARD) {
                          int minId = messages.messages.get(messages.messages.size() - 1).id;

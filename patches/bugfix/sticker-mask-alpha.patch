@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Painti
 index 0747177f2a..68b2344a33 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Painting.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Painting.java
-@@ -547,7 +547,8 @@
+@@ -547,7 +547,8 @@ public class Painting {
  
              GLES20.glViewport(0, 0, (int) size.width, (int) size.height);
  
@@ -12,7 +12,7 @@ index 0747177f2a..68b2344a33 100644
              if (shader == null) {
                  return null;
              }
-@@ -566,6 +567,13 @@
+@@ -566,6 +567,13 @@ public class Painting {
              GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
              GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, getPaintTexture());
  
@@ -30,7 +30,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Shader
 index e2de81b3e4..1ff746a3e4 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/ShaderSet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/ShaderSet.java
-@@ -59,15 +59,22 @@
+@@ -59,15 +59,22 @@ public class ShaderSet {
          "   gl_FragColor = texture2D(texture, varTexcoord.st, 0.0);" +
          "   gl_FragColor.rgb *= gl_FragColor.a;" +
          "}";
@@ -56,7 +56,7 @@ index e2de81b3e4..1ff746a3e4 100644
          "}";
      private static final String PAINT_BLITWITHMASK_FSH =
          "precision highp float;" +
-@@ -91,12 +98,13 @@
+@@ -91,12 +98,13 @@ public class ShaderSet {
          "uniform sampler2D mask;" +
          "uniform vec4 color;" +
          "uniform float preview;" +
@@ -76,7 +76,7 @@ index e2de81b3e4..1ff746a3e4 100644
          "}";
      private static final String PAINT_COMPOSITEWITHMASK_FSH =
          "precision highp float;" +
-@@ -192,12 +200,11 @@
+@@ -192,12 +200,11 @@ public class ShaderSet {
          "uniform sampler2D mask;" +
          "uniform vec4 color;" +
          "uniform float preview;" +
@@ -94,7 +94,7 @@ index e2de81b3e4..1ff746a3e4 100644
          "}";
  //
  //
-@@ -418,6 +425,7 @@
+@@ -418,6 +425,7 @@ public class ShaderSet {
          shader.put(ATTRIBUTES, new String[]{"inPosition", "inTexcoord"});
          shader.put(UNIFORMS, new String[]{"mvpMatrix", "otexture", "texture", "mask", "color", "preview"});
          result.put("blitWithMask_masking", Collections.unmodifiableMap(shader));
@@ -102,7 +102,7 @@ index e2de81b3e4..1ff746a3e4 100644
  
          shader = new HashMap<>();
          shader.put(VERTEX, PAINT_BLIT_VSH);
-@@ -484,6 +492,7 @@
+@@ -484,6 +492,7 @@ public class ShaderSet {
          shader.put(ATTRIBUTES, new String[]{"inPosition", "inTexcoord"});
          shader.put(UNIFORMS, new String[]{"mvpMatrix", "texture", "otexture", "preview", "mask", "color"});
          result.put("blitWithMaskEraser_masking", Collections.unmodifiableMap(shader));
@@ -114,7 +114,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/
 index a1e43a3070..e01038e5bf 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/MaskPaintView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/MaskPaintView.java
-@@ -49,6 +49,7 @@
+@@ -49,6 +49,7 @@ public class MaskPaintView extends FrameLayout {
      private final RenderView renderView;
      private Bitmap bitmapToEdit;
      private int orientation;
@@ -122,7 +122,7 @@ index a1e43a3070..e01038e5bf 100644
  
      private boolean inBubbleMode;
  
-@@ -103,6 +104,7 @@
+@@ -103,6 +104,7 @@ public class MaskPaintView extends FrameLayout {
  
              @Override
              public void onFinishedDrawing(boolean moved) {
@@ -130,7 +130,7 @@ index a1e43a3070..e01038e5bf 100644
                  undoStore.getDelegate().historyChanged();
                  weightChooserView.setViewHidden(false);
                  onDrawn();
-@@ -174,6 +176,10 @@
+@@ -174,6 +176,10 @@ public class MaskPaintView extends FrameLayout {
  
      }
  
@@ -145,7 +145,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/
 index beb72ef62c..49adf4c909 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/StickerMakerView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Paint/Views/StickerMakerView.java
-@@ -788,6 +788,12 @@
+@@ -788,6 +788,12 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
          if (inputBitmap == null || inputBitmap.isRecycled() || srcBitmap == null || srcBitmap.isRecycled()) {
              return null;
          }
@@ -159,10 +159,10 @@ index beb72ef62c..49adf4c909 100644
          Bitmap bluredBitmap = Bitmap.createBitmap(srcBitmap.getWidth(), srcBitmap.getHeight(), Bitmap.Config.ARGB_8888);
          Canvas canvas = new Canvas(bluredBitmap);
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-index 3eed463cc7..1400780aa5 100644
+index 42ccb45150..3b5cc72214 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-@@ -11674,6 +11674,9 @@
+@@ -11715,6 +11715,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
  
              photoPaintView.onCleanupEntities();
          } else if (currentEditMode == EDIT_MODE_STICKER_MASK) {

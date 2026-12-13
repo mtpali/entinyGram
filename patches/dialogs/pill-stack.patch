@@ -1,0 +1,34 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenu.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenu.java
+index 49c4c96c20..e4270ee998 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenu.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarMenu.java
+@@ -585,7 +585,7 @@ public class ActionBarMenu extends LinearLayout {
+         float w = 0;
+         for (int i = 0, count = getChildCount(); i < count; i++) {
+             View view = getChildAt(i);
+-            if (view instanceof ActionBarMenuItem && view.getVisibility() == View.VISIBLE) {
++            if ((view instanceof ActionBarMenuItem || view instanceof desu.inugram.helpers.pillstack.PillStackController.PillRow) && view.getVisibility() == View.VISIBLE) {
+                 w += view.getMeasuredWidth() * view.getAlpha();
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
+index 486beb5588..487df7f56c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java
+@@ -68,6 +68,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
+     public final EditTextBoldCursor editText;
+     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+     public desu.inugram.ui.ClassicBarDrawable inu_classicBackground;
++    public desu.inugram.helpers.pillstack.PillStackController inu_pillStackController;
+ 
+     public FragmentSearchField(Context context, Theme.ResourcesProvider resourcesProvider) {
+         super(context);
+@@ -312,6 +313,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
+             }
+         }
+ 
++        if (inu_pillStackController != null) inu_pillStackController.updateColors();
++
+         invalidate();
+     }
+     @Override

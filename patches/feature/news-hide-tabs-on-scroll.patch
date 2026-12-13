@@ -1,0 +1,65 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java
+index f843793e50..6fcfeb6d1e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java
+@@ -208,6 +208,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+     // [NEWS-SETTINGS] the tab News shows (FeedSettings.open_added); a switch by the user is saved with feed.setSelectedTab
+     private int shownTab;
+     private boolean restoringTab, tabChosen;
++    private final me.vkryl.android.animator.BoolAnimator inu_animatorMainTabsScrollHidden = new me.vkryl.android.animator.BoolAnimator(0, (id, factor, fraction, callee) -> {
++        if (getParentLayout() == null) return;
++        for (BaseFragment f : getParentLayout().getFragmentStack()) {
++            if (f instanceof MainTabsActivity) ((MainTabsActivity) f).inu_onTabsScrollHiddenChanged();
++        }
++    }, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
+ 
+     private static class FeedState {
+         final ArrayList<Object> items = new ArrayList<>();
+@@ -445,6 +451,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+                 }
+                 if (current != lastSelectedPage) {
+                     lastSelectedPage = current;
++                    inu_setMainTabsScrollHidden(false);
+                     maybeRefreshOnOpen(current);
+                     trackNewPostsSeen(current);
+                     updateNewPostsPill(current, true);
+@@ -750,6 +757,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+             @Override public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                 if (settingsHint != null) settingsHint.invalidate(); // [TOOLTIP-GLASS] the frost follows the feed
+                 if (page != SEARCH) {
++                    if (!recyclerView.canScrollVertically(-1)) inu_setMainTabsScrollHidden(false);
++                    else if (recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE && Math.abs(dy) > 1) inu_setMainTabsScrollHidden(dy > 0);
+                     updateSearchField();
+                     trackNewPostsSeen(page);
+                     updateNewPostsPill(page, true);
+@@ -819,6 +828,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+     private void setSearching(boolean value) {
+         if (searching == value) return;
+         searching = value;
++        inu_setMainTabsScrollHidden(false);
+         if (!value) search("");
+         animateSearchField(value);
+         updateNewPostsPill(0, true);
+@@ -1409,6 +1419,14 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+         updateInterestsButton(true);
+     }
+ 
++    @Override public void inu_setMainTabsScrollHidden(boolean hidden) {
++        inu_animatorMainTabsScrollHidden.setValue(hidden && !searching && !inu_standalone && !isInterestsButtonVisible() && MainTabsHelper.isHideOnScroll(), true);
++    }
++
++    @Override public float inu_getMainTabsScrollHiddenFactor() {
++        return inu_animatorMainTabsScrollHidden.getFloatValue();
++    }
++
+     private int inu_getMainTabsHeightWithMargins() {
+         return inu_standalone ? 0 : MainTabsHelper.getMainTabsHeightWithMargins();
+     }
+@@ -1439,6 +1457,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
+ 
+     private void updateInterestsButton(boolean animated) {
+         boolean visible = isInterestsButtonVisible();
++        if (visible) inu_setMainTabsScrollHidden(false);
+         if (saveInterestsPill != null) {
+             boolean stateChanged = saveInterestsPillVisible == null || saveInterestsPillVisible != visible;
+             if (stateChanged || !animated && saveInterestsPill.getVisibility() != (visible ? View.VISIBLE : View.GONE)) {

@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
+index 8275cbbe12..1ee075be50 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
+@@ -89,7 +89,7 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
+     private final BaseFragment fragment;
+     private final TLRPC.Dialog inu_dialog;
+ 
+-    public FiltersListBottomSheet(DialogsActivity baseFragment, ArrayList<Long> selectedDialogs) {
++    public FiltersListBottomSheet(BaseFragment baseFragment, ArrayList<Long> selectedDialogs) {
+         this(baseFragment, selectedDialogs, null);
+     }
+ 

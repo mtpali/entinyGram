@@ -6,7 +6,6 @@ import desu.inugram.helpers.dialogs.MainTabsHelper
 object DialogsMenuHelper {
     @JvmStatic
     fun isEnabled(item: DialogsMenuConfig.Item): Boolean {
-        if (item == DialogsMenuConfig.Item.FEED && !desu.inugram.helpers.feed.FeedHelper.isEnabled()) return false
         return InuConfig.DIALOGS_MENU_ITEMS.value.firstOrNull { it.item == item }?.enabled ?: true
     }
 
@@ -20,7 +19,6 @@ object DialogsMenuHelper {
                 DialogsMenuConfig.Item.MY_PROFILE -> tabsHidden
                 DialogsMenuConfig.Item.CONTACTS -> tabsHidden || !MainTabsHelper.isEnabled(MainTabsMenuConfig.Item.CONTACTS.index)
                 DialogsMenuConfig.Item.SETTINGS -> tabsHidden || !MainTabsHelper.isEnabled(MainTabsMenuConfig.Item.SETTINGS.index)
-                DialogsMenuConfig.Item.RECENT_CHATS -> desu.inugram.helpers.dialogs.RecentChatsHelper.isEnabled()
                 else -> true
             }
         }

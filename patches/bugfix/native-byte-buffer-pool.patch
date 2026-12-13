@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.jav
 index 628c278340..0d837dd482 100644
 --- a/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java
-@@ -16,6 +16,8 @@
+@@ -16,6 +16,8 @@ public class NativeByteBuffer extends AbstractSerializedData {
      private int len;
      public boolean reused = true;
  
@@ -11,7 +11,7 @@ index 628c278340..0d837dd482 100644
      private static final ThreadLocal<LinkedList<NativeByteBuffer>> addressWrappers = new ThreadLocal<LinkedList<NativeByteBuffer>>() {
          @Override
          protected LinkedList<NativeByteBuffer> initialValue() {
-@@ -649,7 +651,10 @@
+@@ -649,7 +651,10 @@ public class NativeByteBuffer extends AbstractSerializedData {
  
      public void reuse() {
          if (address != 0) {

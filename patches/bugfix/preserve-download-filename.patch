@@ -1,8 +1,8 @@
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-index 48d57fabf4..8da066bcc0 100644
+index 9cc92ecaa7..227f545f40 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
-@@ -6154,7 +6154,7 @@
+@@ -6070,7 +6070,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                      Uri uri;
                      boolean result = true;
                      if (Build.VERSION.SDK_INT >= 29) {

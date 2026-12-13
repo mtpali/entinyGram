@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerA
 index beb96d4b15..225f29f584 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
-@@ -316,8 +316,32 @@
+@@ -316,8 +316,32 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
              private int lastMeasturedHeight;
              private int lastMeasturedWidth;
  
@@ -35,7 +35,7 @@ index beb96d4b15..225f29f584 100644
                  return !isDismissed() && super.onTouchEvent(e);
              }
  
-@@ -349,6 +373,9 @@
+@@ -349,6 +373,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                  int contentSize = dp(179 + (!isMyList() && !noforwards ? 52 : 0));
                  if (playlist.size() > 1) {
                      contentSize += backgroundPaddingTop + playlist.size() * dp(56);
@@ -45,7 +45,7 @@ index beb96d4b15..225f29f584 100644
                  }
                  int padding;
                  if (searching || keyboardVisible) {
-@@ -385,6 +412,45 @@
+@@ -385,6 +412,45 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
  
              @Override
              public boolean onInterceptTouchEvent(MotionEvent ev) {

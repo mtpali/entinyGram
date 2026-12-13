@@ -1,0 +1,57 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+index 21d6ab6c05..e076d907a9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+@@ -1285,6 +1285,9 @@ public class AnimatedEmojiDrawable extends Drawable {
+                     if (((AnimatedEmojiDrawable) drawables[0]).imageReceiver != null) {
+                         ((AnimatedEmojiDrawable) drawables[0]).imageReceiver.setRoundRadius(dp(4));
+                     }
++                    if (cacheType == CACHE_TYPE_EMOJI_STATUS && desu.inugram.helpers.badges.BadgeRegistry.isBadgeEmoji(((AnimatedEmojiDrawable) drawables[0]).getDocumentId())) {
++                        canvas.scale(1.18f, 1.18f, bounds.centerX(), bounds.centerY());
++                    }
+                     if (progress < 1) {
+                         float scale = overshootInterpolator.getInterpolation(progress);
+                         canvas.scale(scale, scale, bounds.centerX(), bounds.centerY());
+@@ -1564,4 +1567,4 @@ public class AnimatedEmojiDrawable extends Drawable {
+             }
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 1a405f4c30..dcdd242655 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -12752,8 +12752,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
+                     nameTextView.setLeftDrawableOutside(true);
+                     leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
++                    if (desu.inugram.helpers.badges.BadgeRegistry.hasBadge(user.id)) {
++                        final long inu_userId = user.id;
++                        nameTextView.setLeftDrawableOnClick(v -> desu.inugram.helpers.badges.BadgeRegistry.showInfoBulletin(ProfileActivity.this, inu_userId));
++                    } else {
++                        nameTextView.setLeftDrawableOnClick(null);
++                    }
+                 } else {
+                     nameTextView.setLeftDrawableOutside(false);
++                    nameTextView.setLeftDrawableOnClick(null);
+                 }
+                 nameTextView.setLeftDrawable(leftIcon);
+                 if (rightIconIsStatus || rightIconIsPremium) {
+@@ -13026,8 +13033,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 if (chat.bot_verification_icon != 0) {
+                     nameTextView.setLeftDrawableOutside(true);
+                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));
++                    if (desu.inugram.helpers.badges.BadgeRegistry.hasBadge(-chat.id)) {
++                        final long inu_chatId = -chat.id;
++                        nameTextView.setLeftDrawableOnClick(v -> desu.inugram.helpers.badges.BadgeRegistry.showInfoBulletin(ProfileActivity.this, inu_chatId));
++                    } else {
++                        nameTextView.setLeftDrawableOnClick(null);
++                    }
+                 } else {
+                     nameTextView.setLeftDrawable(null);
++                    nameTextView.setLeftDrawableOnClick(null);
+                 }
+                 profileStatusText = appendCommunityHiddenRow(profileStatusString);
+                 photoDescriptionText = null;

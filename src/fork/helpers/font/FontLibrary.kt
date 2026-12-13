@@ -16,6 +16,7 @@ import desu.inugram.helpers.font.SfntParser.Script
 import org.json.JSONArray
 import org.json.JSONObject
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.DispatchQueue
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.NotificationCenter
@@ -71,13 +72,17 @@ object FontLibrary {
             }
 
             val base: Typeface = try {
-                val builder = Typeface.Builder(file).setTtcIndex(pick.ttcIndex)
-                if (pick.variable && pick.wghtMin != pick.wghtMax) {
-                    val w = weight.coerceIn(pick.wghtMin, pick.wghtMax)
-                    builder.setFontVariationSettings("'wght' $w")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setWeight(w)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    Typeface.createFromFile(file)
+                } else {
+                    val builder = Typeface.Builder(file).setTtcIndex(pick.ttcIndex)
+                    if (pick.variable && pick.wghtMin != pick.wghtMax) {
+                        val w = weight.coerceIn(pick.wghtMin, pick.wghtMax)
+                        builder.setFontVariationSettings("'wght' $w")
+                        builder.setWeight(w)
+                    }
+                    builder.build()
                 }
-                builder.build()
             } catch (e: Throwable) {
                 FileLog.e("$TAG: resolve: Typeface.Builder threw for ${file.name} (family=$id)", e)
                 return null
@@ -155,11 +160,15 @@ object FontLibrary {
             val seen = HashSet<String>()
             return faces.filter { seen.add(faceLabel(it)) }.map { f ->
                 val tf = try {
-                    val b = Typeface.Builder(faceFile(f)).setTtcIndex(f.ttcIndex)
-                    if (f.variable && f.wghtMin != f.wghtMax) {
-                        b.setFontVariationSettings("'wght' ${f.weight.coerceIn(f.wghtMin, f.wghtMax)}")
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        Typeface.createFromFile(faceFile(f))
+                    } else {
+                        val b = Typeface.Builder(faceFile(f)).setTtcIndex(f.ttcIndex)
+                        if (f.variable && f.wghtMin != f.wghtMax) {
+                            b.setFontVariationSettings("'wght' ${f.weight.coerceIn(f.wghtMin, f.wghtMax)}")
+                        }
+                        b.build()
                     }
-                    b.build()
                 } catch (e: Throwable) {
                     FileLog.e("$TAG: faceInfos: Typeface.Builder failed for ${f.file} (family=$id)", e)
                     null
@@ -267,10 +276,20 @@ object FontLibrary {
 
     private val lock = Any()
 
-    fun loadStorage(context: Context) {
-        rootDir = File(context.filesDir, DIR).apply { mkdirs() }
-        migrateLegacy()
-        load()
+    private val storageLock = Any()
+    @Volatile
+    private var storageLoaded = false
+
+    internal fun loadStorage(context: Context? = null) {
+        if (storageLoaded) return
+        synchronized(storageLock) {
+            if (storageLoaded) return
+            val appContext = context ?: ApplicationLoader.applicationContext
+            rootDir = File(appContext.filesDir, DIR).apply { mkdirs() }
+            migrateLegacy()
+            load()
+            storageLoaded = true
+        }
     }
 
     private fun load() {
@@ -363,11 +382,7 @@ object FontLibrary {
                 when (val magic = raf.readInt()) {
                     0x74746366 -> Unit // entiny: TTC checkSumAdjustment is per-face; skip to avoid corruption
 
-                    0x00010000, 0x4F54544F, 0x74727565 -> {
-                        if (normalizeFaceVerticalMetrics(raf, 0)) {
-                            Log.d(TAG, "normalizeVerticalMetrics: normalized ${file.name}")
-                        }
-                    }
+                    0x00010000, 0x4F54544F, 0x74727565 -> normalizeFaceVerticalMetrics(raf, 0)
 
                     else -> Log.d(TAG, "normalizeVerticalMetrics: unknown magic 0x${Integer.toHexString(magic)} in ${file.name}")
                 }
@@ -638,9 +653,12 @@ object FontLibrary {
         return id
     }
 
-    fun getCachedRoster(): List<FontId> = synchronized(lock) {
-        if (FontConfig.FONT_INCLUDE_SYSTEM.value) rosterFonts.toList()
-        else rosterFonts.filter { it !is FontId.System }
+    fun getCachedRoster(): List<FontId> {
+        loadStorage()
+        return synchronized(lock) {
+            if (FontConfig.FONT_INCLUDE_SYSTEM.value) rosterFonts.toList()
+            else rosterFonts.filter { it !is FontId.System }
+        }
     }
 
     fun resetOrder() {
@@ -727,6 +745,7 @@ object FontLibrary {
     class ImportResult(val addedFaces: Int, val rejectedBySystem: Int)
 
     fun importFromUris(context: Context, uris: List<Uri>): ImportResult {
+        loadStorage(context)
         val dir = rootDir ?: run {
             FileLog.d("$TAG: importFromUris: rootDir not initialized")
             return ImportResult(0, 0)
@@ -760,6 +779,7 @@ object FontLibrary {
     }
 
     fun importFromFiles(sources: List<File>): ImportResult {
+        loadStorage()
         val dir = rootDir ?: run {
             FileLog.d("$TAG: importFromFiles: rootDir not initialized")
             return ImportResult(0, 0)
@@ -934,6 +954,7 @@ object FontLibrary {
     fun ensureSystemFontsLoaded(force: Boolean = false) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (!FontConfig.FONT_INCLUDE_SYSTEM.value && !force) return
+        loadStorage()
         synchronized(lock) {
             if (systemLoaded || systemLoading) return
             systemLoading = true
@@ -1069,6 +1090,7 @@ object FontLibrary {
 
     @JvmStatic
     fun buildEditorRoster(out: ArrayList<PaintTypeface>): Int {
+        loadStorage()
         ensureSystemFontsLoaded()
         val gen = rosterGeneration
         val includeSystem = FontConfig.FONT_INCLUDE_SYSTEM.value

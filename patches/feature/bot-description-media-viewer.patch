@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/BotHelpCell.java 
 index 3a3c8d0d34..f0ebadd10e 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/BotHelpCell.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/BotHelpCell.java
-@@ -94,6 +94,9 @@
+@@ -94,6 +94,9 @@ public class BotHelpCell extends View {
  
      private boolean animating;
  
@@ -12,7 +12,7 @@ index 3a3c8d0d34..f0ebadd10e 100644
      public interface BotHelpCellDelegate {
          void didPressUrl(String url);
      }
-@@ -242,6 +245,10 @@
+@@ -242,6 +245,10 @@ public class BotHelpCell extends View {
          }
      }
  
@@ -23,7 +23,7 @@ index 3a3c8d0d34..f0ebadd10e 100644
      public CharSequence getText() {
          if (textLayout == null) {
              return null;
-@@ -254,6 +261,19 @@
+@@ -254,6 +261,19 @@ public class BotHelpCell extends View {
          float x = event.getX();
          float y = event.getY();
  
@@ -43,39 +43,3 @@ index 3a3c8d0d34..f0ebadd10e 100644
          boolean result = false;
          if (textLayout != null) {
              if (event.getAction() == MotionEvent.ACTION_DOWN || pressedLink != null && event.getAction() == MotionEvent.ACTION_UP) {
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 88dc9c13f0..02fe9570cd 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -21486,6 +21486,8 @@
-                         }
-                     }
-                 }
-+            } else if (view instanceof BotHelpCell && messageObject == null && fileLocation == null) {
-+                imageReceiver = ((BotHelpCell) view).inu_getPhotoImage();
-             }
- 
-             if (imageReceiver != null) {
-@@ -21496,6 +21498,9 @@
-                 view.getLocationInWindow(coords);
-                 PhotoViewer.PlaceProviderObject object = new PhotoViewer.PlaceProviderObject();
-                 object.viewX = coords[0];
-+                if (view instanceof BotHelpCell) {
-+                    object.viewX += ((BotHelpCell) view).getSideMenuWidth() / 2;
-+                }
-                 object.viewY = coords[1] - 0 + view.getPaddingTop();
-                 object.parentView = chatListView;
-                 object.animatingImageView = null;
-@@ -39409,6 +39414,12 @@
-                         return ChatActivity.this.getSideMenuWidth();
-                     }
-                 };
-+                ((BotHelpCell) view).inu_onPhotoClick = () -> desu.inugram.helpers.chat.BotDescriptionMediaHelper.openMedia(ChatActivity.this, currentUser == null ? null : botInfo.get(currentUser.id), new PhotoViewer.EmptyPhotoViewerProvider() {
-+                    @Override
-+                    public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
-+                        return ChatActivity.this.getPlaceForPhoto(null, null, index, needPreview, true);
-+                    }
-+                });
-                 ((BotHelpCell) view).setDelegate(url -> {
-                     if (url.startsWith("@")) {
-                         getMessagesController().openByUserName(url.substring(1), ChatActivity.this, 0);

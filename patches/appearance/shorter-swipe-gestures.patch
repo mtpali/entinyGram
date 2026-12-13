@@ -1,0 +1,39 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+index ead167f065..89ebacaccc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+@@ -1615,7 +1615,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
+                         float x = containerView.getX();
+                         float velX = velocityTracker.getXVelocity();
+                         float velY = velocityTracker.getYVelocity();
+-                        final boolean backAnimation = (newBackTransitions() ? x < dp(56) / 2 || velX < -1000 : x < containerView.getMeasuredWidth() / 3.0f) && (velX < 3500 || Math.abs(velX) < Math.abs(velY));
++                        final boolean backAnimation = (newBackTransitions() ? x < desu.inugram.helpers.SwipeSensitivity.adjustDpCompletion(dp(56)) / 2 || velX < -1000 : x < desu.inugram.helpers.SwipeSensitivity.adjustPixelCompletion(containerView.getMeasuredWidth() / 3.0f)) && (velX < 3500 || Math.abs(velX) < Math.abs(velY));
+                         animateBackEndAnimation(backAnimation);
+                     } else {
+                         maybeStartTracking = false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index b7c1e6df76..be077051c7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -3898,7 +3898,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+         }
+         if (isSliding && !swipeCanceled) {
+             boolean prevValue = drawRevealBackground;
+-            drawRevealBackground = Math.abs(translationX) >= getMeasuredWidth() * 0.45f;
++            drawRevealBackground = Math.abs(translationX) >= getMeasuredWidth() * desu.inugram.helpers.SwipeSensitivity.adjustFractionCompletion(0.45f);
+             if (prevValue != drawRevealBackground && archiveHidden == SharedConfig.archiveHidden) {
+                 try {
+                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 88e30aa229..32013fec5a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -19828,7 +19828,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+                 zooming = false;
+                 moving = false;
+             } else if (draggingDown) {
+-                if (Math.abs(dragY - ev.getY()) > getContainerViewHeight() / 6.0f) {
++                if (Math.abs(dragY - ev.getY()) > desu.inugram.helpers.SwipeSensitivity.adjustPixelCompletion(getContainerViewHeight() / 6.0f)) {
+                     closePhoto(true, false);
+                 } else {
+                     if (pickerView.getVisibility() == View.VISIBLE) {

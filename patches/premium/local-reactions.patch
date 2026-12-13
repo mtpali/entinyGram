@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+index b0b4591908..f1ad91d7d2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+@@ -6193,7 +6193,7 @@ public class MessagesStorage extends BaseController {
+                                 if (desu.inugram.helpers.chat.ReactionDebugHelper.isEnabled()) {
+                                     FileLog.d("InuRx db update reactions did=" + dialogId + " mid=" + msgId + " table=" + i + " stored=" + desu.inugram.helpers.chat.ReactionDebugHelper.describe(message.reactions) + " incoming=" + desu.inugram.helpers.chat.ReactionDebugHelper.describe(reactions));
+                                 }
+-                                MessageObject.updateReactions(message, reactions);
++                                MessageObject.updateReactions(currentAccount, message, reactions);
+                                 SQLitePreparedStatement state;
+                                 if (i == 0) {
+                                     state = database.executeFast("UPDATE messages_v2 SET data = ? WHERE mid = ? AND uid = ?");

@@ -2,6 +2,7 @@ package desu.inugram.ui
 
 import android.content.Context
 import android.view.View
+import desu.inugram.InuHooks
 import desu.inugram.InuConfig
 import desu.inugram.SearchRegistry
 import desu.inugram.helpers.InuUtils
@@ -219,6 +220,7 @@ class BookmarksManagerActivity : SettingsPageActivity() {
         val dialogId = rows[item.id] ?: return false
         ItemOptions.makeOptions(this, view)
             .add(R.drawable.msg_delete, getString(R.string.Remove), true) {
+                if (!InuHooks.requireSlotReady(currentAccount)) return@add
                 for (id in BookmarksHelper.ids(currentAccount, dialogId)) BookmarksHelper.remove(currentAccount, dialogId, id)
                 listView?.adapter?.update(true)
             }
@@ -236,7 +238,7 @@ class BookmarksManagerActivity : SettingsPageActivity() {
         private const val ROW_BASE = 30_000
         private val TAB_LABELS = intArrayOf(
             R.string.FilterAllChats, R.string.FilterChannels, R.string.FilterGroups,
-            R.string.InuRecentChatsUsers, R.string.FilterBots,
+            R.string.InuBookmarkUsers, R.string.FilterBots,
         )
         private val MENU_SEARCH = InuUtils.generateId()
         private val MENU_CLEAR = InuUtils.generateId()
@@ -246,6 +248,7 @@ class BookmarksManagerActivity : SettingsPageActivity() {
             titleRes = R.string.InuBookmarks,
             iconRes = R.drawable.entiny_bookmarks,
             factory = ::BookmarksManagerActivity,
+            parentTitleRes = R.string.InuRootInterface,
             entries = listOf(SearchRegistry.Entry("bookmarks-master", R.string.InuBookmarks, TOGGLE_MASTER)),
             autoCollect = false,
         )

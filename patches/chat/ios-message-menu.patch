@@ -1,0 +1,93 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
+index cf8a69715f..78bf5f5bd8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarPopupWindow.java
+@@ -476,11 +476,13 @@ public class ActionBarPopupWindow extends PopupWindow {
+                 setTranslationY(getMeasuredHeight() * (1f - backScaleY));
+             }
+             if (backgroundDrawable != null) {
++                boolean inu_pinning = swipeBackLayout != null && swipeBackLayout.inu_isCurrentForegroundPinningScrim();
++                int gapStartY = inu_pinning ? -1000000 : this.gapStartY;
+                 int start = gapStartY - (scrollView == null ? 0 : scrollView.getScrollY());
+                 int end = gapEndY - (scrollView == null ? 0 : scrollView.getScrollY());
+                 boolean hasGap = false;
+                 for (int i = 0; i < linearLayout.getChildCount(); i++) {
+-                    if (linearLayout.getChildAt(i) instanceof GapView && linearLayout.getChildAt(i).getVisibility() == View.VISIBLE) {
++                    if (!inu_pinning && linearLayout.getChildAt(i) instanceof GapView && linearLayout.getChildAt(i).getVisibility() == View.VISIBLE) {
+                         hasGap = true;
+                         break;
+                     }
+@@ -499,7 +501,6 @@ public class ActionBarPopupWindow extends PopupWindow {
+                         canvas.clipRect(0, bgPaddings.top, getMeasuredWidth(), getMeasuredHeight());
+                     }
+                     backgroundDrawable.setAlpha(applyAlpha ? backAlpha : 255);
+-                    boolean inu_pinning = swipeBackLayout != null && swipeBackLayout.inu_isCurrentForegroundPinningScrim();
+                     if (shownFromBottom && !inu_pinning) {
+                         final int height = getMeasuredHeight();
+                         AndroidUtilities.rectTmp2.set(0, (int) (height * (1.0f - backScaleY)), (int) (getMeasuredWidth() * backScaleX), height);
+@@ -1227,4 +1228,4 @@ public class ActionBarPopupWindow extends PopupWindow {
+             }
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ItemOptions.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ItemOptions.java
+index b209ca4b6c..4db5c59416 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ItemOptions.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ItemOptions.java
+@@ -2437,7 +2437,7 @@ public class ItemOptions {
+         }
+     }
+ 
+-    private static View findItemAt(View root, int rawX, int rawY) {
++    public static View findItemAt(View root, int rawX, int rawY) {
+         if (root == null || root.getVisibility() != View.VISIBLE) return null;
+         int[] loc = new int[2];
+         root.getLocationOnScreen(loc);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
+index 8d1e3c5702..262a680bf4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ScrimOptions.java
+@@ -373,7 +373,7 @@ public class ScrimOptions extends Dialog {
+ 
+             bitmap.recycle();
+             bitmaps.run(bitmapBg, bitmapOptions);
+-        }, 15);
++        }, 15, inu_backdropBlurRadius(), null, null);
+     }
+ 
+     public static void makeGlobalBlurBitmaps(View cutToContainer, Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
+@@ -408,7 +408,11 @@ public class ScrimOptions extends Dialog {
+ 
+             bitmap.recycle();
+             bitmaps.run(bitmapBg, bitmapOptions);
+-        }, 15);
++        }, 15, inu_backdropBlurRadius(), null, null);
++    }
++
++    private static int inu_backdropBlurRadius() {
++        return Math.round(15 * Utilities.clamp(desu.inugram.InuConfig.SCRIM_BLUR_STRENGTH.getValue(), 150, 20) / 100f);
+     }
+ 
+     private void checkBitmapMatrix() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java
+index 032cb5623e..f879cae5ff 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java
+@@ -117,8 +117,15 @@ public class BlurredBackgroundProviderImpl {
+     }
+ 
+     public static BlurredBackgroundProvider messageMenuBackground(Theme.ResourcesProvider resourcesProvider) {
++        return inu_messageMenuBackground(resourcesProvider, false);
++    }
++
++    public static BlurredBackgroundProvider inu_messageMenuBackground(Theme.ResourcesProvider resourcesProvider, boolean dense) {
+         return new BlurredBackgroundProviderBuilder(resourcesProvider)
+                 .setBackgroundColor((r, isDark) -> {
++                    if (dense && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) {
++                        return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), isDark ? 0.94f : 0.92f);
++                    }
+                     if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) {
+                         return Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground);
+                     }

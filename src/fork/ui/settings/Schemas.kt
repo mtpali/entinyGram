@@ -31,7 +31,6 @@ import desu.inugram.helpers.dialogs.DrawerHelper
 import desu.inugram.helpers.dialogs.FolderHelper
 import desu.inugram.helpers.dialogs.MainTabsHelper
 import desu.inugram.helpers.dialogs.UnreadFirstHelper
-import desu.inugram.helpers.dialogs.RecentChatsHelper
 import desu.inugram.helpers.maps.MapsHelper
 import desu.inugram.ui.BookmarksManagerActivity
 import desu.inugram.ui.showInputDialog
@@ -81,7 +80,6 @@ object Schemas {
         "hide-bottom-bar-non-joined" to listOf("hide-join-bar"),
         "hide-reactions-entry" to listOf("hide-reaction-entry"),
         "mention-separator-for-bots" to listOf("mention-separator-bots"),
-        "recent-chats-enabled" to listOf("recent-chats-open", "recent-chats-toggle"),
         "save-read-time" to listOf("save-last-seen"),
         "strip-tracking-params-on-paste" to listOf("strip-tracking-params-paste"),
         "hide-archive-from-chat-list" to listOf("hide-archive"),
@@ -119,7 +117,7 @@ object Schemas {
     val LEGACY_PAGE_SLUGS: Map<String, List<String>> = mapOf(
         "bottom-tabs" to listOf("ios-bottom-tabs-open", "material3-bottom-tabs-open"),
         "chats-messages" to listOf("chats", "behavior", "messages", "messages-open"),
-        "home" to listOf("main-screen", "side-menu", "menus", "recent-chats"),
+        "home" to listOf("main-screen", "side-menu", "menus"),
         "privacy-freedom" to listOf("tos", "stalker-pack", "anti-censorship", "privacy-security"),
         "profile-accounts" to listOf("user-profile"),
     )
@@ -888,67 +886,6 @@ object Schemas {
             link(R.string.InuSideMenu, R.drawable.entiny_side_menu, slug = "drawer-menu-open") { DrawerMenuOrderActivity() }
             link(R.string.InuDialogsMenuOrder, R.drawable.entiny_compact_view, slug = "dialogs-menu-order") { DialogsMenuOrderActivity() }
         }
-        section(R.string.InuRecentChats, R.string.InuRecentChatsStyleInfo) {
-            toggle(
-                InuConfig.RECENT_CHATS_ENABLED, R.string.InuRecentChats,
-                onChange = { page, on ->
-                    if (on) RecentChatsHelper.showInMenus()
-                    page.refresh()
-                    RecentChatsHelper.notifyChanged()
-                },
-            )
-            choice(
-                InuConfig.RECENT_CHATS_STYLE, R.string.InuRecentChatsStyle,
-                listOf(
-                    R.string.InuRecentChatsStylePopup,
-                    R.string.InuRecentChatsStyleSidebar,
-                    R.string.InuRecentChatsStylePage,
-                    R.string.InuRecentChatsStyleStrip,
-                ),
-                visible = { InuConfig.RECENT_CHATS_ENABLED.value },
-                onChange = { RecentChatsHelper.notifyChanged() },
-            )
-            custom(
-                "recent-chats-limit", R.string.InuRecentChatsLimit,
-                visible = { InuConfig.RECENT_CHATS_ENABLED.value },
-                build = { _, id ->
-                    UItem.asButton(id, LocaleController.getString(R.string.InuRecentChatsLimit), recentLimitLabel(InuConfig.RECENT_CHATS_LIMIT.value))
-                },
-                click = { page, view ->
-                    RadioItemOptions.show(
-                        page, view,
-                        RECENT_LIMITS.map { recentLimitLabel(it) },
-                        RECENT_LIMITS.indexOf(InuConfig.RECENT_CHATS_LIMIT.value).coerceAtLeast(0),
-                    ) { which -> InuConfig.RECENT_CHATS_LIMIT.value = RECENT_LIMITS[which] }
-                },
-            )
-            toggle(
-                InuConfig.HIDE_RECENT_CHATS_SHORTCUTS, R.string.InuHideRecentChatsShortcuts, R.string.InuHideRecentChatsShortcutsInfo,
-                visible = { InuConfig.RECENT_CHATS_ENABLED.value },
-                onChange = { page, _ -> MediaDataController.getInstance(page.currentAccount).buildShortcuts() },
-            )
-            custom(
-                "clear-recent-chats", R.string.InuClearRecentChats,
-                visible = { InuConfig.RECENT_CHATS_ENABLED.value },
-                build = { _, id ->
-                    UItem.asButton(id, R.drawable.entiny_clear_recent_chats, LocaleController.getString(R.string.InuClearRecentChats)).also { it.red = true }
-                },
-                click = { page, _ ->
-                    val ctx = page.parentActivity
-                    if (ctx != null) {
-                        AlertDialog.Builder(ctx, page.resourceProvider)
-                            .setTitle(LocaleController.getString(R.string.InuClearRecentChats))
-                            .setMessage(LocaleController.getString(R.string.InuClearRecentChatsAlert))
-                            .setPositiveButton(LocaleController.getString(R.string.ClearButton).uppercase()) { _, _ ->
-                                RecentChatsHelper.clearRecentDialogs(page.currentAccount)
-                            }
-                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                            .makeRed(AlertDialog.BUTTON_POSITIVE)
-                            .show()
-                    }
-                },
-            )
-        }
         section(R.string.InuMutualContactSection) {
             toggle(InuConfig.SHOW_MUTUAL_CONTACT_ICON, R.string.InuShowMutualContactIcon, R.string.InuShowMutualContactIconInfo)
             toggle(
@@ -1652,10 +1589,6 @@ object Schemas {
         }
     }
 
-    private val RECENT_LIMITS = listOf(25, 100, 500, 0)
-
-    private fun recentLimitLabel(limit: Int): String =
-        if (limit <= 0) LocaleController.getString(R.string.InuRecentChatsLimitUnlimited) else limit.toString()
 
     private fun performanceClassLabel(value: Int): String = when (value) {
         SharedConfig.PERFORMANCE_CLASS_HIGH -> LocaleController.getString(R.string.InuPerformanceClassHigh)

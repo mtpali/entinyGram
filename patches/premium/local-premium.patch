@@ -1,0 +1,68 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index d734fb07bd..18a71509f2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -262,6 +262,7 @@ public class UserConfig extends BaseController {
+     public void setCurrentUser(TLRPC.User user) {
+         synchronized (sync) {
+             TLRPC.User oldUser = currentUser;
++            desu.inugram.helpers.LocalPremiumHelper.applyToSelfUser(user, currentAccount);
+             currentUser = user;
+             clientUserId = user.id;
+             checkPremiumSelf(oldUser, user);
+@@ -573,6 +574,9 @@ public class UserConfig extends BaseController {
+     }
+ 
+     public boolean isPremium() {
++        if (desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()) {
++            return true;
++        }
+         TLRPC.User user = currentUser;
+         if (user == null) {
+             return false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
+index c3c7917b15..52a795db2b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/StatusBadgeComponent.java
+@@ -45,7 +45,7 @@ public class StatusBadgeComponent {
+         } else if (user != null && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
+             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
+             statusDrawable.setColor(colorFilter);
+-        } else if (user != null && user.premium) {
++        } else if (user != null && (user.premium || (user.self && desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()))) {
+             statusDrawable.set(PremiumGradient.getInstance().premiumStarDrawableMini, animated);
+             statusDrawable.setColor(colorFilter);
+         } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+index 3067906ef1..c4cc70adec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java
+@@ -2065,6 +2065,8 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
+             for (TL_account.updateColor req : colorRequests) {
+                 sendColorRequest(req);
+             }
++            desu.inugram.helpers.LocalPremiumHelper.onSelfColorsApplied(me, currentAccount);
++            desu.inugram.helpers.LocalPremiumHelper.persistEmojiStatus(me.emoji_status, currentAccount);
+             getMessagesController().putUser(me, false);
+             getUserConfig().saveConfig(true);
+             finishFragment();
+@@ -4225,4 +4227,4 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
+             v.invalidate();
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 010fbee200..428accbaa1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1178,7 +1178,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             emojiStatusDrawable.setColor(Theme.getColor(Theme.key_profile_verifiedBackground, resourcesProvider));
+             if (emojiStatusId != null) {
+                 emojiStatusDrawable.set(emojiStatusId, false);
+-            } else if (user != null && user.premium) {
++            } else if (user != null && (user.premium || (user.self && desu.inugram.InuConfig.LOCAL_PREMIUM.getValue()))) {
+                 emojiStatusDrawable.set(getContext().getResources().getDrawable(R.drawable.msg_premium_liststar).mutate(), false);
+             } else {
+                 emojiStatusDrawable.set((Drawable) null, false);

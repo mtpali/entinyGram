@@ -1,0 +1,141 @@
+diff --git a/TMessagesProj/jni/CMakeLists.txt b/TMessagesProj/jni/CMakeLists.txt
+index f04a6fc2a2..404bdb14fc 100644
+--- a/TMessagesProj/jni/CMakeLists.txt
++++ b/TMessagesProj/jni/CMakeLists.txt
+@@ -153,13 +153,13 @@ target_include_directories(tgnet PUBLIC
+ # tgnet's sessions in engine mode (tgnet/EngineHost.h), chosen by the debug switch SharedConfig.mtprotoRustEngine.
+ add_library(tgrust STATIC IMPORTED)
+ set_target_properties(tgrust PROPERTIES
+-        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtgrust.a)
++        IMPORTED_LOCATION ${INU_RUST_BUNDLE_DIR}/lib/${ANDROID_ABI}/libtgrust.a)
+ target_link_libraries(tgnet
+         crypto
+         tgrust)
+ 
+ # Wallet Engine: the generated UniFFI C++20 wrapper over its scaffolding in tgrust.
+-set(WALLET_ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/prebuild/include/wallet-engine)
++set(WALLET_ENGINE_INCLUDE_DIR ${INU_RUST_BUNDLE_DIR}/include/wallet-engine)
+ 
+ add_library(wallet_engine_cpp STATIC
+         ${WALLET_ENGINE_INCLUDE_DIR}/wallet_engine.cpp
+diff --git a/TMessagesProj/jni/prebuild/build_rust_bundle.sh b/TMessagesProj/jni/prebuild/build_rust_bundle.sh
+index fcfaf1fba2..7611edfa60 100755
+--- a/TMessagesProj/jni/prebuild/build_rust_bundle.sh
++++ b/TMessagesProj/jni/prebuild/build_rust_bundle.sh
+@@ -112,10 +112,10 @@ for abi in $ABIS; do
+     fi
+     CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$1"
+   }
+-  append_rustflag "--remap-path-prefix=$jni_dir=/jni"
+-  append_rustflag "--remap-path-prefix=$target_dir=/rust-bundle-target"
++  append_rustflag "--remap-path-prefix=$(native_path "$jni_dir")=/jni"
++  append_rustflag "--remap-path-prefix=$(native_path "$target_dir")=/rust-bundle-target"
+   append_rustflag "--remap-path-prefix=$rust_sysroot=/rust-sysroot"
+-  append_rustflag "--remap-path-prefix=$rust_cargo_home=/cargo-home"
++  append_rustflag "--remap-path-prefix=$(native_path "$rust_cargo_home")=/cargo-home"
+   append_rustflag "-Cdebuginfo=0"
+   # The Rust code keeps its unwind tables (.eh_frame): panics abort, so nothing unwinds through it, but crash reports
+   # and profilers walk the stack with them. RUST_UNWIND_TABLES=no drops them (about 340 KB on arm64) at the cost
+@@ -140,10 +140,10 @@ for abi in $ABIS; do
+   clang="$NDK_TOOLCHAIN/bin/${clang_triple}${API}-clang"
+   target_env=$(printf '%s' "$rust_target" | tr '-' '_')
+   target_key=$(printf '%s' "$rust_target" | tr '[:lower:]-' '[:upper:]_')
+-  export "CC_$target_env=$clang"
+-  export "CXX_$target_env=$clang++"
++  export "CC_$target_env=$clang$NDK_CLANG_SUFFIX"
++  export "CXX_$target_env=$clang++$NDK_CLANG_SUFFIX"
+   export "AR_$target_env=$ar"
+-  export "CARGO_TARGET_${target_key}_LINKER=$clang"
++  export "CARGO_TARGET_${target_key}_LINKER=$clang$NDK_CLANG_SUFFIX"
+ 
+   echo "Building $abi ($rust_target)"
+   cargo build --lib --locked --profile "$profile" --target "$rust_target"
+diff --git a/TMessagesProj/jni/prebuild/build_wallet_engine.sh b/TMessagesProj/jni/prebuild/build_wallet_engine.sh
+index d8e2267e65..663ed8af5d 100755
+--- a/TMessagesProj/jni/prebuild/build_wallet_engine.sh
++++ b/TMessagesProj/jni/prebuild/build_wallet_engine.sh
+@@ -35,11 +35,11 @@ export CARGO_INCREMENTAL=0
+ rust_sysroot="$(rustc --print sysroot)"
+ rust_cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+ rustflags=(
+-    "--remap-path-prefix=$ENGINE_DIR=/wallet-engine"
+-    "--remap-path-prefix=$ADAPTER_DIR=/gram-wallet"
+-    "--remap-path-prefix=$BUILD_DIR=/wallet-engine-target"
++    "--remap-path-prefix=$(native_path "$ENGINE_DIR")=/wallet-engine"
++    "--remap-path-prefix=$(native_path "$ADAPTER_DIR")=/gram-wallet"
++    "--remap-path-prefix=$(native_path "$BUILD_DIR")=/wallet-engine-target"
+     "--remap-path-prefix=$rust_sysroot=/rust-sysroot"
+-    "--remap-path-prefix=$rust_cargo_home=/cargo-home"
++    "--remap-path-prefix=$(native_path "$rust_cargo_home")=/cargo-home"
+     "-Cdebuginfo=0"
+     "-Crelocation-model=pic"
+ )
+@@ -52,6 +52,7 @@ export CARGO_ENCODED_RUSTFLAGS
+ case "$host_os" in
+     Darwin) host_library=libgram_wallet.dylib ;;
+     Linux) host_library=libgram_wallet.so ;;
++    Windows) host_library=gram_wallet.dll ;;
+ esac
+ echo "Generating Wallet Engine C++ bindings with $(rustc --version)"
+ cargo rustc --manifest-path "$ADAPTER_DIR/Cargo.toml" \
+diff --git a/TMessagesProj/jni/prebuild/common.sh b/TMessagesProj/jni/prebuild/common.sh
+index ca896b2107..bf77c02c3c 100755
+--- a/TMessagesProj/jni/prebuild/common.sh
++++ b/TMessagesProj/jni/prebuild/common.sh
+@@ -17,6 +17,9 @@ API="${API:-21}"
+ ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64 x86}"
+ 
+ host_os="$(uname -s)"
++case "$host_os" in
++    MINGW*|MSYS*) host_os=Windows ;;
++esac
+ case "$host_os" in
+     Darwin)
+         DEFAULT_ANDROID_SDK_ROOT="$HOME/Library/Android/sdk"
+@@ -24,6 +27,9 @@ case "$host_os" in
+     Linux)
+         DEFAULT_ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+         ;;
++    Windows)
++        DEFAULT_ANDROID_SDK_ROOT="$(cygpath -m "${LOCALAPPDATA:-$HOME/AppData/Local}")/Android/Sdk"
++        ;;
+     *)
+         echo "ERROR: unsupported host OS: $host_os" >&2
+         return 1 2>/dev/null || exit 1
+@@ -32,6 +38,10 @@ esac
+ 
+ ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$DEFAULT_ANDROID_SDK_ROOT}"
+ ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_SDK_ROOT/ndk/$NDK_VERSION}"
++if [[ "$host_os" == Windows ]]; then
++    ANDROID_SDK_ROOT="$(cygpath -m "$ANDROID_SDK_ROOT")"
++    ANDROID_NDK_HOME="$(cygpath -m "$ANDROID_NDK_HOME")"
++fi
+ TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+ 
+ # Resolve the host-specific LLVM prebuilt directory once for scripts that call
+@@ -63,8 +73,25 @@ case "$host_os" in
+                 ;;
+         esac
+         ;;
++    Windows)
++        NDK_HOST_TAG="windows-x86_64"
++        ;;
+ esac
+ NDK_TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$NDK_HOST_TAG"
++NDK_CLANG_SUFFIX=""
++if [[ "$host_os" == Windows ]]; then
++    NDK_CLANG_SUFFIX=".cmd"
++fi
++
++# MSYS converts single POSIX paths for native tools but not paths packed into
++# one value, such as CARGO_ENCODED_RUSTFLAGS
++native_path() {
++    if [[ "$host_os" == Windows ]]; then
++        cygpath -m "$1"
++    else
++        printf '%s\n' "$1"
++    fi
++}
+ 
+ # Make C/C++ outputs independent from the absolute checkout path.  Clang may
+ # otherwise embed /Users/... on macOS and /home/... on Linux into object files

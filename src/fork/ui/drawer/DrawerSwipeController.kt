@@ -25,7 +25,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.annotation.Keep
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import desu.inugram.InuConfig
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -49,6 +48,7 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
     private var allowOpenDrawer: Boolean = false
     private var maybeStartTracking: Boolean = false
     private var startedTracking: Boolean = false
+    private var downOnScrim: Boolean = false
     private var startedTrackingX: Int = 0
     private var startedTrackingY: Int = 0
     private var startedTrackingPointerId: Int = 0
@@ -376,6 +376,7 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
     fun onTouchEvent(ev: MotionEvent?): Boolean {
         val layout = drawerLayout
         if (layout == null || host.parentActionBarLayout.checkTransitionAnimation()) {
+            downOnScrim = false
             if (startedTracking || maybeStartTracking) {
                 startedTracking = false
                 maybeStartTracking = false
@@ -390,8 +391,13 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
             velocityTracker?.recycle()
             velocityTracker = null
         }
-        if (drawerOpened && ev != null && ev.x > drawerPosition && !startedTracking) {
-            if (ev.action == MotionEvent.ACTION_UP) closeDrawer(false)
+        if (ev != null && ev.action == MotionEvent.ACTION_DOWN) downOnScrim = isDrawerVisible && ev.x > drawerPosition
+        if (downOnScrim && ev?.action == MotionEvent.ACTION_UP) {
+            downOnScrim = false
+            maybeStartTracking = false
+            velocityTracker?.recycle()
+            velocityTracker = null
+            closeDrawer(false)
             return true
         }
         if (allowOpenDrawer && canTrackGesture()) {
@@ -417,11 +423,12 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
                 val inEdgeZone = startedTrackingX <= AndroidUtilities.dp(EDGE_SAFE_ZONE_DP.toFloat())
                 val openAngleOk = inEdgeZone || dx / 3f > dy
                 val openSwipe = dx > 0 && openAngleOk && Math.abs(dx) >= AndroidUtilities.getPixelsInCM(0.2f, true)
-                    && (!tabsOwnHorizontalSwipe() || inEdgeZone)
-                val closeSwipe = drawerOpened && dx < 0 && Math.abs(dx) >= dy && Math.abs(dx) >= AndroidUtilities.getPixelsInCM(0.4f, true)
+                    && (downOnScrim || inEdgeZone || !tabsOwnHorizontalSwipe())
+                val closeSwipe = isDrawerVisible && dx < 0 && Math.abs(dx) >= dy && Math.abs(dx) >= AndroidUtilities.getPixelsInCM(0.4f, true)
                 if (maybeStartTracking && !startedTracking && (openSwipe || closeSwipe)) {
                     maybeStartTracking = false
                     startedTracking = true
+                    downOnScrim = false
                     beginTrackingSent = false
                     setDrawerPosition(drawerPosition + dx)
                     startedTrackingX = ev.x.toInt()
@@ -467,7 +474,7 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
                 velocityTracker = null
             }
         }
-        return startedTracking
+        return startedTracking || downOnScrim
     }
 
     // entiny: settle drawer position on descendant disallow so mid-animation touch does not freeze in place
@@ -510,7 +517,7 @@ class DrawerSwipeController(private val host: DrawerLayoutContainer) {
 
         if (scrimOpacity > 0 && drawingContent) {
             if (host.indexOfChild(child) == lastVisibleChild) {
-                scrimPaint.color = (0x99 * scrimOpacity).toInt() shl 24
+                scrimPaint.color = (0x52 * scrimOpacity).toInt() shl 24
                 canvas.drawRect(clipLeft.toFloat(), 0f, clipRight.toFloat(), host.height.toFloat(), scrimPaint)
             }
         }

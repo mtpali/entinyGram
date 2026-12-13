@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.DocumentObject
@@ -27,6 +28,7 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.BackupImageView
 import org.telegram.ui.Components.LayoutHelper
+import org.telegram.ui.Components.RLottieImageView
 import org.telegram.ui.FilterCreateActivity
 
 class DrawerActionCell(context: Context) : FrameLayout(context) {
@@ -103,6 +105,7 @@ class DrawerActionCell(context: Context) : FrameLayout(context) {
             FileLog.e(e)
         }
     }
+
 
     fun setBot(bot: TLRPC.TL_attachMenuBot) {
         currentId = bot.bot_id.toInt()

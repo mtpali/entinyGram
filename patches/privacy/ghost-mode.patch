@@ -1,0 +1,57 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
+index 5b348a4034..181344d480 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java
+@@ -2903,6 +2903,7 @@ public class ContactsController extends BaseController {
+ 
+     public void setPrivacyRules(ArrayList<TLRPC.PrivacyRule> rules, int type) {
+         desu.inugram.helpers.security.ParanoiaHelper.filterPrivacyRules(currentAccount, type, rules);
++        desu.inugram.helpers.security.GhostHelper.syncPresence(currentAccount);
+         switch (type) {
+             case PRIVACY_RULES_TYPE_LASTSEEN:
+                 lastseenPrivacyRules = rules;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/TopicsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/TopicsController.java
+index ceae0ec403..0b0c9c832b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/TopicsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/TopicsController.java
+@@ -282,6 +282,7 @@ public class TopicsController extends BaseController {
+                     deletedTopics.add((long) newTopic.id);
+                     continue;
+                 }
++                desu.inugram.helpers.security.GhostHelper.preserveTopicRead(currentAccount, -chatId, newTopic);
+                 if (!topicsMap.containsKey(newTopic.id)) {
+                     if (messagesMap != null) {
+                         newTopic.topMessage = messagesMap.get(newTopic.top_message);
+@@ -704,6 +705,7 @@ public class TopicsController extends BaseController {
+             if (mentionsUnread >= 0) {
+                 topic.unread_mentions_count = mentionsUnread;
+             }
++            desu.inugram.helpers.security.GhostHelper.preserveTopicRead(currentAccount, -chatId, topic);
+             sortTopics(chatId);
+         }
+     }
+@@ -1226,6 +1228,7 @@ public class TopicsController extends BaseController {
+                         if (update.totalMessagesCount > 0) {
+                             topic.totalMessagesCount = update.totalMessagesCount;
+                         }
++                        desu.inugram.helpers.security.GhostHelper.preserveTopicRead(currentAccount, update.dialogId, topic);
+                         changedDialogs.add(-update.dialogId);
+                     }
+                     if (topic != null && update.checkForDelete) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index cc0751ec33..1a405f4c30 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -12670,7 +12670,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
+                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
+                     } else {
+-                        newString2 = LocaleController.getString(R.string.Online);
++                        if (desu.inugram.helpers.security.GhostHelper.isGhostActive() && desu.inugram.InuConfig.GHOST_PRESENCE_MODE.getValue() == desu.inugram.InuConfig.GhostPresenceModeItem.HIDDEN) {
++                            newString2 = LocaleController.getString(R.string.Invisible);
++                        } else {
++                            newString2 = LocaleController.getString(R.string.Online);
++                        }
+                     }
+                 }
+             } else if (user.id == UserObject.VERIFY) {

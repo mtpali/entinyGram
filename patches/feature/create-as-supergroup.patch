@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateFinalActivit
 index bc9141ace5..ba1ae1804b 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateFinalActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/GroupCreateFinalActivity.java
-@@ -110,6 +110,7 @@
+@@ -110,6 +110,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
      private String nameToSet;
      private int chatType;
      private boolean canToggleTopics;
@@ -10,7 +10,7 @@ index bc9141ace5..ba1ae1804b 100644
  
      private RLottieDrawable cameraDrawable;
      
-@@ -626,6 +627,14 @@
+@@ -626,6 +627,14 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                  });
                  presentFragment(fragment);
              }
@@ -25,7 +25,7 @@ index bc9141ace5..ba1ae1804b 100644
              if (view instanceof TextCell && chatType != ChatObject.CHAT_TYPE_FORUM) {
                  if (popupWindow != null && popupWindow.isShowing()) {
                      return;
-@@ -684,7 +693,7 @@
+@@ -684,7 +693,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                  createAfterUpload = true;
              } else {
                  showEditDoneProgress(true);
@@ -34,7 +34,7 @@ index bc9141ace5..ba1ae1804b 100644
              }
          });
  
-@@ -723,7 +732,7 @@
+@@ -723,7 +732,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                      if (delegate != null) {
                          delegate.didStartChatCreation();
                      }
@@ -43,7 +43,7 @@ index bc9141ace5..ba1ae1804b 100644
                  }
                  showAvatarProgress(false, true);
                  avatarEditor.setImageDrawable(null);
-@@ -904,6 +913,7 @@
+@@ -904,6 +913,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
          private final static int VIEW_TYPE_TEXT_INFO_CELL = 5;
          private final static int VIEW_TYPE_TOPICS = 6;
          private final static int VIEW_TYPE_LAST_EMPTY_VIEW = 7;
@@ -51,7 +51,7 @@ index bc9141ace5..ba1ae1804b 100644
  
          ArrayList<InnerItem> items = new ArrayList<>();
  
-@@ -919,6 +929,9 @@
+@@ -919,6 +929,9 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                  items.add(new InnerItem(VIEW_TYPE_TOPICS));
                  items.add(new InnerItem(VIEW_TYPE_TEXT_INFO_CELL, getString(R.string.ForumToggleDescription)));
              } else {
@@ -61,7 +61,7 @@ index bc9141ace5..ba1ae1804b 100644
                  items.add(new InnerItem(VIEW_TYPE_AUTO_DELETE));
                  items.add(new InnerItem(VIEW_TYPE_TEXT_INFO_CELL, getString(R.string.GroupCreateAutodeleteDescription)));
              }
-@@ -946,6 +959,7 @@
+@@ -946,6 +959,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
  
          @Override
          public boolean isEnabled(RecyclerView.ViewHolder holder) {
@@ -69,7 +69,7 @@ index bc9141ace5..ba1ae1804b 100644
              return holder.getItemViewType() == VIEW_TYPE_TEXT_SETTINGS || holder.getItemViewType() == VIEW_TYPE_AUTO_DELETE || holder.getItemViewType() == VIEW_TYPE_TOPICS && canToggleTopics;
          }
  
-@@ -982,6 +996,9 @@
+@@ -982,6 +996,9 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                      view = new View(context);
                      view.setTag(RecyclerListView.TAG_NOT_SECTION);
                      break;
@@ -79,7 +79,7 @@ index bc9141ace5..ba1ae1804b 100644
              }
              return new RecyclerListView.Holder(view);
          }
-@@ -1031,6 +1048,11 @@
+@@ -1031,6 +1048,11 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
                      TextInfoPrivacyCell textInfoPrivacyCell = (TextInfoPrivacyCell) holder.itemView;
                      textInfoPrivacyCell.setText(items.get(position).string);
                      break;

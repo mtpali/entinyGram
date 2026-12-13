@@ -1,0 +1,23 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+index f1ad91d7d2..dde996dd9b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+@@ -18934,6 +18934,18 @@ public class MessagesStorage extends BaseController {
+         });
+     }
+ 
++    // entiny: a channel previewed before joining is stored with folder_id -1, which the local join message never changes
++    public void inu_listJoinedChannelDialog(long dialogId) {
++        storageQueue.postRunnable(() -> {
++            try {
++                database.executeFast("UPDATE dialogs SET folder_id = 0 WHERE folder_id = -1 AND did = " + dialogId).stepThis().dispose();
++                unknownDialogsIds.remove(dialogId);
++            } catch (Exception e) {
++                checkSQLException(e);
++            }
++        });
++    }
++
+     public void updateDialogData(TLRPC.Dialog dialog) {
+         if (dialog == null) {
+             return;

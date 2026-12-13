@@ -1,6 +1,7 @@
 package desu.inugram.helpers.theme
 
 import android.animation.ValueAnimator
+import android.app.Dialog
 import android.graphics.Outline
 import android.os.Build
 import android.view.View
@@ -9,7 +10,6 @@ import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import org.telegram.messenger.AndroidUtilities.dpf2
-import org.telegram.ui.ActionBar.BottomSheet
 
 object BottomSheetPredictiveBack {
 
@@ -20,8 +20,15 @@ object BottomSheetPredictiveBack {
     private const val CANCEL_DURATION = 100L
 
     @JvmStatic
+    fun getScale(progress: Float, width: Int): Float =
+        if (width <= 0) 1f else 1f - progress * dpf2(MAX_SCALE_DISTANCE_DP) / width
+
+    @JvmStatic
+    fun getCornerRadius(progress: Float): Float = dpf2(CORNER_RADIUS_DP) * progress
+
+    @JvmStatic
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    fun register(sheet: BottomSheet): Any? {
+    fun <T> register(sheet: T): Any? where T : Dialog, T : PredictiveBackSheet {
         if (!PredictiveBack.isEnabled()) return null
         val target = SheetTarget(sheet)
         sheet.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, target.callback)
@@ -30,7 +37,7 @@ object BottomSheetPredictiveBack {
 
     @JvmStatic
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    fun unregister(sheet: BottomSheet, registration: Any) {
+    fun unregister(sheet: Dialog, registration: Any) {
         val target = registration as SheetTarget
         sheet.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(target.callback)
         target.reset()
@@ -38,11 +45,11 @@ object BottomSheetPredictiveBack {
 
     // onBackPressed overrides Dialog's, so R8 keeps its name and getMethod is safe
     @JvmStatic
-    fun isOnBackPressedOwnedBy(sheet: BottomSheet, owner: Class<*>): Boolean =
+    fun isOnBackPressedOwnedBy(sheet: Dialog, owner: Class<*>): Boolean =
         sheet.javaClass.getMethod("onBackPressed").declaringClass == owner
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private class SheetTarget(private val sheet: BottomSheet) : PredictiveBackTarget {
+    private class SheetTarget(private val sheet: PredictiveBackSheet) : PredictiveBackTarget {
 
         val callback = TargetCallback(this) { invokeBack() }
         private var settleAnim: ValueAnimator? = null
@@ -51,8 +58,8 @@ object BottomSheetPredictiveBack {
 
         private val cornerOutlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                val inset = sheet.backgroundPaddingLeft
-                val radius = dpf2(CORNER_RADIUS_DP) * progress
+                val inset = sheet.getBackgroundPaddingLeft()
+                val radius = getCornerRadius(progress)
                 outline.setRoundRect(inset, 0, view.width - inset, view.height + radius.toInt() + 1, radius)
             }
         }
@@ -62,11 +69,11 @@ object BottomSheetPredictiveBack {
                 sheet.onBackPressed()
                 return
             }
-            sheet.inu_backDismissDuration = (HIDE_DURATION_MAX + (HIDE_DURATION_MIN - HIDE_DURATION_MAX) * callback.rawProgress).toLong()
+            sheet.inu_setBackDismissDuration((HIDE_DURATION_MAX + (HIDE_DURATION_MIN - HIDE_DURATION_MAX) * callback.rawProgress).toLong())
             try {
                 sheet.onBackPressed()
             } finally {
-                sheet.inu_backDismissDuration = 0
+                sheet.inu_setBackDismissDuration(0)
             }
         }
 
@@ -78,8 +85,7 @@ object BottomSheetPredictiveBack {
         override fun inu_setPredictiveBackProgress(progress: Float) {
             this.progress = progress
             val view = sheet.getContainerView()
-            val width = view?.width ?: 0
-            sheet.inu_setBackScale(if (progress == 0f || width <= 0) 1f else 1f - progress * dpf2(MAX_SCALE_DISTANCE_DP) / width)
+            sheet.inu_setBackScale(getScale(progress, view?.width ?: 0))
             if (view != null) updateCornerClip(view)
         }
 
@@ -102,7 +108,7 @@ object BottomSheetPredictiveBack {
         }
 
         override fun inu_settlePredictiveBack() {
-            if (sheet.isDismissed) return
+            if (sheet.isDismissed()) return
             settleAnim = ValueAnimator.ofFloat(progress, 0f).apply {
                 duration = CANCEL_DURATION
                 interpolator = FastOutSlowInInterpolator()

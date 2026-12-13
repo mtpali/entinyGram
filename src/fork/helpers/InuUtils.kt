@@ -22,7 +22,6 @@ import org.telegram.tgnet.NativeByteBuffer
 import org.telegram.tgnet.SerializedData
 import org.telegram.tgnet.TLObject
 import org.telegram.ui.ActionBar.BaseFragment
-import org.telegram.ui.DialogsActivity
 import desu.inugram.ui.feed.FeedActivity
 import java.io.File
 import java.lang.reflect.Field
@@ -73,6 +72,7 @@ public object InuUtils {
 
     @JvmStatic
     fun restartApp(activity: Activity) {
+        desu.inugram.InuConfig.flush()
         val intent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
         activity.finishAffinity()
         activity.startActivity(intent)
@@ -165,6 +165,30 @@ public object InuUtils {
 
     @JvmStatic
     fun isFeedHeader(fragment: BaseFragment?): Boolean = fragment is FeedActivity
+
+    @JvmStatic
+    fun centerChatTitle(): Boolean = false
+
+    @JvmStatic
+    fun compactChatPill(): Boolean = false
+
+    @JvmStatic
+    fun hideChatAvatar(): Boolean = false
+
+    @JvmStatic
+    fun chatAvatarInMenuSlot(): Boolean = false
+
+    @JvmStatic
+    fun chatAvatarSwapTapAndHold(): Boolean = false
+
+    @JvmStatic
+    fun chatAvatarStatic(): Boolean = false
+
+    @JvmStatic
+    fun chatAvatarOnRight(): Boolean = false
+
+    @JvmStatic
+    fun shouldCenterTitle(fragment: Any?): Boolean = false
 
     @JvmStatic
     fun messageTextSize(context: Context, size: Float): Int {

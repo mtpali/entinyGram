@@ -1,0 +1,77 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java
+index 058e599e21..c2471ddfed 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/FilterCreateActivity.java
+@@ -330,6 +330,11 @@ public class FilterCreateActivity extends BaseFragment {
+                 );
+             }
+         }
++        if (!creatingNew) {
++            for (long localDialogId : desu.inugram.helpers.dialogs.FolderMembershipHelper.getLocal(currentAccount, filter.id)) {
++                items.add(ItemInner.asChat(true, localDialogId));
++            }
++        }
+         items.add(ItemInner.asShadow(LocaleController.getString(R.string.FilterIncludeInfo)));
+         if (!filter.isChatlist()) {
+             items.add(ItemInner.asHeader(LocaleController.getString(R.string.FilterExclude)));
+@@ -879,7 +884,13 @@ public class FilterCreateActivity extends BaseFragment {
+     }
+ 
+     private void selectChatsFor(boolean include) {
+-        ArrayList<Long> arrayList = include ? newAlwaysShow : newNeverShow;
++        ArrayList<Long> arrayList;
++        if (include && !creatingNew) {
++            arrayList = new ArrayList<>(newAlwaysShow);
++            arrayList.addAll(desu.inugram.helpers.dialogs.FolderMembershipHelper.getLocal(currentAccount, filter.id));
++        } else {
++            arrayList = include ? newAlwaysShow : newNeverShow;
++        }
+         UsersSelectActivity fragment = new UsersSelectActivity(include, arrayList, newFilterFlags);
+         fragment.noChatTypes = filter.isChatlist();
+         fragment.setDelegate((ids, flags) -> {
+@@ -890,6 +901,22 @@ public class FilterCreateActivity extends BaseFragment {
+                 for (int a = 0; a < newAlwaysShow.size(); a++) {
+                     newNeverShow.remove(newAlwaysShow.get(a));
+                 }
++                if (!creatingNew) {
++                    java.util.Set<Long> previousOverlay = desu.inugram.helpers.dialogs.FolderMembershipHelper.getLocal(currentAccount, filter.id);
++                    for (long localId : previousOverlay) {
++                        if (!newAlwaysShow.contains(localId)) {
++                            desu.inugram.helpers.dialogs.FolderMembershipHelper.removeLocal(currentAccount, filter.id, localId);
++                        }
++                    }
++                    int limit = desu.inugram.helpers.dialogs.FolderMembershipHelper.serverLimit(currentAccount);
++                    if (desu.inugram.InuConfig.UNLIMITED_FOLDER_CHATS.getValue() && newAlwaysShow.size() > limit) {
++                        ArrayList<Long> overflow = new ArrayList<>(newAlwaysShow.subList(limit, newAlwaysShow.size()));
++                        newAlwaysShow = new ArrayList<>(newAlwaysShow.subList(0, limit));
++                        for (Long overflowId : overflow) {
++                            desu.inugram.helpers.dialogs.FolderMembershipHelper.addLocal(currentAccount, filter.id, overflowId);
++                        }
++                    }
++                }
+                 ArrayList<Long> toRemove = new ArrayList<>();
+                 for (int a = 0, N = newPinned.size(); a < N; a++) {
+                     Long did = newPinned.keyAt(a);
+@@ -1038,6 +1065,9 @@ public class FilterCreateActivity extends BaseFragment {
+                 newFilterFlags &=~ item.flags;
+             } else {
+                 (include ? newAlwaysShow : newNeverShow).remove((Long) item.did);
++                if (include && !creatingNew) {
++                    desu.inugram.helpers.dialogs.FolderMembershipHelper.removeLocal(currentAccount, filter.id, item.did);
++                }
+             }
+             fillFilterName();
+             updateRows();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+index a5a3118082..fdcbfae243 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+@@ -786,7 +786,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
+                     GroupCreateSpan span = selectedContacts.get(id);
+                     spansContainer.removeSpan(span);
+                 } else {
+-                    if (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitDefault.get()) || selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitPremium.get()) {
++                    if (!(type == TYPE_FILTER && desu.inugram.InuConfig.UNLIMITED_FOLDER_CHATS.getValue()) && (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitDefault.get()) || selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitPremium.get())) {
+                         LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, context, LimitReachedBottomSheet.TYPE_CHATS_IN_FOLDER, currentAccount, null);
+                         limitReachedBottomSheet.setCurrentValue(selectedCount);
+                         showDialog(limitReachedBottomSheet);

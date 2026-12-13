@@ -37,10 +37,6 @@ object InuDatabaseHelper {
         db.exec("INSERT OR REPLACE INTO inu_read_times(dialog_id, max_id, read_at) VALUES(?, ?, ?)", dialogId, maxId, readAt)
     }
 
-    fun deleteReadTime(db: SQLiteDatabase, dialogId: Long, maxId: Int) {
-        db.exec("DELETE FROM inu_read_times WHERE dialog_id = ? AND max_id = ?", dialogId, maxId)
-    }
-
     fun loadReadTimesForDialog(db: SQLiteDatabase, dialogId: Long): List<Pair<Int, Int>> {
         val list = ArrayList<Pair<Int, Int>>()
         val cursor = db.queryFinalized("SELECT max_id, read_at FROM inu_read_times WHERE dialog_id = ? ORDER BY max_id", dialogId)
@@ -211,39 +207,6 @@ object InuDatabaseHelper {
             cursor.dispose()
         }
         return map
-    }
-
-    fun saveRecentDialog(db: SQLiteDatabase, dialogId: Long, openedAt: Long) {
-        db.exec("REPLACE INTO inu_recent_dialogs(dialog_id, opened_at) VALUES(?, ?)", dialogId, openedAt)
-    }
-
-    fun trimRecentDialogs(db: SQLiteDatabase, keep: Int) {
-        db.exec(
-            "DELETE FROM inu_recent_dialogs WHERE dialog_id NOT IN " +
-                "(SELECT dialog_id FROM inu_recent_dialogs ORDER BY opened_at DESC LIMIT ?)",
-            keep,
-        )
-    }
-
-    fun deleteRecentDialog(db: SQLiteDatabase, dialogId: Long) {
-        db.exec("DELETE FROM inu_recent_dialogs WHERE dialog_id = ?", dialogId)
-    }
-
-    fun clearRecentDialogs(db: SQLiteDatabase) {
-        db.exec("DELETE FROM inu_recent_dialogs")
-    }
-
-    fun loadRecentDialogs(db: SQLiteDatabase): List<Long> {
-        val list = ArrayList<Long>()
-        val cursor = db.queryFinalized("SELECT dialog_id FROM inu_recent_dialogs ORDER BY opened_at DESC")
-        try {
-            while (cursor.next()) {
-                list.add(cursor.longValue(0))
-            }
-        } finally {
-            cursor.dispose()
-        }
-        return list
     }
 
     data class DialogCacheStat(

@@ -10,7 +10,6 @@ import desu.inugram.SearchRegistry
 import desu.inugram.helpers.InuUtils
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
-import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
@@ -92,7 +91,13 @@ class Section(
     val id: Int = InuUtils.generateId()
 }
 
-class Schema(val slug: String, val titleRes: Int, val iconRes: Int, val sections: List<Section>) {
+class Schema(
+    val slug: String,
+    val titleRes: Int,
+    val iconRes: Int,
+    val sections: List<Section>,
+    val parentTitleRes: Int = 0,
+) {
     val rows: List<Row> get() = sections.flatMap { it.rows }
 
     private fun entry(slug: String, titleRes: Int, id: Int, visible: (() -> Boolean)? = null) =
@@ -106,6 +111,7 @@ class Schema(val slug: String, val titleRes: Int, val iconRes: Int, val sections
             factory = { SchemaPageActivity(this) },
             aliases = Schemas.LEGACY_PAGE_SLUGS[slug].orEmpty(),
             autoCollect = false,
+            parentTitleRes = parentTitleRes,
             entries = rows.mapNotNull { r ->
                 when (r) {
                     is Row.Toggle -> entry(r.item.key.replace('_', '-'), r.titleRes, r.id)
@@ -221,8 +227,8 @@ class SchemaBuilder {
     }
 }
 
-fun schema(slug: String, titleRes: Int, iconRes: Int, build: SchemaBuilder.() -> Unit): Schema =
-    Schema(slug, titleRes, iconRes, SchemaBuilder().apply(build).sections)
+fun schema(slug: String, titleRes: Int, iconRes: Int, parentTitleRes: Int = 0, build: SchemaBuilder.() -> Unit): Schema =
+    Schema(slug, titleRes, iconRes, SchemaBuilder().apply(build).sections, parentTitleRes)
 
 class SchemaPageActivity(val schema: Schema = Schemas.CHATS) : SettingsPageActivity() {
     private val reorderSections = mutableListOf<Row.Reorder>()

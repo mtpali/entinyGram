@@ -1,0 +1,42 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/CallLogActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/CallLogActivity.java
+index 21141b3d69..fb20a7c115 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/CallLogActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/CallLogActivity.java
+@@ -898,7 +898,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
+ 
+ 		if (hasActiveCalls || hasCalls) {
+ 			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent());
+-			if (!MainTabsHelper.isHidden() && !getUserConfig().showCallsTab && !getMessagesController().newsFeedAllowed()) {
++			if (!MainTabsHelper.isHidden() && !MainTabsHelper.isEnabled(desu.inugram.helpers.menu.MainTabsMenuConfig.Item.CALLS.getIndex()) && !getMessagesController().newsFeedAllowed()) {
+ 				items.add(UItem.asButton(ID_SHOW_IN_MAIN_TABS, R.drawable.menu_add_tab_24, getString(R.string.GroupCallShowInMainTabs)).accent());
+ 			}
+ 			items.add(UItem.asShadow(null));
+@@ -1058,7 +1058,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
+ 	public void onBecomeFullyVisible() {
+ 		super.onBecomeFullyVisible();
+ 
+-		if (false && !hideCallTabsHintWasShown && getUserConfig().showCallsTab && !MainTabsHelper.isHidden() && MessagesController.getGlobalMainSettings().getInt("hidecallshint", 0) < 2) {
++		if (false && !hideCallTabsHintWasShown && MainTabsHelper.isEnabled(desu.inugram.helpers.menu.MainTabsMenuConfig.Item.CALLS.getIndex()) && !MainTabsHelper.isHidden() && MessagesController.getGlobalMainSettings().getInt("hidecallshint", 0) < 2) {
+ 			hideCallTabsHintView = new HintView2(getContext(), HintView2.DIRECTION_TOP);
+ 			hideCallTabsHintView.setDuration(3000);
+ 			hideCallTabsHintView.setJoint(1, -(12 + 13));
+@@ -1869,16 +1869,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
+ 	}
+ 
+ 	private void setCallsTabVisible(boolean visible) {
+-		if (visible == getUserConfig().showCallsTab) {
++		final int index = desu.inugram.helpers.menu.MainTabsMenuConfig.Item.CALLS.getIndex();
++		if (visible == MainTabsHelper.isEnabled(index)) {
+ 			return;
+ 		}
+ 
+-		getUserConfig().setShowCallsTab(visible);
++		MainTabsHelper.setEnabled(index, visible);
+ 		listView.adapter.update(true);
+-		if (otherItem != null) {
+-			otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
+-		}
+-		NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+ 	}
+ 
+ 

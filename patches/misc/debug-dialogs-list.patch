@@ -1,0 +1,37 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+index 3fa11361f8..8532323155 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+@@ -614,8 +614,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             if (saveScrollPosition != null) {
+                 saveScrollPosition.run();
+             }
++            String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+             itemInternals = newItems;
+             result.dispatchUpdatesTo(this);
++            desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "diff", inu_oldHead);
+         } else {
+             Utilities.searchQueue.postRunnable(() -> {
+                 DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
+@@ -627,8 +629,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                     if (saveScrollPosition != null) {
+                         saveScrollPosition.run();
+                     }
++                    String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+                     itemInternals = newItems;
+                     result.dispatchUpdatesTo(this);
++                    desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "diffAsync", inu_oldHead);
+                     if (updateListPending) {
+                         updateListPending = false;
+                         updateList(saveScrollPosition);
+@@ -645,8 +649,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             itemInternals = new ArrayList<>();
+         }
+         isCalculatingDiff = false;
++        String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+         updateItemList();
+         super.notifyDataSetChanged();
++        desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "reset", inu_oldHead);
+     }
+ 
+ 

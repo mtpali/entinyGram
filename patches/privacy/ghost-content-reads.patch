@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java b/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
+index 6f24de9ac1..55186912bd 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/LocationController.java
+@@ -958,6 +958,7 @@ public class LocationController extends BaseController implements NotificationCe
+             for (int a = 0, N = messages.size(); a < N; a++) {
+                 req.id.add(messages.get(a).id);
+             }
++            desu.inugram.helpers.security.GhostHelper.tagReadContents(req, dialogId);
+             request = req;
+         }
+         getConnectionsManager().sendRequest(request, (response, error) -> {

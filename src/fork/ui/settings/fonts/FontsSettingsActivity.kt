@@ -14,7 +14,6 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -268,7 +267,6 @@ class FontsSettingsActivity : SettingsPageActivity(), NotificationCenter.Notific
         }
         if (uris.isEmpty()) return
         val ctx = parentActivity ?: context ?: return
-        Log.d("InuFonts", "onActivityResultFragment: picked ${uris.size} uris")
         setImporting(true)
         BulletinFactory.of(this).createSimpleBulletin(
             R.raw.chats_infotip,
@@ -332,6 +330,7 @@ class FontsSettingsActivity : SettingsPageActivity(), NotificationCenter.Notific
             iconRes = R.drawable.msg_text_outlined,
             factory = ::FontsSettingsActivity,
             aliases = listOf("thicken-bold-text"),
+            parentTitleRes = R.string.InuRootInterface,
             entries = listOf(
                 SearchRegistry.Entry("font-reset-order", R.string.InuFontResetOrder, BUTTON_RESET),
                 SearchRegistry.Entry("app-font", R.string.InuAppFont, BUTTON_APP_FONT),

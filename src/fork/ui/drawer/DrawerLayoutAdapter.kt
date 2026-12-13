@@ -8,12 +8,12 @@ import desu.inugram.InuConfig
 import desu.inugram.helpers.dialogs.DialogsFabHelper
 import desu.inugram.helpers.dialogs.DrawerHelper
 import desu.inugram.helpers.dialogs.PullActionHelper
-import desu.inugram.helpers.feed.FeedHelper
 import desu.inugram.helpers.menu.DrawerMenuConfig
 import desu.inugram.helpers.security.GhostHelper
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MediaDataController
+import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.messenger.SharedConfig
 import org.telegram.messenger.UserConfig
@@ -64,7 +64,8 @@ class DrawerLayoutAdapter(
         when (holder.itemViewType) {
             3 -> {
                 val cell = holder.itemView as DrawerActionCell
-                items[position - headerCount]!!.bind(cell)
+                val item = items[position - headerCount]!!
+                item.bind(cell)
                 cell.setPadding(0, 0, 0, 0)
             }
 
@@ -132,12 +133,13 @@ class DrawerLayoutAdapter(
                     items.add(Item(10, LocaleController.getString(R.string.Calls), R.drawable.msg_calls))
                 DrawerMenuConfig.Item.SAVED_MESSAGES ->
                     items.add(Item(11, LocaleController.getString(R.string.SavedMessages), R.drawable.msg_saved))
-                DrawerMenuConfig.Item.RECENT_CHATS ->
-                    items.add(Item(ITEM_RECENT_CHATS, LocaleController.getString(R.string.InuRecentChats), R.drawable.msg_recent))
                 DrawerMenuConfig.Item.BOOKMARKS ->
                     if (entry.item.isFeatureOn) items.add(Item(ITEM_BOOKMARKS, LocaleController.getString(R.string.InuBookmarks), R.drawable.msg_fave))
                 DrawerMenuConfig.Item.FEED ->
-                    if (FeedHelper.isEnabled()) items.add(Item(ITEM_FEED, LocaleController.getString(R.string.InuFeed), R.drawable.msg_channel))
+                    if (desu.inugram.helpers.feed.FeedHelper.isEnabled()) items.add(Item(ITEM_FEED, LocaleController.getString(R.string.InuFeed), R.drawable.msg_channel))
+                DrawerMenuConfig.Item.NEWS -> if (MessagesController.getInstance(UserConfig.selectedAccount).newsFeedAllowed()) {
+                    items.add(Item(ITEM_NEWS, LocaleController.getString(R.string.NewsTitle), entry.item.iconRes))
+                }
                 DrawerMenuConfig.Item.ARCHIVE ->
                     if (PullActionHelper.shouldShowArchiveEntry(UserConfig.selectedAccount)) {
                         items.add(Item(ITEM_ARCHIVE, LocaleController.getString(R.string.ArchivedChats), R.drawable.msg_archive))
@@ -170,7 +172,7 @@ class DrawerLayoutAdapter(
         const val ITEM_GHOST = 19
         const val ITEM_NEW_CHANNEL = 20
         const val ITEM_FEED = 21
-        const val ITEM_RECENT_CHATS = 22
+        const val ITEM_NEWS = 28
         const val ITEM_ENTINY_SETTINGS = 23
         const val ITEM_RESTART_APP = 24
         const val ITEM_BOOKMARKS = 25

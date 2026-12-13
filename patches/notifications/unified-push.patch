@@ -1,0 +1,32 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index e1a0eb686e..1550567082 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -113,6 +113,9 @@ public class ApplicationLoader extends Application {
+     }
+ 
+     public static PushListenerController.IPushListenerServiceProvider getPushProvider() {
++        if (desu.inugram.helpers.push.UnifiedPushHelper.isEnabled()) { // entiny: user opted into UnifiedPush
++            return desu.inugram.helpers.push.UnifiedPushHelper.PROVIDER;
++        }
+         if (pushProvider == null) {
+             pushProvider = applicationLoaderInstance.onCreatePushProvider();
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java b/TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
+index 74b8c99508..3192c8bcd8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/PushListenerController.java
+@@ -34,11 +34,13 @@ import java.util.concurrent.CountDownLatch;
+ @Keep
+ public class PushListenerController {
+     public static final int PUSH_TYPE_FIREBASE = 2,
++        PUSH_TYPE_SIMPLE = 4, // entiny: UnifiedPush
+         PUSH_TYPE_HUAWEI = 13;
+ 
+     @Retention(RetentionPolicy.SOURCE)
+     @IntDef({
+             PUSH_TYPE_FIREBASE,
++            PUSH_TYPE_SIMPLE,
+             PUSH_TYPE_HUAWEI
+     })
+     public @interface PushType {}

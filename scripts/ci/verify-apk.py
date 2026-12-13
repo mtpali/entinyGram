@@ -65,12 +65,17 @@ with zipfile.ZipFile(apk) as archive:
         b"material3_switches", b"material3_fabs", b"m3_sections_style", b"material3_avatars",
         b"material_profile_actions", b"m3_navigation_animation", b"m3_bottom_tabs", b"pill_stack_enabled",
         b"material3_sliders", b"m3_accent_icons", b"md3_player", b"drawer_m3_sections",
+        b"recent_chats_enabled", b"recent_chats_style", b"recent_chats_limit",
+        b"hide_recent_chats_shortcuts", b"drawer_recent_chats", b"inu_plugins_safe_mode",
         b"plugins_enabled", b"plugins_state", b"plugins_dev_mode", b"market_index_url",
         b"message_plugin_actions", b"chat_plugin_actions",
     ):
         if preference in dex_data:
             raise SystemExit(f"Removed preference is still compiled: {preference.decode()}")
     removed = [
+        b"Ldesu/inugram/helpers/dialogs/RecentChatsHelper;",
+        b"Ldesu/inugram/helpers/dialogs/RecentChatsSidebar;",
+        b"Ldesu/inugram/ui/RecentChatsActivity;",
         b"Ldesu/inugram/helpers/plugins/", b"Ldesu/inugram/core/plugins/",
         b"Ldesu/inugram/helpers/PluginDropProvider;",
         b"Ldesu/inugram/ui/settings/PluginsActivity;",
@@ -109,6 +114,8 @@ if re.search(r":drawable/(?:phosphor_|vkui_|pillstack_)", resources):
     raise SystemExit("Removed icon-pack or Pill Stack artwork is still packaged")
 if re.search(r":(?:string/Inu(?:Paranoia|DisguiseName)|drawable/inu_shortcut_paranoia)", resources):
     raise SystemExit("Removed Paranoia Mode resources are still packaged")
+if re.search(r":(?:string|plurals)/Inu(?:.*RecentChats|CacheRecentCategory)|:drawable/entiny_clear_recent_chats", resources):
+    raise SystemExit("Recent Chats resources are still packaged")
 if re.search(r":(?:string|plurals)/InuPlugin", resources):
     raise SystemExit("Plugin interface resources are still packaged")
 for component in ("org.telegram.messenger.GcmPushListenerService", "com.google.firebase.MESSAGING_EVENT", "FirebaseInitProvider"):
@@ -151,6 +158,7 @@ print(json.dumps({
     "pillStackRemoved": True,
     "paranoiaModeRemoved": True,
     "firebaseConfigured": True,
+    "recentChatsRemoved": True,
     "pluginsRemoved": True,
     "certificateSha256": expected_certificate,
     "upstreamTag": "v13.0.2-202610160",

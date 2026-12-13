@@ -1,0 +1,12 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+index ddb068973f..a7206a9583 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+@@ -1237,6 +1237,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                 break;
+             }
+         }
++        desu.inugram.helpers.dialogs.DialogsM3SectionsHelper.style(holder.itemView, i, this);
+         if (i >= dialogsCount + 1) {
+             holder.itemView.setAlpha(1f);
+         }

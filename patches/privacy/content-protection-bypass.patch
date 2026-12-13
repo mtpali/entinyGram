@@ -1,0 +1,166 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+index 9802fdf946..a5f4c81371 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+@@ -1104,12 +1104,12 @@ public class FileLoader extends BaseController {
+         if (metadata != null) {
+             int flag;
+             long dialogId = metadata.dialogId;
+-            if (getMessagesController().isPeerNoForwards(dialogId) || DialogObject.isEncryptedDialog(dialogId)) {
++            if ((getMessagesController().isPeerNoForwards(dialogId) && !desu.inugram.InuConfig.ALLOW_FORWARD_RESTRICTED.getValue()) || DialogObject.isEncryptedDialog(dialogId)) {
+                 return false;
+             }
+             if (parentObject instanceof MessageObject) {
+                 messageObject = (MessageObject) parentObject;
+-                if (messageObject.isRoundVideo() || messageObject.isVoice() || messageObject.isAnyKindOfSticker() || messageObject.messageOwner.noforwards) {
++                if (messageObject.isRoundVideo() || messageObject.isVoice() || messageObject.isAnyKindOfSticker() || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(messageObject.messageOwner)) {
+                     return false;
+                 }
+             } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/FeedItemCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/FeedItemCell.java
+index c0a772ab3d..0147883eec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/FeedItemCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/FeedItemCell.java
+@@ -859,7 +859,7 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
+         final FeedPostTextView postText = (FeedPostTextView) body;
+         postText.setAccentColor(nameColor);
+         postText.setPostText(hasBody ? withLineSpacing(new SpannableStringBuilder(bodyEmoji), body.getPaint(), dp(1)) : null,
+-            owner.noforwards || MessagesController.getInstance(currentAccount).isPeerNoForwards(dialogId));
++            desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(owner) || MessagesController.getInstance(currentAccount).isPeerNoForwards(dialogId));
+         body.setAlpha(1f);
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+index 3f6ca610d2..beb96d4b15 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+@@ -2276,7 +2276,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
+             final boolean noforwards = (
+                 dialogId < 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(dialogId) ||
+                 MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
+-                messageObject.messageOwner.noforwards
++                desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(messageObject.messageOwner)
+             );
+             if (noforwards != this.noforwards) {
+                 this.noforwards = noforwards;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/RoundVideoPip.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/RoundVideoPip.java
+index 0ac3e38218..b29536de4f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/RoundVideoPip.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/RoundVideoPip.java
+@@ -82,7 +82,7 @@ public final class RoundVideoPip implements PipContent {
+         if (message == null) {
+             return false;
+         }
+-        if (message.isRoundOnce() || message.messageOwner != null && message.messageOwner.noforwards) {
++        if (message.isRoundOnce() || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(message.messageOwner)) {
+             return true;
+         }
+         final long dialogId = message.getDialogId();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchDownloadsContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchDownloadsContainer.java
+index 0af48315f8..70831096e1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchDownloadsContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SearchDownloadsContainer.java
+@@ -145,13 +145,13 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
+                     }
+                     boolean openInPhotoViewer = message.canPreviewDocument();
+                     if (!openInPhotoViewer) {
+-                        boolean noforwards = message.messageOwner != null && message.messageOwner.noforwards;
++                        boolean noforwards = desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(message.messageOwner);
+                         TLRPC.Chat chatTo = messageObject.messageOwner.peer_id.channel_id != 0 ? MessagesController.getInstance(UserConfig.selectedAccount).getChat(messageObject.messageOwner.peer_id.channel_id) : null;
+                         if (chatTo == null) {
+                             chatTo = messageObject.messageOwner.peer_id.chat_id != 0 ? MessagesController.getInstance(UserConfig.selectedAccount).getChat(messageObject.messageOwner.peer_id.chat_id) : null;
+                         }
+                         if (chatTo != null) {
+-                            noforwards = chatTo.noforwards;
++                            noforwards = MessagesController.getInstance(UserConfig.selectedAccount).isChatNoForwards(chatTo);
+                         }
+                         openInPhotoViewer = openInPhotoViewer || noforwards;
+                     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/NewsLinks.java b/TMessagesProj/src/main/java/org/telegram/ui/NewsLinks.java
+index c9e6d5156e..8d37b7dfb3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/NewsLinks.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/NewsLinks.java
+@@ -181,7 +181,7 @@ public class NewsLinks {
+     }
+ 
+     public void copyMono(MessageObject message, URLSpanMono span) {
+-        if (message != null && (message.messageOwner != null && message.messageOwner.noforwards || controller().isChatNoForwards(-message.getDialogId()))) {
++        if (message != null && (desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(message.messageOwner) || controller().isChatNoForwards(-message.getDialogId()))) {
+             return;
+         }
+         span.copyToClipboard();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 32f9f0907c..5abc41e696 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -4713,8 +4713,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+                 if (f == null || !f.exists()) {
+                     f = FileLoader.getInstance(currentAccount).getPathToAttach(getFileLocation(currentFileLocationVideo), getFileLocationExt(currentFileLocationVideo), false);
+                 }
++                isVideo = "mp4".equals(getFileLocationExt(currentFileLocationVideo));
+             } else if (pageBlocksAdapter != null) {
+                 f = pageBlocksAdapter.getFile(currentIndex);
++                isVideo = pageBlocksAdapter.isVideo(currentIndex);
+             }
+             if (f != null && !f.exists()) {
+                 f = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), f.getName());
+@@ -14379,7 +14381,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+ 
+         animatorPollAttachButtonsVisibility.setValue(sendPhotoTypeIsPollMediaEdit, false);
+ 
+-        final boolean noforwards = messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && messageObject.messageOwner.noforwards) || messageObject.hasRevealedExtendedMedia());
++        final boolean noforwards = messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(messageObject.messageOwner)) || messageObject.hasRevealedExtendedMedia());
+         if (messageObject != null && messages == null) {
+             if (messageObject.messageOwner != null && MessageObject.getMedia(messageObject.messageOwner) instanceof TLRPC.TL_messageMediaWebPage && MessageObject.getMedia(messageObject.messageOwner).webpage != null) {
+                 TLRPC.WebPage webPage = MessageObject.getMedia(messageObject.messageOwner).webpage;
+@@ -14832,7 +14834,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+             desu.inugram.helpers.media.PhotoViewerHelper.setFooter(menuItem, newMessageObject);
+ 
+             boolean isInvoice = newMessageObject.isInvoice();
+-            boolean noforwards = MessagesController.getInstance(currentAccount).isPeerNoForwards(newMessageObject.getDialogId()) || (newMessageObject.messageOwner != null && newMessageObject.messageOwner.noforwards) || newMessageObject.hasRevealedExtendedMedia();
++            boolean noforwards = MessagesController.getInstance(currentAccount).isPeerNoForwards(newMessageObject.getDialogId()) || (newMessageObject.messageOwner != null && desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(newMessageObject.messageOwner)) || newMessageObject.hasRevealedExtendedMedia();
+             if ((isVideo || desu.inugram.helpers.media.PhotoViewerHelper.gifAsVideo(newMessageObject)) && !isLivePhoto) {
+                 bottomLayout.setVisibility(View.VISIBLE);
+                 bottomLayout.setTag(1);
+@@ -15960,7 +15962,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+                 return;
+             }
+             MessageObject newMessageObject = imagesArr.get(currentIndex);
+-            final boolean noforwards = newMessageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(newMessageObject.getDialogId()) || (newMessageObject.messageOwner != null && newMessageObject.messageOwner.noforwards) || newMessageObject.hasRevealedExtendedMedia());
++            final boolean noforwards = newMessageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(newMessageObject.getDialogId()) || (newMessageObject.messageOwner != null && desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(newMessageObject.messageOwner)) || newMessageObject.hasRevealedExtendedMedia());
+             sameImage = (init || force) && currentMessageObject != null && currentMessageObject.getId() == newMessageObject.getId();
+             if (sameImage) {
+                 newMessageObject.putInDownloadsStore = currentMessageObject.putInDownloadsStore;
+@@ -17753,7 +17755,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+             if (chatActivity != null && chatActivity.getCurrentEncryptedChat() != null ||
+                 avatarsDialogId != 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(avatarsDialogId) ||
+                 messageObject != null && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
+-                (messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) || messageObject != null && messageObject.hasRevealedExtendedMedia() ||
++                (messageObject.messageOwner != null && desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(messageObject.messageOwner))) || messageObject != null && messageObject.hasRevealedExtendedMedia() ||
+                 isPageBlocksNoForwards(pageBlocksAdapter)
+             ) {
+                 windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
+@@ -19855,7 +19857,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+         final Object parent = adapter.getParentObject();
+         if (parent instanceof MessageObject && ((MessageObject) parent).messageOwner != null) {
+             final MessageObject messageObject = (MessageObject) parent;
+-            return MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || messageObject.messageOwner.noforwards || messageObject.hasRevealedExtendedMedia();
++            return MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId())
++                    || desu.inugram.helpers.restrictions.RestrictedFeaturesHelper.noforwards(messageObject.messageOwner)
++                    || messageObject.hasRevealedExtendedMedia();
+         }
+         return false;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 8d47606eff..63142d3701 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -15362,7 +15362,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     } else {
+                         setLoadingSpan(null);
+                         String urlFinal = getMessagesController().linkPrefix + "/" + usernameRaw;
+-                        if (currentChat == null || !currentChat.noforwards) {
++                        if (!getMessagesController().isChatNoForwards(currentChat)) {
+                             AndroidUtilities.addToClipboard(urlFinal);
+                             undoView.showWithAction(0, UndoView.ACTION_USERNAME_COPIED, null);
+                         }

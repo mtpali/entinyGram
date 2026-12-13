@@ -1,0 +1,57 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index 1736bfc0f4..e3a699589b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -254,18 +254,18 @@ public class ApplicationLoader extends Application {
+ 
+         SharedConfig.loadConfig();
+         SharedPrefsHelper.init(applicationContext);
+-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+-            UserConfig.getInstance(a).loadConfig();
+-            MessagesController.getInstance(a);
+-            if (a == 0) {
+-                SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
+-            } else {
+-                ConnectionsManager.getInstance(a);
+-            }
+-            TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+-            if (user != null) {
+-                MessagesController.getInstance(a).putUser(user, true);
+-                SendMessagesHelper.getInstance(a).checkUnsentMessages();
++        initAccount(0); //TODO improve account
++        Thread[] accountInitThreads = new Thread[UserConfig.MAX_ACCOUNT_COUNT - 1];
++        for (int a = 1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            final int accountIndex = a;
++            Thread thread = new Thread(() -> initAccount(accountIndex), "AccountInit" + accountIndex);
++            thread.start();
++            accountInitThreads[a - 1] = thread;
++        }
++        for (Thread thread : accountInitThreads) {
++            try {
++                thread.join();
++            } catch (InterruptedException ignore) {
+                 FeedReports.resume(a);
+             }
+         }
+@@ -296,6 +296,21 @@ public class ApplicationLoader extends Application {
+         }
+     }
+ 
++    private static void initAccount(int a) {
++        UserConfig.getInstance(a).loadConfig();
++        MessagesController.getInstance(a);
++        if (a == 0) {
++            SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
++        } else {
++            ConnectionsManager.getInstance(a);
++        }
++        TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
++        if (user != null) {
++            MessagesController.getInstance(a).putUser(user, true);
++            SendMessagesHelper.getInstance(a).checkUnsentMessages();
++        }
++    }
++
+     public ApplicationLoader() {
+         super();
+     }

@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java 
 index ad8d00a0ab..9802fdf946 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
-@@ -1257,7 +1257,7 @@
+@@ -1257,7 +1257,7 @@ public class FileLoader extends BaseController {
                  } else if (MessageObject.getMedia(message).webpage.photo != null) {
                      ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
                      if (sizes.size() > 0) {
@@ -11,7 +11,7 @@ index ad8d00a0ab..9802fdf946 100644
                          if (sizeFull != null) {
                              return getAttachFileName(sizeFull);
                          }
-@@ -1312,7 +1312,7 @@
+@@ -1312,7 +1312,7 @@ public class FileLoader extends BaseController {
                  } else if (MessageObject.getMedia(message).webpage.photo != null) {
                      ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
                      if (sizes.size() > 0) {
@@ -20,37 +20,11 @@ index ad8d00a0ab..9802fdf946 100644
                          if (sizeFull != null) {
                              return getPathToAttach(sizeFull, null, forceCache, useFileDatabaseQueue);
                          }
-diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-index e69a8c8313..972d65d688 100644
---- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-+++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
-@@ -7204,7 +7204,7 @@
-     public static boolean canPreviewDocument(TLRPC.Document document) {
-         if (document != null && document.mime_type != null) {
-             String mime = document.mime_type;
--            if (isDocumentHasThumb(document) && (mime.equalsIgnoreCase("image/png") || mime.equalsIgnoreCase("image/jpg") || mime.equalsIgnoreCase("image/jpeg")) || (Build.VERSION.SDK_INT >= 26 && (mime.equalsIgnoreCase("image/heic")))) {
-+            if (isDocumentHasThumb(document) && (mime.equalsIgnoreCase("image/png") || mime.equalsIgnoreCase("image/jpg") || mime.equalsIgnoreCase("image/jpeg") || mime.equalsIgnoreCase("image/webp")) || (Build.VERSION.SDK_INT >= 26 && (mime.equalsIgnoreCase("image/heic")))) {
-                 for (int a = 0; a < document.attributes.size(); a++) {
-                     TLRPC.DocumentAttribute attribute = document.attributes.get(a);
-                     if (attribute instanceof TLRPC.TL_documentAttributeImageSize) {
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-index be1659b82e..6a7528d802 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-@@ -944,7 +944,7 @@
-         return delegate != null ? delegate.getDraftMessageMeasureController() : null;
-     }
- 
--    private final static int DOCUMENT_ATTACH_TYPE_NONE = 0;
-+    final static int DOCUMENT_ATTACH_TYPE_NONE = 0;
-     final static int DOCUMENT_ATTACH_TYPE_DOCUMENT = 1;
-     final static int DOCUMENT_ATTACH_TYPE_GIF = 2;
-     final static int DOCUMENT_ATTACH_TYPE_AUDIO = 3;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
-index 837ed85d59..5dd4f7a305 100644
+index 34164b299c..725eede1b2 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageLinkPreview.java
-@@ -933,6 +933,10 @@
+@@ -932,6 +932,10 @@ class ChatMessageLinkPreview {
                          } else {
                              MediaController.getInstance().pauseMessage(cell.currentMessageObject);
                          }

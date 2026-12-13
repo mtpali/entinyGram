@@ -366,7 +366,6 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         COMPOSE("compose", R.string.InuMenuCompose, R.drawable.menu_topic_add),
         SAVED_MESSAGES("saved_messages", R.string.SavedMessages, R.drawable.outline_saved_24),
         WALLET("wallet", R.string.WalletAttachMoney, R.drawable.inu_ic_gram),
-        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent),
         BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
         CLEAR_CACHE("clear_cache", R.string.InuClearCache, R.drawable.entiny_trash),
         FEED("feed", R.string.InuFeed, R.drawable.msg_channel),
@@ -381,7 +380,6 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         override val isFeatureOn: Boolean
             get() = when (this) {
                 BOOKMARKS -> InuConfig.BOOKMARKS_ENABLED.value
-                RECENT_CHATS -> InuConfig.RECENT_CHATS_ENABLED.value
                 else -> true
             }
 
@@ -397,7 +395,6 @@ class DialogsMenuConfig(key: String) : MenuOrderConfig<DialogsMenuConfig.Item>(k
         private val OFF_BY_DEFAULT = setOf(
             Item.GHOST_MODE,
             Item.FEED,
-            Item.RECENT_CHATS,
             Item.CLEAR_CACHE,
             Item.RESTART_APP,
         )
@@ -539,8 +536,8 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         CONTACTS("contacts", R.string.Contacts, R.drawable.msg_contacts),
         CALLS("calls", R.string.Calls, R.drawable.msg_calls),
         SAVED_MESSAGES("saved_messages", R.string.SavedMessages, R.drawable.msg_saved),
-        RECENT_CHATS("recent_chats", R.string.InuRecentChats, R.drawable.msg_recent),
         BOOKMARKS("bookmarks", R.string.InuBookmarks, R.drawable.msg_fave),
+        NEWS("news", R.string.NewsTitle, R.drawable.inu_news_outline),
         FEED("feed", R.string.InuFeed, R.drawable.msg_channel),
         ARCHIVE("archive", R.string.ArchivedChats, R.drawable.msg_archive),
         PROXY("proxy", R.string.ProxySettings, R.drawable.outline_shield_check),
@@ -562,7 +559,6 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
         override val isFeatureOn: Boolean
             get() = when (this) {
                 BOOKMARKS -> InuConfig.BOOKMARKS_ENABLED.value
-                RECENT_CHATS -> InuConfig.RECENT_CHATS_ENABLED.value
                 NIGHT_MODE -> InuConfig.DRAWER_BOTTOM_ACCOUNTS.value
                 else -> true
             }
@@ -575,13 +571,11 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
 
     override fun itemByKey(key: String): Item? = Item.forKey(key)
 
-    // entiny: first read carries over the former standalone "scroll to top" / "recent chats" drawer toggles
     override fun read(prefs: SharedPreferences): List<MenuOrderEntry<Item>> {
         val entries = super.read(prefs)
         if (prefs.contains(key)) return entries
         return entries.map {
             when (it.item) {
-                Item.RECENT_CHATS -> it.copy(enabled = prefs.getBoolean("drawer_recent_chats", false))
                 else -> it
             }
         }
@@ -589,7 +583,6 @@ class DrawerMenuConfig(key: String) : MenuOrderConfig<DrawerMenuConfig.Item>(key
 
     companion object {
         private val OFF_BY_DEFAULT = setOf(
-            Item.RECENT_CHATS,
             Item.ENTINY_SETTINGS,
             Item.RESTART_APP,
             Item.NEW_CHANNEL,

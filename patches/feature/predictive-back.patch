@@ -1,8 +1,8 @@
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
-index bccf5435ff..6e478fcb88 100644
+index d1d4d93202..77b29f8e89 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
-@@ -438,6 +438,9 @@
+@@ -439,6 +439,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
              if ((passivePreview || transitionAnimationPreviewMode) && (ev.getActionMasked() == MotionEvent.ACTION_DOWN || ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) {
                  return false;
              }
@@ -12,7 +12,7 @@ index bccf5435ff..6e478fcb88 100644
              try {
                  return (!passivePreview || this != containerView) && super.dispatchTouchEvent(ev);
              } catch (Throwable e) {
-@@ -1076,7 +1079,9 @@
+@@ -1077,7 +1080,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                  progress = value / containerView.getMeasuredWidth();
              }
              final BaseFragment prevFragment = fragmentsStack.get(fragmentsStack.size() - 2);
@@ -23,7 +23,7 @@ index bccf5435ff..6e478fcb88 100644
              final BaseFragment currFragment = fragmentsStack.get(fragmentsStack.size() - 1);
              float ratio = MathUtils.clamp(2f * progress, 0f, 1f);
              if (currFragment.isBeginToShow()) {
-@@ -1207,11 +1212,13 @@
+@@ -1208,11 +1213,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
          int clipRight = width + getPaddingLeft();
          int backOffset = 0;
  
@@ -37,7 +37,7 @@ index bccf5435ff..6e478fcb88 100644
  
          final int restoreCount2 = canvas.save();
          if (child != bottomSheetTabs && bottomSheetTabsClip != null) {
-@@ -1398,7 +1405,8 @@
+@@ -1399,7 +1406,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
          delegate = INavigationLayoutDelegate;
      }
  
@@ -47,7 +47,7 @@ index bccf5435ff..6e478fcb88 100644
          if (!backAnimation) {
              if (fragmentsStack.size() < 2) {
                  checkBlackScreen("onSlideAnimationEnd exit");
-@@ -1628,8 +1636,8 @@
+@@ -1629,8 +1637,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
          return false;
      }
  
@@ -58,7 +58,7 @@ index bccf5435ff..6e478fcb88 100644
      private boolean predictiveBackHasProgress;
      private float predictiveBackY;
      private boolean predictiveBackLeft;
-@@ -1705,6 +1713,8 @@
+@@ -1706,6 +1714,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
          return predictiveBackInProgress && predictiveBackHasProgress;
      }
  
@@ -67,7 +67,7 @@ index bccf5435ff..6e478fcb88 100644
      private boolean backAnimatorIsBack;
      private AnimatorSet backAnimator;
      private void animateBackEndAnimation(boolean backAnimation) {
-@@ -1945,6 +1955,9 @@
+@@ -1946,6 +1956,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                  }
                  lastFrameTime = newTime;
                  float duration = (preview && open ? 190.0f : 150.0f) / desu.inugram.InuConfig.ANIMATION_SPEED.getValue();
@@ -77,7 +77,7 @@ index bccf5435ff..6e478fcb88 100644
                  animationProgress += dt / duration;
                  if (animationProgress > 1.0f) {
                      animationProgress = 1.0f;
-@@ -1989,7 +2002,7 @@
+@@ -1990,7 +2003,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                  } else {
                      interpolated = decelerateInterpolator.getInterpolation(animationProgress);
                  }
@@ -86,7 +86,7 @@ index bccf5435ff..6e478fcb88 100644
                      float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
                      containerView.setAlpha(clampedInterpolated);
                      if (preview) {
-@@ -2008,7 +2021,7 @@
+@@ -2009,7 +2022,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                      } else {
                          containerView.setTranslationX(dp(48) * (1.0f - interpolated));
                      }
@@ -95,7 +95,7 @@ index bccf5435ff..6e478fcb88 100644
                      float clampedReverseInterpolated = MathUtils.clamp(1f - interpolated, 0, 1);
                      containerViewBack.setAlpha(clampedReverseInterpolated);
                      if (preview) {
-@@ -3322,6 +3335,7 @@
+@@ -3327,6 +3340,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
              oldFragment = null;
              Runnable endRunnable = onCloseAnimationEndRunnable;
              onCloseAnimationEndRunnable = null;
@@ -103,7 +103,7 @@ index bccf5435ff..6e478fcb88 100644
              if (endRunnable != null) {
                  endRunnable.run();
              }
-@@ -3355,6 +3369,7 @@
+@@ -3360,6 +3374,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
              oldFragment = null;
              Runnable endRunnable = onOpenAnimationEndRunnable;
              onOpenAnimationEndRunnable = null;
@@ -112,10 +112,19 @@ index bccf5435ff..6e478fcb88 100644
              checkNeedRebuild();
          }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheet.java
-index 94b78a85a8..d4702a26d5 100644
+index 36f37e540c..179d8066dd 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheet.java
-@@ -169,9 +169,11 @@
+@@ -86,7 +86,7 @@ import org.telegram.utils.glass.GlassEngine;
+ import java.util.ArrayList;
+ import java.util.HashSet;
+ 
+-public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
++public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet, desu.inugram.helpers.theme.PredictiveBackSheet {
+     private final static boolean AVOID_SYSTEM_CUTOUT_FULLSCREEN = false;
+ 
+     protected int currentAccount = UserConfig.selectedAccount;
+@@ -169,9 +169,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
              if (boundsWithInsets.isEmpty() || getAlpha() == 0 || AndroidUtilities.makingGlobalBlurBitmap) {
                  return;
              }
@@ -128,7 +137,7 @@ index 94b78a85a8..d4702a26d5 100644
          @Override
          public void setAlpha(int alpha) {
              bgPaint.setAlpha(alpha);
-@@ -952,8 +954,14 @@
+@@ -952,8 +954,14 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
              return super.drawChild(canvas, child, drawingTime);
          }
  
@@ -143,7 +152,7 @@ index 94b78a85a8..d4702a26d5 100644
              boolean restore = false;
              if (backgroundPaint.getAlpha() < 255 && drawNavigationBar) {
                  float translation = 0;
-@@ -977,6 +985,15 @@
+@@ -977,6 +985,15 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
              }
          }
  
@@ -159,7 +168,7 @@ index 94b78a85a8..d4702a26d5 100644
          public void drawNavigationBar(Canvas canvas, float alpha) {
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                  if (navBarColorKey >= 0) {
-@@ -1693,6 +1710,46 @@
+@@ -1693,6 +1710,53 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
      @Override
      protected void onStart() {
          super.onStart();
@@ -178,7 +187,7 @@ index 94b78a85a8..d4702a26d5 100644
 +    }
 +
 +    private Object inu_backCallback;
-+    public long inu_backDismissDuration;
++    private long inu_backDismissDuration;
 +    private boolean inu_cancelable = true;
 +
 +    @Override
@@ -189,12 +198,19 @@ index 94b78a85a8..d4702a26d5 100644
 +
 +    private float inu_backScale = 1f;
 +
++    @Override
++    public void inu_setBackDismissDuration(long duration) {
++        inu_backDismissDuration = duration;
++    }
++
++    @Override
 +    public void inu_setBackScale(float scale) {
 +        inu_backScale = scale;
 +        backDrawable.inu_ignoreInsets = scale != 1f;
 +        container.invalidate();
 +    }
 +
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(BottomSheet.class);
 +    }
@@ -206,7 +222,7 @@ index 94b78a85a8..d4702a26d5 100644
      }
  
      public void setUseLightStatusBar(boolean value) {
-@@ -2258,8 +2315,8 @@
+@@ -2258,8 +2322,8 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                      currentSheetAnimation.setDuration(200);
                      currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
                  } else {
@@ -217,183 +233,500 @@ index 94b78a85a8..d4702a26d5 100644
                  }
                  currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
                      @Override
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheetTabDialog.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheetTabDialog.java
+index e59efe9036..f43f560aae 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheetTabDialog.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BottomSheetTabDialog.java
+@@ -180,6 +180,9 @@ public class BottomSheetTabDialog extends Dialog {
+         attached = true;
+         try {
+             super.show();
++            if (Build.VERSION.SDK_INT >= 34) {
++                desu.inugram.helpers.theme.PredictiveBack.registerTabDialog(this);
++            }
+         } catch (Exception e) {
+             FileLog.e(e);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java
+index 25fe403a5d..f70cdd904d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ArticleViewer.java
+@@ -1203,6 +1203,13 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+             cancelCheckLongPress();
+         }
+ 
++        private void inu_cancelTracking() {
++            startedTrackingPointerId = 0;
++            final MotionEvent event = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
++            handleTouchEvent(event);
++            event.recycle();
++        }
++
+         private boolean lastWebviewAllowedScroll;
+         public boolean handleTouchEvent(MotionEvent event) {
+             if (pageSwitchAnimation == null && !closeAnimationInProgress && fullscreenVideoContainer.getVisibility() != VISIBLE && !textSelectionHelper.isInSelectionMode()) {
+@@ -1243,14 +1250,16 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+                     tracker.computeCurrentVelocity(1000);
+                     float velX = tracker.getXVelocity();
+                     float velY = tracker.getYVelocity();
+-                    if ((sheet == null || !sheet.nestedVerticalScroll) && !startedTracking && velX >= 3500 && velX > Math.abs(velY)) {
++                    // the system back gesture cancels the touch once it takes over, so a fast edge swipe must not go back here too
++                    final boolean inu_cancelled = event.getAction() == MotionEvent.ACTION_CANCEL;
++                    if (!inu_cancelled && (sheet == null || !sheet.nestedVerticalScroll) && !startedTracking && velX >= 3500 && velX > Math.abs(velY)) {
+                         prepareForMoving(event);
+                     }
+                     if (startedTracking) {
+                         View movingView = movingPage ? pages[0] : containerView;
+                         float x = !movingPage && sheet != null ? sheet.getBackProgress() * sheet.windowView.getWidth() : movingView.getX();
+ 
+-                        final boolean backAnimation = x < movingView.getMeasuredWidth() * .3f && (velX < 2500 || velX < velY) || !lastWebviewAllowedScroll;
++                        final boolean backAnimation = inu_cancelled || x < movingView.getMeasuredWidth() * .3f && (velX < 2500 || velX < velY) || !lastWebviewAllowedScroll;
+                         float distToMove;
+                         AnimatorSet animatorSet = new AnimatorSet();
+                         if (!backAnimation) {
+@@ -1345,6 +1354,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+                         });
+                         animatorSet.start();
+                         closeAnimationInProgress = true;
++                        inu_swipeCancelAnimator = backAnimation ? animatorSet : null;
+                     } else {
+                         maybeStartTracking = false;
+                         startedTracking = false;
+@@ -2079,6 +2089,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+         return false;
+     }
+ 
++    private boolean inu_pageBackPrepared;
++    private Animator inu_swipeCancelAnimator;
++
+     private void goBack() {
+         if (pagesStack.size() <= 1) {
+             windowView.movingPage = false;
+@@ -2156,12 +2169,13 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+         }
+         windowView.openingPage = true;
+         windowView.movingPage = true;
+-        windowView.startMovingHeaderHeight = currentHeaderHeight;
++        if (!inu_pageBackPrepared) windowView.startMovingHeaderHeight = currentHeaderHeight;
+         pages[1].setVisibility(View.VISIBLE);
+         pages[1].setAlpha(1.0f);
+         pages[1].setTranslationX(0.0f);
+         pages[0].setBackgroundColor(sheet == null ? 0 : backgroundPaint.getColor());
+-        updateInterfaceForCurrentPage(pagesStack.get(pagesStack.size() - 2), true, -1);
++        if (!inu_pageBackPrepared) updateInterfaceForCurrentPage(pagesStack.get(pagesStack.size() - 2), true, -1);
++        inu_pageBackPrepared = false;
+ 
+         View movingView = pages[0];
+         float x = movingView.getX();
+@@ -15871,7 +15885,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+         }
+     }
+ 
+-    public class Sheet implements BaseFragment.AttachedSheet, BottomSheetTabsOverlay.Sheet {
++    public class Sheet implements BaseFragment.AttachedSheet, BottomSheetTabsOverlay.Sheet, desu.inugram.helpers.theme.PredictiveBackTarget {
+         public final boolean halfSize() {
+             return true;
+         }
+@@ -16080,7 +16094,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+         private boolean wasFullyVisible;
+         @Override
+         public boolean isFullyVisible() {
+-            return fullyAttachedToActionBar && dismissProgress <= 0 && openProgress >= 1 && backProgress <= 0 && !dismissingIntoTabs && !dismissing;
++            return fullyAttachedToActionBar && dismissProgress <= 0 && openProgress >= 1 && backProgress <= 0 && inu_predictiveProgress <= 0 && !dismissingIntoTabs && !dismissing;
+         }
+         public void checkFullyVisible() {
+             if (wasFullyVisible != isFullyVisible()) {
+@@ -16106,6 +16120,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+ 
+         @Override
+         public boolean onAttachedBackPressed() {
++            inu_finishSettling();
+             if (keyboardVisible) {
+                 AndroidUtilities.hideKeyboard(windowView);
+                 return true;
+@@ -16173,6 +16188,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+             }
+             dismissProgress = 0f;
+             openProgress = 0f;
++            inu_predictiveProgress = 0f;
+             checkFullyVisible();
+             updateTranslation();
+             windowView.invalidate();
+@@ -16390,8 +16406,12 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+                 final float y = getEmptyPadding() * Math.max(1f - openProgress, dismissProgress);
+                 canvas.save();
+                 canvas.translate(getWidth() * backProgress, y);
++                if (inu_predictiveProgress > 0) {
++                    final float scale = desu.inugram.helpers.theme.BottomSheetPredictiveBack.getScale(inu_predictiveProgress, getWidth());
++                    canvas.scale(scale, scale, getWidth() / 2f, getHeight());
++                }
+                 rect.set(0, drawnTop, getWidth(), getHeight() + dp(16));
+-                final float r = dp(24) * (1f - attachedActionBar);
++                final float r = Math.max(dp(24) * (1f - attachedActionBar), desu.inugram.helpers.theme.BottomSheetPredictiveBack.getCornerRadius(inu_predictiveProgress));
+                 if (attachedActionBar < 1f) {
+                     shadowPaint.setColor(0);
+                     shadowPaint.setShadowLayer(dp(18), 0, -dp(3), Theme.multAlpha(Color.BLACK, .26f * open));
+@@ -16602,6 +16622,69 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
+             return anm;
+         }
+ 
++        private float inu_predictiveProgress;
++        private ValueAnimator inu_settleAnimator;
++
++        private void inu_finishSettling() {
++            if (inu_settleAnimator != null && inu_settleAnimator.isStarted()) {
++                inu_settleAnimator.end();
++            }
++            if (inu_swipeCancelAnimator != null && inu_swipeCancelAnimator.isStarted()) {
++                inu_swipeCancelAnimator.end();
++            }
++        }
++
++        @Override
++        public boolean inu_canPredictiveBack() {
++            if (ArticleViewer.this.windowView.startedTracking && !closeAnimationInProgress) {
++                ArticleViewer.this.windowView.inu_cancelTracking();
++            }
++            inu_finishSettling();
++            return !dismissing && openProgress >= 1 && dismissProgress <= 0 && backProgress <= 0
++                && pageSwitchAnimation == null && !closeAnimationInProgress && !keyboardVisible
++                && !actionBar.isSearching() && !actionBar.isAddressing() && !textSelectionHelper.isInSelectionMode()
++                && fullscreenVideoContainer.getVisibility() != View.VISIBLE
++                && !(isFirstArticle() && pages[0].hasBackButton());
++        }
++
++        @Override
++        public void inu_setPredictiveBackProgress(float progress) {
++            if (!inu_pageBackPrepared && inu_predictiveProgress == 0 && progress > 0 && pagesStack.size() > 1) {
++                final MotionEvent event = MotionEvent.obtain(0, 0, MotionEvent.ACTION_MOVE, 0, 0, 0);
++                ArticleViewer.this.windowView.prepareForMoving(event);
++                event.recycle();
++                closeAnimationInProgress = true;
++                inu_pageBackPrepared = true;
++            }
++            if (inu_pageBackPrepared) {
++                pages[0].setTranslationX(dp(56) * progress);
++                return;
++            }
++            inu_predictiveProgress = progress;
++            windowView.invalidate();
++            checkFullyVisible();
++        }
++
++        @Override
++        public void inu_settlePredictiveBack() {
++            if (inu_pageBackPrepared) {
++                inu_pageBackPrepared = false;
++                closeAnimationInProgress = false;
++                ArticleViewer.this.windowView.inu_cancelTracking();
++                return;
++            }
++            if (dismissing || inu_predictiveProgress == 0) return;
++            inu_settleAnimator = ValueAnimator.ofFloat(inu_predictiveProgress, 0f);
++            inu_settleAnimator.addUpdateListener(a -> {
++                inu_predictiveProgress = (float) a.getAnimatedValue();
++                windowView.invalidate();
++                checkFullyVisible();
++            });
++            inu_settleAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
++            inu_settleAnimator.setDuration(150);
++            inu_settleAnimator.start();
++        }
++
+         private boolean lastVisible;
+         @Override
+         public void setLastVisible(boolean lastVisible) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AttachSheetDialog.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AttachSheetDialog.java
+index 027358bda1..73cf8750a3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AttachSheetDialog.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AttachSheetDialog.java
+@@ -78,7 +78,7 @@ import java.util.ArrayList;
+  * keyboard only moves what sits at the sheet's bottom, never the sheet itself. The root dims what is behind the sheet, closes the sheet on a tap
+  * outside of it or when a list inside drags it down far enough, and runs the default close animations.
+  */
+-public abstract class AttachSheetDialog extends Dialog {
++public abstract class AttachSheetDialog extends Dialog implements desu.inugram.helpers.theme.PredictiveBackSheet {
+ 
+     protected int currentAccount = UserConfig.selectedAccount;
+     protected final Theme.ResourcesProvider resourcesProvider;
+@@ -1293,6 +1293,15 @@ public abstract class AttachSheetDialog extends Dialog {
+             if (containerView == null) {
+                 return;
+             }
++            if (inu_backScale != 1f) {
++                final int alpha = backDrawable.getAlpha();
++                if (alpha > 0) {
++                    dimPaint.setColor(0xFF000000);
++                    dimPaint.setAlpha(alpha);
++                    canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), dimPaint);
++                }
++                return;
++            }
+             final float left = containerView.getLeft() + backgroundPaddingLeft;
+             final float right = containerView.getRight() - backgroundPaddingLeft;
+             if (left > 0) {
+@@ -1305,7 +1314,14 @@ public abstract class AttachSheetDialog extends Dialog {
+ 
+         @Override
+         protected void dispatchDraw(Canvas canvas) {
++            final int inu_saveCount = inu_backScale != 1f && containerView != null ? canvas.save() : -1;
++            if (inu_saveCount >= 0) {
++                canvas.scale(inu_backScale, inu_backScale, containerView.getLeft() + containerView.getWidth() / 2f, getHeight());
++            }
+             super.dispatchDraw(canvas);
++            if (inu_saveCount >= 0) {
++                canvas.restoreToCount(inu_saveCount);
++            }
+             if (containerView == null) {
+                 return;
+             }
+@@ -1368,7 +1384,7 @@ public abstract class AttachSheetDialog extends Dialog {
+     /** Draws the dim (black with the animated alpha) over {@code l, t, r, b} of {@code canvas}. */
+     protected final void drawDim(@NonNull Canvas canvas, float l, float t, float r, float b) {
+         final int alpha = backDrawable.getAlpha();
+-        if (alpha <= 0 || r <= l || b <= t || AndroidUtilities.makingGlobalBlurBitmap) {
++        if (alpha <= 0 || r <= l || b <= t || AndroidUtilities.makingGlobalBlurBitmap || inu_backScale != 1f) {
+             return;
+         }
+         dimPaint.setColor(0xFF000000);
+@@ -1604,8 +1620,8 @@ public abstract class AttachSheetDialog extends Dialog {
+             }
+             animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, 0));
+             currentSheetAnimation.playTogether(animators);
+-            currentSheetAnimation.setDuration(duration = 250);
+-            currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
++            currentSheetAnimation.setDuration(duration = inu_backDismissDuration > 0 ? inu_backDismissDuration : 250);
++            currentSheetAnimation.setInterpolator(inu_backDismissDuration > 0 ? new androidx.interpolator.view.animation.FastOutSlowInInterpolator() : CubicBezierInterpolator.EASE_OUT);
+             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
+                 @Override
+                 public void onAnimationEnd(Animator animation) {
+@@ -1750,6 +1766,58 @@ public abstract class AttachSheetDialog extends Dialog {
+         return dismissed;
+     }
+ 
++    @Override
++    protected void onStart() {
++        super.onStart();
++        if (Build.VERSION.SDK_INT >= 34 && inu_backCallback == null) {
++            inu_backCallback = desu.inugram.helpers.theme.BottomSheetPredictiveBack.register(this);
++        }
++    }
++
++    @Override
++    protected void onStop() {
++        super.onStop();
++        if (Build.VERSION.SDK_INT >= 34 && inu_backCallback != null) {
++            desu.inugram.helpers.theme.BottomSheetPredictiveBack.unregister(this, inu_backCallback);
++            inu_backCallback = null;
++        }
++    }
++
++    private Object inu_backCallback;
++    private long inu_backDismissDuration;
++    private boolean inu_cancelable = true;
++    private float inu_backScale = 1f;
++
++    @Override
++    public void setCancelable(boolean flag) {
++        super.setCancelable(flag);
++        inu_cancelable = flag;
++    }
++
++    @Override
++    public void inu_setBackDismissDuration(long duration) {
++        inu_backDismissDuration = duration;
++    }
++
++    @Override
++    public void inu_setBackScale(float scale) {
++        inu_backScale = scale;
++        container.invalidate();
++        if (containerView != null) {
++            containerView.invalidate();
++        }
++    }
++
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(Dialog.class);
++    }
++
++    protected boolean inu_canPredictiveBack(Class<?> onBackPressedOwner) {
++        return Build.VERSION.SDK_INT >= 34 && inu_cancelable && !dismissed && currentSheetAnimation == null && containerView != null
++            && desu.inugram.helpers.theme.BottomSheetPredictiveBack.isOnBackPressedOwnedBy(this, onBackPressedOwner);
++    }
++
+     @Override
+     public boolean dispatchTouchEvent(@NonNull MotionEvent ev) {
+         if (dismissed) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
 index 3fa7042628..8c58fe377f 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
-@@ -2086,6 +2086,11 @@
+@@ -2085,6 +2085,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
+         }
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(AudioPlayerAlert.class) && (actionBar == null || !actionBar.isSearchFieldVisible()) && blurredView.getTag() == null;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (actionBar != null && actionBar.isSearchFieldVisible()) {
-             actionBar.closeSearchField();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
-index 80fe625d3a..63a25d2891 100644
+index 90a1604388..9fe0ba8e21 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlert.java
-@@ -7023,6 +7023,13 @@
+@@ -8834,6 +8834,14 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
+         }
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
-+        return inu_canPredictiveBack(ChatAttachAlert.class) && passcodeView.getVisibility() != View.VISIBLE && !actionBar.isSearchFieldVisible()
++        return inu_canPredictiveBack(ChatAttachAlert.class) && passcodeView.getVisibility() != View.VISIBLE && nextAttachLayout == null
++            && !actionBar.isSearchFieldVisible() && (simpleActionBar == null || !simpleActionBar.isSearchFieldVisible() && !simpleActionBar.isMenuOverlayOpened())
 +            && (currentAttachLayout == photoLayout || currentAttachLayout == contactsLayout || currentAttachLayout == audioLayout || currentAttachLayout == locationLayout || currentAttachLayout == colorsLayout || currentAttachLayout == quickRepliesLayout)
 +            && (getCommentView() == null || !getCommentView().isPopupShowing());
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (passcodeView.getVisibility() == View.VISIBLE) {
-             if (getOwnerActivity() != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java
+index 684dd99dbf..cdb381979a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatThemeBottomSheet.java
+@@ -594,6 +594,11 @@ public class ChatThemeBottomSheet extends BottomSheet implements NotificationCen
+         }
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(ChatThemeBottomSheet.class) && !hasChanges();
++    }
++
+     @Override
+     public void onBackPressed() {
+         close();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiPacksAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiPacksAlert.java
 index 0b7b638b6d..35a2dfa8eb 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiPacksAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiPacksAlert.java
-@@ -538,6 +538,11 @@
+@@ -537,6 +537,11 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
+         buttonsView.addView(premiumButtonView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 12, 10, 12, 10));
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(EmojiPacksAlert.class) && !ContentPreviewViewer.getInstance().isVisible();
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (ContentPreviewViewer.getInstance().isVisible()) {
-             ContentPreviewViewer.getInstance().closeWithMenu();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostPagerBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostPagerBottomSheet.java
 index 3a63c34e24..60b05fc264 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostPagerBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/boosts/BoostPagerBottomSheet.java
-@@ -271,6 +271,11 @@
+@@ -270,6 +270,11 @@ public class BoostPagerBottomSheet extends BottomSheet {
+         }
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(BoostPagerBottomSheet.class) && viewPager.getCurrentPosition() == 0;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (viewPager.getCurrentPosition() > 0) {
-             if (rightSheet.hasChanges()) {
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ShareAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ShareAlert.java
-index dc06bc5fcf..2c572343c8 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ShareAlert.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ShareAlert.java
-@@ -2657,6 +2657,11 @@
-     }
- 
-     @Override
-+    public boolean inu_canPredictiveBack() {
-+        return inu_canPredictiveBack(ShareAlert.class) && selectedTopicDialog == null && (commentTextView == null || !commentTextView.isPopupShowing());
-+    }
-+
-+    @Override
-     public void onBackPressed() {
-         if (selectedTopicDialog != null) {
-             collapseTopics();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java
 index eb57ab8c5e..69d24ed36a 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java
-@@ -2424,6 +2424,11 @@
+@@ -2423,6 +2423,11 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
+         pickerBottomLayout.setText(LocaleController.getString(R.string.EditStickers), true);
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(StickersAlert.class) && !ContentPreviewViewer.getInstance().isVisible();
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (ContentPreviewViewer.getInstance().isVisible()) {
-             ContentPreviewViewer.getInstance().closeWithMenu();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
-index 043b7c799c..eb011cc9d5 100644
+index cfe790ca38..e56b84c885 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
-@@ -513,6 +513,11 @@
+@@ -508,6 +508,11 @@ public class GiftMessageBottomSheet extends BottomSheet {
+         return false;
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(GiftMessageBottomSheet.class) && (commentView == null || !commentView.isPopupShowing());
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (commentView != null && commentView.isPopupShowing()) {
-             commentView.hidePopup(true);
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
-index 86bd6a5da0..ddf950956c 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
-@@ -1011,6 +1011,11 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
+index e742ddd265..64ee9c5946 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
+@@ -986,6 +986,11 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
+         adapter.update(false);
      }
  
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(GiftRecipientSheet.class) && simpleActionBar.getOpenMenuOverlay() == null && !simpleActionBar.isSearchFieldVisible();
++    }
++
      @Override
+     public void onBackPressed() {
+         if (simpleActionBar.onBackPressed()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
+index 67d6d6a571..9a47a115cf 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
+@@ -1010,6 +1010,11 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
+         super.dismiss();
+     }
+ 
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(SendGiftSheet.class) && messageEdit.editTextEmoji.getEmojiPadding() <= 0 && !messageEdit.editTextEmoji.isKeyboardVisible();
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (messageEdit.editTextEmoji.getEmojiPadding() > 0) {
-             messageEdit.editTextEmoji.hidePopup(true);
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-index 94ab499755..2f676c61c6 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-@@ -734,7 +734,27 @@
-         BackupAgent.requestBackup();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
+index 2ebb11bb89..467b622661 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/GroupCallActivity.java
+@@ -9056,6 +9056,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
+         return new ArrayList<>();
+     }
  
-         RestrictedLanguagesSelectActivity.checkRestrictedLanguages(false);
--        if (Build.VERSION.SDK_INT >= 34) {
-+        final int inuPredictiveMode = desu.inugram.InuConfig.PREDICTIVE_BACK_MODE.getValue();
-+        if (Build.VERSION.SDK_INT >= 34 && inuPredictiveMode == desu.inugram.InuConfig.PredictiveBackModeItem.MATERIAL3 && actionBarLayout != null) {
-+            if (onBackAnimationCallback == null) {
-+                onBackAnimationCallback = desu.inugram.helpers.theme.Material3PredictiveBack.createCallback(
-+                    this,
-+                    actionBarLayout,
-+                    () -> {
-+                        if (AndroidUtilities.isTablet()) {
-+                            onBackPressed();
-+                            return;
-+                        }
-+                        if (!onBackPressed(true)) return;
-+                        onBackPressed();
-+                    }
-+                );
-+            }
-+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-+                desu.inugram.helpers.theme.PredictiveBack.wrapAttachedSheets(this, (OnBackAnimationCallback) onBackAnimationCallback)
-+            );
-+        } else if (Build.VERSION.SDK_INT >= 34 && inuPredictiveMode == desu.inugram.InuConfig.PredictiveBackModeItem.STOCK) {
-             if (onBackAnimationCallback == null) {
-                 onBackAnimationCallback =  new OnBackAnimationCallback() {
-                     private AnimationNotificationsLocker locker = new AnimationNotificationsLocker();
-@@ -823,7 +843,7 @@
-             }
-             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
--                (OnBackAnimationCallback) onBackAnimationCallback
-+                desu.inugram.helpers.theme.PredictiveBack.wrapAttachedSheets(this, (OnBackAnimationCallback) onBackAnimationCallback)
-             );
-         } else if (Build.VERSION.SDK_INT >= 33) {
-             if (onBackInvokedCallback == null) {
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(GroupCallActivity.class) && previewDialog == null && !avatarsPreviewShowed && !renderersContainer.inFullscreenMode;
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (previewDialog != null) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-index 41467dbcad..787f411e21 100644
+index eaa6ac5090..f5e8b8ad4f 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
-@@ -347,7 +347,7 @@
+@@ -347,7 +347,7 @@ import me.vkryl.core.reference.ReferenceList;
  @SuppressLint("WrongConstant")
  @SuppressWarnings("unchecked")
  @OptIn(markerClass = UnstableApi.class)
@@ -402,7 +735,7 @@ index 41467dbcad..787f411e21 100644
  
      private static final int ANIMATOR_ID_POLL_ATTACH_BUTTONS_VISIBLE = 0;
      private final BoolAnimator animatorPollAttachButtonsVisibility = new BoolAnimator(ANIMATOR_ID_POLL_ATTACH_BUTTONS_VISIBLE, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
-@@ -17653,7 +17653,7 @@
+@@ -17699,7 +17699,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                  if (dispatcher != null) {
                      dispatcher.registerOnBackInvokedCallback(
                          OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -411,7 +744,7 @@ index 41467dbcad..787f411e21 100644
                              if (parentActivity instanceof LaunchActivity) {
                                  ((LaunchActivity) parentActivity).onBackPressed();
                              } else {
-@@ -17661,7 +17661,7 @@
+@@ -17707,7 +17707,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                                      closePhoto(true, false);
                                  }
                              }
@@ -420,7 +753,7 @@ index 41467dbcad..787f411e21 100644
                      );
                  }
              }
-@@ -19565,6 +19565,30 @@
+@@ -19621,6 +19621,30 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
          animateTo(newScale, newTx, newTy, isZoom, 250);
      }
  
@@ -451,7 +784,7 @@ index 41467dbcad..787f411e21 100644
      private void animateTo(float newScale, float newTx, float newTy, boolean isZoom, int duration) {
          if (scale == newScale && translationX == newTx && translationY == newTy) {
              return;
-@@ -19926,8 +19950,13 @@
+@@ -19982,8 +20006,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
          if (videoSizeSet && aspectRatioFrameLayout != null && aspectRatioFrameLayout.getVisibility() == View.VISIBLE) {
              containerHeight = getVideoFitHeight();
          }
@@ -470,23 +803,44 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ReportBottomSheet.java 
 index 50203bc7c5..7b97b69b42 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ReportBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ReportBottomSheet.java
-@@ -247,6 +247,11 @@
+@@ -246,6 +246,11 @@ public class ReportBottomSheet extends BottomSheet {
+         return this;
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(ReportBottomSheet.class) && viewPager.getCurrentPosition() == 0;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (viewPager.getCurrentView() instanceof Page) {
-             Page page = (Page) viewPager.getCurrentView();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+index d288abab2c..a89e292e4a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+@@ -8756,6 +8756,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+         });
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        if (!inu_canPredictiveBack(StarGiftSheet.class)) return false;
++        if (currentPage.is(PAGE_CRAFTING) && topView != null && topView.craftTopView != null) {
++            if (topView.craftTopView.crafting) return false;
++            if (topView.craftTopView.crafted) return true;
++        }
++        return onlyWearInfo || currentPage.to <= 0 || button.isLoading() || isLearnMore;
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (currentPage.is(PAGE_CRAFTING) && topView != null && topView.craftTopView != null) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
 index ac8b9f2b17..cdea1292ec 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
-@@ -89,7 +89,7 @@
+@@ -89,7 +89,7 @@ import org.telegram.ui.Stories.recorder.LivePlayerView;
  
  import java.util.ArrayList;
  
@@ -495,7 +849,7 @@ index ac8b9f2b17..cdea1292ec 100644
  
      public static boolean animationInProgress;
  
-@@ -1785,13 +1785,13 @@
+@@ -1785,13 +1785,13 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                  if (dispatcher != null) {
                      dispatcher.registerOnBackInvokedCallback(
                          OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -511,7 +865,7 @@ index ac8b9f2b17..cdea1292ec 100644
                      );
                  }
              }
-@@ -2327,6 +2327,46 @@
+@@ -2327,6 +2327,46 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
          return false;
      }
  
@@ -562,47 +916,47 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryP
 index 08c8bf5a10..04d7aff39b 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
-@@ -2484,6 +2484,11 @@
+@@ -2483,6 +2483,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
+         }
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(StoryPrivacyBottomSheet.class) && viewPager.getCurrentPosition() == 0;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (viewPager.getCurrentPosition() > 0) {
-             closeKeyboard();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
 index 644524b15d..3003a46247 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
-@@ -181,6 +181,11 @@
+@@ -180,6 +180,11 @@ public class NavBottomSheet extends BottomSheet {
+         }
      }
  
-     @Override
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(NavBottomSheet.class) && viewPager.getCurrentPosition() <= 0;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (goBack()) {
-             return;
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/community/CommunitySheet.java b/TMessagesProj/src/main/java/org/telegram/ui/community/CommunitySheet.java
 index 9bf3814fd3..c4ac77bdd9 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/community/CommunitySheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/community/CommunitySheet.java
-@@ -630,6 +630,11 @@
+@@ -629,6 +629,11 @@ public class CommunitySheet extends BottomSheet implements NotificationCenter.No
  
  
-     @Override
+ 
++    @Override
 +    public boolean inu_canPredictiveBack() {
 +        return inu_canPredictiveBack(CommunitySheet.class) && viewPager.getCurrentPosition() == 0;
 +    }
 +
-+    @Override
+     @Override
      public void onBackPressed() {
          if (viewPager.getCurrentPosition() > 0) {
- 

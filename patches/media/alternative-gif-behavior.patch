@@ -1,0 +1,39 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 32013fec5a..6b990faa40 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -11037,7 +11037,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+             setVideoPlayerControlVisible(!isCurrentVideo && !livePhoto, true);
+         }
+         if (!isCurrentVideo) {
+-            scheduleActionBarHide(playerAutoStarted ? 3000 : 1000);
++            scheduleActionBarHide((playerAutoStarted || desu.inugram.InuConfig.ALTERNATIVE_GIF_BEHAVIOR.getValue() && desu.inugram.helpers.media.PhotoViewerHelper.gifAsVideo(currentMessageObject) && !SharedConfig.isAutoplayGifs()) ? 3000 : 1000);
+         }
+         if (currentMessageObject != null) {
+             videoPlayer.setPlaybackSpeed(currentVideoSpeed);
+@@ -14853,7 +14853,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+             }
+         }
+         if (currentMessageObject != null && currentMessageObject.isVideo() || desu.inugram.helpers.media.PhotoViewerHelper.gifAsVideo(currentMessageObject) || currentBotInlineResult != null && (currentBotInlineResult.type.equals("video") || MessageObject.isVideoDocument(currentBotInlineResult.document)) || (pageBlocksAdapter != null && (pageBlocksAdapter.isVideo(index) || pageBlocksAdapter.isHardwarePlayer(index))) || (sendPhotoType == SELECT_TYPE_NO_SELECT && ((MediaController.PhotoEntry)imagesArrLocals.get(index)).isVideo)) {
+-            playerAutoStarted = true;
++            playerAutoStarted = !desu.inugram.helpers.media.PhotoViewerHelper.gifAsVideo(currentMessageObject) || !desu.inugram.InuConfig.ALTERNATIVE_GIF_BEHAVIOR.getValue() || SharedConfig.isAutoplayGifs();
+             onActionClick(false);
+         } else if (!imagesArrLocals.isEmpty()) {
+             final Object entry = imagesArrLocals.get(index);
+@@ -18708,8 +18708,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+                         animation.seekTo(seekTo, !FileLoader.getInstance(currentAccount).isLoadingVideo(document, true), true);
+                     }
+                     if (object != null && object.imageReceiver != null) {
+-                        object.imageReceiver.setAllowStartAnimation(true);
+-                        object.imageReceiver.startAnimation();
++                        boolean inu_stopGif = currentMessageObject != null && currentMessageObject.isGif() && desu.inugram.InuConfig.ALTERNATIVE_GIF_BEHAVIOR.getValue() && !SharedConfig.isAutoplayGifs();
++                        object.imageReceiver.setAllowStartAnimation(!inu_stopGif);
++                        if (inu_stopGif) {
++                            currentMessageObject.gifState = 1;
++                            object.imageReceiver.stopAnimation();
++                        } else {
++                            object.imageReceiver.startAnimation();
++                        }
+                     }
+                 };
+                 if (textureUploaded) {

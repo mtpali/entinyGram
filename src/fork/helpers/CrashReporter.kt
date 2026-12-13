@@ -16,7 +16,6 @@ import androidx.core.app.NotificationCompat
 import desu.inugram.InuConfig
 import desu.inugram.ui.CrashReportBottomSheet
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.Utilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.FileLog
@@ -41,7 +40,6 @@ object CrashReporter {
     private const val TAIL_BYTES = 200 * 1024L
     private const val ANR_TRACE_BYTES = 256 * 1024
     private const val HEAD_BYTES = 16 * 1024L
-    private const val PLUGIN_HOOKS_HEADER = "\nplugin hooks:\n  "
     private const val RESTART_LOOP_GUARD_MS = 30_000L
     private const val RESTART_CHANNEL_ID = "inu_crash_restart"
     private const val RESTART_NOTIFICATION_ID = 0x1e75
@@ -238,12 +236,6 @@ object CrashReporter {
         return fullClass.substringAfterLast('.')
     }
 
-    fun getCrashPluginHooks(): String? {
-        val header = readLogHead()?.substringBefore("\n\n") ?: return null
-        val start = header.indexOf(PLUGIN_HOOKS_HEADER)
-        if (start < 0) return null
-        return header.substring(start + PLUGIN_HOOKS_HEADER.length).replace("\n  ", "\n")
-    }
 
     fun deleteCrashLog() {
         getLogFile().delete()

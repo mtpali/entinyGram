@@ -1,0 +1,17 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
+index 889ab22592..bf1ec4e443 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/chat/layouts/ChatActivityActionsButtonsLayout.java
+@@ -62,7 +62,11 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
+         forwardButton.button.setOnClickListener(v -> {});
+         ScaleStateListAnimator.apply(forwardButton.button, .065f, 2f);
+ 
+-        addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
++        if (desu.inugram.InuConfig.SELECTION_BOTTOM_NO_QUOTE.getValue()) {
++            addTextView(replyButton, LocaleController.getString("InuForwardNoQuote", R.string.InuForwardNoQuote), R.drawable.input_reply, false);
++        } else {
++            addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
++        }
+         addTextView(forwardButton, LocaleController.getString(R.string.Forward), R.drawable.input_forward, true);
+ 
+         setOrientation(HORIZONTAL);

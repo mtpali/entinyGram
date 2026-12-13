@@ -17,7 +17,7 @@ import org.telegram.ui.ChatActivity
 import org.telegram.ui.Components.BulletinFactory
 import java.util.concurrent.ConcurrentHashMap
 
-// entiny: inspired by Local Message Edit plugin (Pixuz)
+// entiny: inspired by Local Message Edit (Pixuz)
 object LocalEditHelper {
     private const val PREFS = "inu_local_edits"
 

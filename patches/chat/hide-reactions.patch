@@ -1,0 +1,26 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index acf5eb345f..e4599acdc3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -2208,7 +2208,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     } else {
+                         drawMention = false;
+                     }
+-                    drawReactionMention = reactionMentionCount > 0;
++                    drawReactionMention = reactionMentionCount > 0 && !desu.inugram.InuConfig.HIDE_REACTIONS_BADGES.getValue();
+                     drawPollVotesMention = pollVotesMentionCount > 0;
+                 }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+index 92d50df0c8..a70e999121 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+@@ -172,7 +172,7 @@ public class ReactionsLayoutInBubble {
+         hasUnreadReactions = false;
+         hasPaidReaction = false;
+         reactionButtons.clear();
+-        if (messageObject != null) {
++        if (messageObject != null && !desu.inugram.InuConfig.HIDE_REACTIONS_DISPLAY.getValue()) {
+             boolean forceLikeDislikeReactions = false; /*!messageObject.isOutOwner()
+                     && !messageObject.isBotPendingDraft
+                     && BotForumHelper.isBotForum(currentAccount, messageObject.getDialogId())

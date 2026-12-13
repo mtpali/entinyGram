@@ -116,7 +116,7 @@ export const loadIconPack = (prefix: string): IconPack => {
 
 // every glyph here becomes a vector drawable `inu_<set>_<name>` when `bun run setup` runs
 export const ICON_SETS: Record<string, IconSet> = {
-  'entiny': { filePrefix: 'entiny', icons: Object.keys(loadIconPack('entiny').icons) },
+  'entiny': { filePrefix: 'entiny', icons: Object.keys(loadIconPack('entiny').icons).filter(name => !/plugin|recent[-_]chat|cache[-_]recent/.test(name)) },
   'tabler': {
     options: { overrideStrokeWidth: 1.67, paddingInset: 1 },
     icons: [

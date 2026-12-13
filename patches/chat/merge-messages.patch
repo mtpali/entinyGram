@@ -1,0 +1,28 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index fc17748ce8..988e58b585 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8056,6 +8056,14 @@ public class ChatActivityEnterView extends FrameLayout implements
+                 }
+             });
+         }
++        if (containsSendMessage && audioToSend == null && desu.inugram.helpers.chat.MergeMessagesHelper.canSendAsNew(currentAccount, dialog_id, parentFragment != null ? parentFragment.getTopicId() : 0)) {
++            options.add(R.drawable.msg_send, getString(R.string.InuSendAsNewMessage), () -> {
++                sentFromPreview = System.currentTimeMillis();
++                desu.inugram.helpers.chat.MergeMessagesHelper.sendAsNew(() -> dismissSendPreviewSent = !sendMessageInternal(true, 0, 0, 0, true));
++                AndroidUtilities.cancelRunOnUIThread(dismissSendPreview);
++                AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
++            });
++        }
+         desu.inugram.helpers.chat.ChatInputMenuHelper.addPreviewTranslateItem(this, options);
+         options.setupSelectors();
+         if (sendWhenOnlineButton != null) {
+@@ -12819,6 +12827,8 @@ public class ChatActivityEnterView extends FrameLayout implements
+                     setWebPage(null, true);
+                     parentFragment.fallbackFieldPanel();
+                 }
++                params.inu_mergeTyped = true;
++                params.inu_mergeTopic = parentFragment != null ? parentFragment.getTopicId() : 0;
+                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+                 start = end + 1;
+             } while (end != text.length());

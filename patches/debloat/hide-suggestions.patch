@@ -2,7 +2,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/BirthdayControll
 index 4441e841c0..b66d04409b 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/BirthdayController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/BirthdayController.java
-@@ -131,6 +131,7 @@
+@@ -131,6 +131,7 @@ public class BirthdayController {
      }
  
      public boolean contains() {
@@ -10,15 +10,3 @@ index 4441e841c0..b66d04409b 100644
          final BirthdayState state = getState();
          return state != null && !state.isTodayEmpty();
      }
-diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index 2517713e77..8784d7eea6 100644
---- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-+++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-@@ -8920,6 +8920,7 @@
-                 AndroidUtilities.runOnUIThread(() -> applyServerSuggestions(null, null, null));
-             } else if (response instanceof TLRPC.TL_help_promoData) {
-                 TLRPC.TL_help_promoData res = (TLRPC.TL_help_promoData) response;
-+                desu.inugram.helpers.dialogs.SuggestionFilter.filterPromoData(res);
- 
-                 long did;
-                 if (res.peer == null) {

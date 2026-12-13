@@ -1,42 +1,8 @@
-diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index a26fe0fb2d..b577a177b5 100644
---- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-+++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-@@ -14533,6 +14533,9 @@
-                     getNotificationCenter().postNotificationName(NotificationCenter.joinedGroup, chatId);
-                 });
-             }
-+            if (request instanceof TLRPC.TL_channels_joinChannel) {
-+                AndroidUtilities.runOnUIThread(() -> desu.inugram.helpers.dialogs.FolderHelper.suggestJoinFolder(currentAccount, chatId, fragment));
-+            }
-         });
-     }
- 
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index a2e9b68d46..89aba7f743 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-@@ -26703,6 +26703,7 @@
-         } else if (id == NotificationCenter.joinedGroup) {
-             final long chatId = (long) args[0];
-             if (getDialogId() != -chatId || currentChat == null) return;
-+            if (desu.inugram.helpers.dialogs.FolderHelper.canSuggestJoinFolder(currentAccount, chatId, this)) return;
- 
-             final boolean admin = currentChat.admin_rights != null;
-             final boolean owner = currentChat.creator;
-@@ -44148,6 +44149,7 @@
-                         getNotificationCenter().postNotificationName(NotificationCenter.channelRecommendationsLoaded, cell.channelRecommendationsCell.chatId);
-                     }
-                     getMessagesController().addUserToChat(chat.id, getUserConfig().getCurrentUser(), 0, null, ChatActivity.this, () -> {
-+                        if (desu.inugram.helpers.dialogs.FolderHelper.canSuggestJoinFolder(currentAccount, chat.id, ChatActivity.this)) return;
-                         BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.formatString(R.string.YouJoinedChannel, chat == null ? "" : chat.title)).show(true);
-                     });
-                 });
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
 index 3438732855..a4500a807e 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FiltersListBottomSheet.java
-@@ -86,13 +86,19 @@
+@@ -86,13 +86,19 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
      }
  
      private final ArrayList<Long> selectedDialogs;
@@ -58,7 +24,7 @@ index 3438732855..a4500a807e 100644
  //        dialogFilters = getCanAddDialogFilters(baseFragment, selectedDialogs);
          dialogFilters = new ArrayList<>(baseFragment.getMessagesController().dialogFilters);
          for (int i = 0; i < dialogFilters.size(); ++i) {
-@@ -183,13 +189,13 @@
+@@ -183,13 +189,13 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
                  shadowDrawable.draw(canvas);
  
                  if (radProgress != 1.0f) {
@@ -74,7 +40,7 @@ index 3438732855..a4500a807e 100644
                      canvas.drawRect(backgroundPaddingLeft, AndroidUtilities.statusBarHeight - statusBarHeight, getMeasuredWidth() - backgroundPaddingLeft, AndroidUtilities.statusBarHeight, Theme.dialogs_onlineCirclePaint);
                  }
                  updateLightStatusBar(statusBarHeight > AndroidUtilities.statusBarHeight / 2);
-@@ -242,6 +248,10 @@
+@@ -242,6 +248,10 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
          });
          listView.setOnItemClickListener((view, position) -> {
              delegate.didSelectFilter(adapter.getItem(position), view instanceof BottomSheet.BottomSheetCell ? ((BottomSheet.BottomSheetCell) view).isChecked() : false);
@@ -85,7 +51,7 @@ index 3438732855..a4500a807e 100644
              dismiss();
          });
          containerView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 48, 0, 0));
-@@ -265,6 +275,9 @@
+@@ -265,6 +275,9 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
  
      @Override
      protected boolean canDismissWithSwipe() {
@@ -95,7 +61,7 @@ index 3438732855..a4500a807e 100644
          return false;
      }
  
-@@ -425,7 +438,7 @@
+@@ -425,7 +438,7 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
  
          @Override
          public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
@@ -104,7 +70,7 @@ index 3438732855..a4500a807e 100644
              cell.setBackground(null);
              cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
              return new RecyclerListView.Holder(cell);
-@@ -462,7 +475,7 @@
+@@ -462,7 +475,7 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
                  boolean isChecked = true;
                  for (int i = 0; i < selectedDialogs.size(); ++i) {
                      long did = selectedDialogs.get(i);
@@ -117,7 +83,7 @@ diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/JoinGroupAle
 index b483075b59..ff7b180173 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/JoinGroupAlert.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/JoinGroupAlert.java
-@@ -390,11 +390,11 @@
+@@ -390,11 +390,11 @@ public class JoinGroupAlert extends BottomSheet {
                                  chat.kicked = false;
                                  MessagesController.getInstance(currentAccount).putUsers(updates.users, false);
                                  MessagesController.getInstance(currentAccount).putChats(updates.chats, false);
@@ -131,7 +97,7 @@ index b483075b59..ff7b180173 100644
                              } else {
                                  AlertsCreator.processError(currentAccount, error, fragment, req);
                              }
-@@ -458,7 +458,7 @@
+@@ -458,7 +458,7 @@ public class JoinGroupAlert extends BottomSheet {
          return type == 0 ? Theme.dialogs_scamDrawable : Theme.dialogs_fakeDrawable;
      }
  
@@ -140,7 +106,7 @@ index b483075b59..ff7b180173 100644
          Bundle args = new Bundle();
          args.putLong("chat_id", chatId);
          if (MessagesController.getInstance(currentAccount).checkCanOpenChat(args, fragment)) {
-@@ -467,6 +467,9 @@
+@@ -467,6 +467,9 @@ public class JoinGroupAlert extends BottomSheet {
                  @Override
                  public void onBecomeFullyVisible() {
                      super.onBecomeFullyVisible();
@@ -150,27 +116,3 @@ index b483075b59..ff7b180173 100644
                      if (!shownToast && showJoined) {
                          shownToast = true;
                          final TLRPC.Chat chat = getMessagesController().getChat(chatId);
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
-index 0a230d5851..75b9c87bc2 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SharedMediaLayout.java
-@@ -10197,6 +10197,7 @@
-                     }
-                     profileActivity.getNotificationCenter().postNotificationName(NotificationCenter.channelRecommendationsLoaded, -dialog_id);
-                     profileActivity.getMessagesController().addUserToChat(chat.id, profileActivity.getUserConfig().getCurrentUser(), 0, null, profileActivity, () -> {
-+                        if (desu.inugram.helpers.dialogs.FolderHelper.canSuggestJoinFolder(profileActivity.getCurrentAccount(), chat.id, profileActivity)) return;
-                         BulletinFactory.of(profileActivity).createSimpleBulletin(R.raw.contact_check, LocaleController.formatString(R.string.YouJoinedChannel, chat == null ? "" : chat.title)).show(true);
-                     });
-                 });
-diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-index 6529e05f73..4629c0fd98 100644
---- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-+++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-@@ -5264,6 +5264,7 @@
-                                             ChatActivity fragment = new ChatActivity(args);
-                                             NotificationCenter.getInstance(intentAccount).postNotificationName(NotificationCenter.closeChats);
-                                             getActionBarLayout().presentFragment(fragment, false, true, true, false);
-+                                            desu.inugram.helpers.dialogs.FolderHelper.suggestJoinFolder(intentAccount, chat.id, fragment);
-                                         }
-                                     }
-                                 }

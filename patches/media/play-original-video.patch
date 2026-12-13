@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+index 398049329d..88e30aa229 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java
+@@ -10974,7 +10974,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
+ 
+             videoPlayer.inu_enableAudioTrackPlaybackParams(currentMessageObject != null ? (long) (currentMessageObject.getDuration() * 1000) : 0);
+             if (videoUrises != null) {
+-                videoPlayer.preparePlayer(videoUrises, VideoPlayer.getSavedQuality(videoUrises, currentMessageObject));
++                videoPlayer.preparePlayer(videoUrises, desu.inugram.helpers.media.VideoPlaybackHelper.inu_initialQuality(videoUrises, currentMessageObject));
+             } else {
+                 videoPlayer.preparePlayer(uri, "other", FileLoader.PRIORITY_HIGH, videoByteOffset);
+             }

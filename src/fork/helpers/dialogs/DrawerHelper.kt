@@ -258,6 +258,12 @@ object DrawerHelper {
     }
 
     @JvmStatic
+    fun createMenuDrawable(): MenuDrawable = MenuDrawable().also {
+        it.setRoundCap()
+        refreshMenuButton(it, false)
+    }
+
+    @JvmStatic
     fun refreshMenuButton(drawable: MenuDrawable?, animated: Boolean) {
         if (drawable != null) menuDrawableRef = drawable
         val d = drawable ?: menuDrawableRef ?: return
@@ -672,6 +678,11 @@ object DrawerHelper {
                 close()
             }
 
+            DrawerLayoutAdapter.ITEM_NEWS -> {
+                nav.presentFragment(org.telegram.ui.NewsActivity().apply { inu_standalone = true })
+                close()
+            }
+
             ITEM_FEED -> {
                 nav.presentFragment(desu.inugram.ui.feed.FeedActivity.openFeed())
                 close()
@@ -680,13 +691,6 @@ object DrawerHelper {
             DrawerLayoutAdapter.ITEM_BOOKMARKS -> {
                 if (InuConfig.BOOKMARKS_ENABLED.value) nav.presentFragment(desu.inugram.ui.BookmarksManagerActivity())
                 close()
-            }
-
-            DrawerLayoutAdapter.ITEM_RECENT_CHATS -> {
-                val top = nav.lastFragment
-                val target = if (top is MainTabsActivity) top.currentVisibleFragment else top
-                close()
-                if (target != null) RecentChatsHelper.show(target, target.actionBar)
             }
 
             else -> close()
@@ -758,11 +762,6 @@ object DrawerHelper {
                 }
                 DialogsMenuConfig.Item.ARCHIVE -> io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats)) {
                     instance.presentFragment(DialogsActivity(Bundle().apply { putInt("folderId", 1) }))
-                }
-                DialogsMenuConfig.Item.RECENT_CHATS -> if (RecentChatsHelper.isEnabled()) {
-                    io.add(R.drawable.msg_recent, getString(R.string.InuRecentChats)) {
-                        RecentChatsHelper.show(instance, instance.getActionBar())
-                    }
                 }
                 DialogsMenuConfig.Item.BOOKMARKS -> if (entry.item.isFeatureOn) {
                     io.add(R.drawable.msg_fave, getString(R.string.InuBookmarks)) {

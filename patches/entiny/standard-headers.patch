@@ -1,0 +1,90 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+index 03123bee27..4dafd1d08f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+@@ -800,11 +800,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+     // a flip (selecting a message, opening search) landing between ActionBar's pill pass and this
+     // container's layout pass left the text measured for one band while another was drawn.
+     private boolean isCenteredTitle() {
+-        final ActionBar actionBar = inu_actionBar();
+-        if (actionBar == null || actionBar.inu_glassTitleRight == 0) {
+-            return inu_isCenteredCandidate();
+-        }
+-        return inu_isRealChatHeader() && actionBar.inu_centeredPill;
++        return false;
+     }
+ 
+     // entiny: gravity is a field, not re-derived per pass -- re-assert it every onMeasure so a centering toggle flipped in the back stack doesn't leave text half-centered.
+@@ -885,14 +881,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+ 
+     // entiny: reserve room on the action bar's left for the static avatar -- it doesn't follow the pill, so the pill must be kept clear of it geometrically.
+     public int inu_getStaticAvatarReserve() {
+-        if (!inu_isStaticAvatar()) {
+-            return 0;
+-        }
+-        final ActionBar actionBar = inu_actionBar();
+-        if (actionBar == null) {
+-            return 0;
+-        }
+-        return actionBar.inu_getStaticAvatarLeft() + dp(avatarSizeInDp) - 2 + dp(6);
++        return 0;
+     }
+ 
+     // entiny: reserve a constant gap for the menu-slot avatar -- bounding it by the menu's measured width instead ran the pill under the avatar whenever the menu was empty/mid-animation.
+@@ -915,8 +904,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+ 
+     // entiny: text band = action bar's settled pill, inset both sides, in this container's coordinates -- measure and layout both read it.
+     private boolean inu_hasPillBand() {
+-        final ActionBar actionBar = inu_actionBar();
+-        return actionBar != null && actionBar.inu_titlePillRight > actionBar.inu_titlePillLeft;
++        return false;
+     }
+ 
+     // entiny: getLeft() is 0 on the first measure pass -- fall back to the left margin so the box isn't off by that margin from then on.
+@@ -931,13 +919,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+     }
+ 
+     private int inu_bandLeft() {
+-        final ActionBar actionBar = inu_actionBar();
+-        return actionBar.inu_textBandLeft - inu_containerLeft();
++        return 0;
+     }
+ 
+     private int inu_bandRight() {
+-        final ActionBar actionBar = inu_actionBar();
+-        return actionBar.inu_textBandRight - inu_containerLeft();
++        return getMeasuredWidth();
+     }
+ 
+     // entiny: Saved Messages centers like any other chat header now; only non-chat headers (no dialog yet, reply-comments, Replies pseudo-user) stay excluded.
+@@ -952,9 +938,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+     // entiny: avatar rides the pill's drawn edge while its width animates, instead of jumping to the settled spot
+     public void inu_followPillEdge(ActionBar bar) {
+         float dx = 0f;
+-        if (avatarImageView != null && hasVisibleAvatar() && inu_hasPillBand() && !inu_isIosMenuSlotAvatar() && !inu_isStaticAvatar()) {
+-            dx = isRightAvatar() ? bar.inu_glassTitleRight - bar.inu_titlePillRight : bar.inu_glassTitleLeft - bar.inu_titlePillLeft;
+-        }
+         if (avatarImageView != null && avatarImageView.getTranslationX() != dx) {
+             avatarImageView.setTranslationX(dx);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+index c55c4055be..df15140ade 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+@@ -2190,7 +2190,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+ 
+             public ImageView imageView;
+             public TextView textView;
+-            private final boolean inu_material = desu.inugram.helpers.profile.ProfileHelper.useMaterialProfileActions();
++            private final boolean inu_material = false;
+             private final View inu_backgroundView;
+ 
+             public Button(Context context) {
+@@ -2342,7 +2342,6 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+ 
+                 @Override
+                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-                    desu.inugram.helpers.profile.ProfileHelper.applyMaterialActionsLayout(this, MeasureSpec.getSize(widthMeasureSpec));
+                     super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                 }
+             };

@@ -1,0 +1,46 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index b3a807ce82..6e64a8941a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -8778,6 +8778,22 @@ public class ChatActivityEnterView extends FrameLayout implements
+         MessagesController.getGlobalMainSettings().edit().putInt("aihintshown", 3).apply();
+         MessagesController.getInstance(currentAccount).getTonesController().load();
+         final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
++        if (desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor() && !richDraftActive) {
++            if (messageEditText == null) return;
++            desu.inugram.helpers.ai.AiComposeHelper.showEditor(getContext(), messageEditText.getText(), text -> {
++                if (desu.inugram.InuConfig.AI_INSERT_QUOTE.getValue()) {
++                    Editable editable = messageEditText.getText();
++                    editable.clear();
++                    editable.append(text);
++                    QuoteSpan.putQuoteToEditable(editable, 0, editable.length(), false);
++                    messageEditText.setSelection(editable.length(), editable.length());
++                } else {
++                    messageEditText.setText(text);
++                    messageEditText.setSelection(text.length(), text.length());
++                }
++            });
++            return;
++        }
+         if (richDraftActive) {
+             if (richDraftMessage == null) return;
+             new AIEditorAlert(getContext(), resourcesProvider)
+@@ -8859,7 +8875,9 @@ public class ChatActivityEnterView extends FrameLayout implements
+ 
+         if (shownAiButton == show) return;
+         if (show) {
+-            MessagesController.getInstance(currentAccount).getTonesController().load();
++            if (!desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor()) {
++                MessagesController.getInstance(currentAccount).getTonesController().load();
++            }
+         }
+         shownAiButton = show;
+         aiButton.setVisibility(View.VISIBLE);
+@@ -8884,6 +8902,7 @@ public class ChatActivityEnterView extends FrameLayout implements
+             }
+ 
+             if (
++                !desu.inugram.helpers.ai.AiComposeHelper.useOwnEditor() &&
+                 MessagesController.getGlobalMainSettings().getInt("aihintshown", 0) < 3
+             ) {
+                 final HintView2 thisHint = aiHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);

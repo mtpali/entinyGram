@@ -1,0 +1,17 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+index 31af633a00..3384a459f0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java
+@@ -2594,6 +2594,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
+ 
+     @Override
+     public void expandPreviewFragment() {
++        if (previewMenu != null) {
++            if (previewMenu.getParent() != null) {
++                ((ViewGroup) previewMenu.getParent()).removeView(previewMenu);
++            }
++            previewMenu = null;
++        }
+         previewOpenAnimationInProgress = true;
+         inPreviewMode = false;
+ 

@@ -1,0 +1,21 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+index fa9cb2c543..798216c0ee 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java
+@@ -1418,7 +1418,15 @@ public class FilterTabsView extends FrameLayout {
+     }
+ 
+     public int getNextPageId(boolean forward) {
+-        return positionToId.get(currentPosition + (forward ? 1 : -1), -1);
++        int nextPos = currentPosition + (forward ? 1 : -1);
++        if (nextPos < 0 || nextPos >= tabs.size()) {
++            if (desu.inugram.InuConfig.FOLDERS_INFINITE_SWIPE.getValue() && !tabs.isEmpty()) {
++                nextPos = forward ? 0 : tabs.size() - 1;
++                return positionToId.get(nextPos, -1);
++            }
++            return -1;
++        }
++        return positionToId.get(nextPos, -1);
+     }
+ 
+     public void removeTabs() {
