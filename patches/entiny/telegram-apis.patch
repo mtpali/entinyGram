@@ -1,0 +1,110 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 56c1bb2b16..ea472a3da0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -5739,7 +5739,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                         if (saveType == 3) {
+                             dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC);
+                         } else if (saveType == 1) {
+-                            dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), desu.inugram.InuConfig.DOWNLOAD_DIRECTORY.getValue());
++                            dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), desu.inugram.InuConfig.DOWNLOAD_DIRECTORY);
+                         } else {
+                             dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index e06a30742a..7cab18948b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -1685,7 +1685,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+ 
+     @Override
+     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+-        updateGlassBounds(right - left, bottom - top);
+         int additionalTop = occupyStatusBar ? getStatusBarInset() : 0;
+         if (prevWidth != getMeasuredWidth()) {
+             prevWidth = getMeasuredWidth();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+index b9b65e3f53..9f0156c127 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/SimpleTextView.java
+@@ -332,6 +332,11 @@ public class SimpleTextView extends View implements Drawable.Callback {
+         return size;
+     }
+ 
++    public int getCenteringDrawableBias() {
++        final int left = leftDrawable != null ? leftDrawable.getIntrinsicWidth() + drawablePadding : 0;
++        return Math.max(0, getSideDrawablesSize() - left) / 2;
++    }
++
+     public TextPaint getPaint() {
+         return textPaint;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+index 63d4ea9a3c..ada5662e6a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java
+@@ -485,6 +485,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
+         return false;
+     }
+ 
++    public boolean onAvatarLongClick() {
++        return false;
++    }
++
+     public void setOverrideSubtitleColor(Integer overrideSubtitleColor) {
+         this.overrideSubtitleColor = overrideSubtitleColor;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index d700476c45..3fb9e4f809 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -427,6 +427,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+                     return;
+                 }
+ 
++                final int position = indexToPosition(tabIndex);
++                if (position < 0) return;
+                 if (viewPager.getCurrentPosition() == position) {
+                     final BaseFragment fragment = getCurrentVisibleFragment();
+                     if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index a1551be327..96638091b3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -865,16 +865,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
+         items.add(SettingCell.Factory.of(98, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.inu_tabler_brand_telegram, desu.inugram.helpers.AccountRoute.title()));
+ 
+-        if (SharedSettings.experimentalSettingsAllowed.get()) {
+-            items.add(UItem.asShadow(null));
+-            items.add(UItem.asHeader(getString(R.string.SettingsExperimental)));
+-            items.add(SettingCell.Factory.of(24, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.RoundVideoSettings)));
+-            items.add(SettingCell.Factory.of(26, 0xFF55CA47, 0xFF27B434, 0, getString(R.string.AudioRecorderSettings)));
+-            items.add(SettingCell.Factory.of(27, 0xFF3D8BEB, 0xFF2A6FD9, 0, getString(R.string.HeaderSettings)));
+-        }
+-
+-        
+-
+         desu.inugram.helpers.ProfileSettingsHelper.reorder(items, inu_reorderFrom);
+ 
+         items.add(UItem.asCustomShadow(versionView));
+@@ -989,19 +979,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             case 22:
+                 FileLog.cleanupLogs();
+                 break;
+-            case 24: {
+-                presentFragment(new RoundVideoSettingsActivity());
+-                break;
+-            }
+-            case 26: {
+-                presentFragment(new AudioRecorderSettingsActivity());
+-                break;
+-            }
+-            case 27: {
+-                presentFragment(new HeaderSettingsActivity());
+-                break;
+-            }
+-
+             case 98:
+                 desu.inugram.helpers.AccountRoute.open(this);
+                 break;

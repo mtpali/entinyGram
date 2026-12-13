@@ -2739,3 +2739,8 @@ message = "Use the standard chat header and gift actions."
 author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T14:00:00+03:30"
 message = "Restore embedded channel feed with unread counters on Telegram 13.4.6."
+
+[patches."entiny/telegram-apis.patch"]
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
+date = "2026-12-13T14:00:00+03:30"
+message = "Adapt chat headers, tab navigation, downloads and experimental settings to Telegram 13.4.6."
