@@ -2,7 +2,7 @@ name: Build Telegram APKs
 
 on:
   push:
-    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0]
+    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0, vpn963-v13.4.6]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BASE_BUILD_CODE: 2026120200
+  BASE_BUILD_CODE: 2026121300
 
 jobs:
   configuration:
@@ -155,10 +155,10 @@ jobs:
           set -euo pipefail
           tag="telegram-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
           cat > release-notes.md <<'NOTES'
-          Telegram 13.4.0 personal build, based on entinyGram v13.4.0-release.1.
+          Telegram 13.4.6 personal build, based on entinyGram v13.4.6-release.1.
 
           - Telegram app name, VPN963 settings and NagramXF default icon.
-          - Plugin runtime, installation, SDK and market are removed from this fork.
+          - Recent Chats, plugin runtime, installation, SDK and market are removed from this fork.
           - Blue stock Telegram icon retained; old entinyGram icon removed.
           - Force LTR in Settings → Telegram Settings → Appearance; restart to apply.
           - Offline Text tab beside Emoji, GIFs and Stickers: add, edit and delete prepared texts per account; tap to insert into the draft before sending.
