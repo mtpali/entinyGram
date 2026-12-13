@@ -1,17 +1,27 @@
-// Used only on a retry after Maven Central rate-limits a hosted runner.
+// Some hosted runners are rate-limited by Central. Rewrite every Central
+// declaration, including buildscript and included builds, on the retry.
+// Missing coordinates must still reach google(), Huawei, or the plugin portal.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def redirectCentral = { repositories ->
+    repositories.withType(MavenArtifactRepository).all { repo ->
+        if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+            repo.setUrl(mirror)
+        }
+    }
+}
+
 gradle.beforeSettings { settings ->
+    redirectCentral(settings.buildscript.repositories)
+    redirectCentral(settings.dependencyResolutionManagement.repositories)
+    redirectCentral(settings.pluginManagement.repositories)
     settings.pluginManagement.repositories {
         maven { url = mirror }
         gradlePluginPortal()
     }
-    settings.dependencyResolutionManagement.repositories.maven { url = mirror }
 }
 gradle.beforeProject { project ->
-    project.buildscript.repositories.maven { url = mirror }
-    project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
-        if (repo.url?.host == 'repo.maven.apache.org') {
-            repo.url = mirror
-        }
-    }
+    redirectCentral(project.buildscript.repositories)
+    redirectCentral(project.repositories)
 }
