@@ -13,7 +13,6 @@ import org.telegram.ui.Components.UItem
 internal object ScreenSettingsHelpers {
     private val KEY_GLASS_PREVIEW = InuUtils.generateId()
     private val KEY_GLASS_SLIDERS = InuUtils.generateId()
-    private val KEY_INPUT_PREVIEW = InuUtils.generateId()
     private val GLASS_GLARE_MODES = intArrayOf(R.string.Disable, R.string.Default, R.string.InuGlassGlareSolid)
 
     fun glassPreviewItem(page: SchemaPageActivity, id: Int): UItem {
@@ -98,15 +97,6 @@ internal object ScreenSettingsHelpers {
         if (blurChanged) page.showRestart()
     }
 
-    fun inputBarPreviewItem(page: SchemaPageActivity, id: Int): UItem {
-        val cell = page.remember(KEY_INPUT_PREVIEW) { InputBarPreviewCell(page.context!!, page.resourceProvider) }
-        return UItem.asCustom(id, cell)
-    }
-
-    fun updateInputPreview(page: SchemaPageActivity) {
-        page.peek<InputBarPreviewCell>(KEY_INPUT_PREVIEW)?.updateInputBarState()
-    }
-
     fun actionButtonStyleLabel(): String = when (InuConfig.ACTION_BUTTON_STYLE.value) {
         ActionButtonStyle.NEUTRAL -> LocaleController.getString(R.string.InuActionButtonStyleNeutral)
         ActionButtonStyle.WHITE -> LocaleController.getString(R.string.InuActionButtonStyleWhite)
@@ -126,7 +116,6 @@ internal object ScreenSettingsHelpers {
                 .setItems(styleItems, InuConfig.ACTION_BUTTON_STYLE.value) { _, which ->
                     if (InuConfig.ACTION_BUTTON_STYLE.value == which) return@setItems
                     InuConfig.ACTION_BUTTON_STYLE.value = which
-                    updateInputPreview(page)
                     page.refresh()
                 }.create()
         )

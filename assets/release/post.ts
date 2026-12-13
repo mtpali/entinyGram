@@ -116,9 +116,9 @@ export function richSections(s: Sections[Lang], lang: Lang, links: boolean): Ric
 }
 
 export function apkVariant(file: string): string {
-  const m = file.match(/-(plugins-)?(arm64|armeabi-v7a)-/)
+  const m = file.match(/-(arm64|armeabi-v7a)-/)
   if (!m) return file
-  return `${m[2] === 'arm64' ? 'arm64' : 'arm7'}${m[1] ? ' · plugins' : ''}`
+  return m[1] === 'arm64' ? 'arm64' : 'arm7'
 }
 
 export const richApks = (files: string[]): RichApk[] => files.map((file, i) => ({ id: `apk${i}`, file, variant: apkVariant(file) }))

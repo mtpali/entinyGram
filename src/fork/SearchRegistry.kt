@@ -47,6 +47,7 @@ object SearchRegistry {
         val entries: List<Entry> = emptyList(),
         val aliases: List<String> = emptyList(),
         val autoCollect: Boolean = true,
+        val parentTitleRes: Int = 0,
     )
 
     private val pages: List<Page> by lazy {
@@ -143,7 +144,9 @@ object SearchRegistry {
         for (page in pages) {
             if (page === FeedExcludedChannelsSettingsActivity.PAGE && !FeedHelper.isEnabled()) continue
             val pageTitle = LocaleController.getString(page.titleRes)
-            val parent = "${LocaleController.getString(R.string.InuSettings)} → $pageTitle"
+            val rootTitle = LocaleController.getString(R.string.InuSettings)
+            val sectionTitle = if (page.parentTitleRes != 0) LocaleController.getString(page.parentTitleRes) else null
+            val parent = if (sectionTitle != null) "$rootTitle → $sectionTitle → $pageTitle" else "$rootTitle → $pageTitle"
             extra.add(
                 ProfileActivity.SearchAdapter.SearchResult(
                     guidFor(page.slug),

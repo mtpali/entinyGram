@@ -35,7 +35,7 @@ const sameSpelling: Partial<Record<string, ReadonlySet<string>>> = {
     'InuChats', 'InuClownAvatarEmoji', 'InuCommunityDisplayModeInvisible', 'InuContactFieldBio',
     'InuGhostPresenceModeNormal', 'InuLocalNameWas', 'InuMarketTagChat', 'InuMd3PlayerInstrumental',
     'InuMsgDetailMono', 'InuNo', 'InuParanoiaCount', 'InuPillStackProxy',
-    'InuPillStackRateBase', 'InuPluginsDevChip', 'InuSystemFolderBots', 'InuTextSpoilerModeSimple',
+    'InuPillStackRateBase', 'InuSystemFolderBots', 'InuTextSpoilerModeSimple',
     'InuTypingSpoofChats', 'InuVersionBetaSuffix',
   ]),
   it: new Set([
@@ -44,16 +44,16 @@ const sameSpelling: Partial<Record<string, ReadonlySet<string>>> = {
     'InuEditFieldMedia', 'InuEditFieldTimer', 'InuLayout', 'InuLogs', 'InuMarketTagMedia',
     'InuMarketTagPrivacy', 'InuMsgDetailBitrate', 'InuMsgDetailMono', 'InuMsgDetailStereo',
     'InuMsgDetailVideoStandard', 'InuNo', 'InuPillStackProxy', 'InuPillStackRateBase',
-    'InuPluginAssetsCount_one', 'InuPluginGrantSqlite', 'InuPluginsDevChip',
+    ,
     'InuRoundAudioSourceStandard', 'InuUnifiedPushGateway', 'InuVersionBetaSuffix',
   ]),
-  ru: new Set(['InuPluginsDevChip']),
+  ru: new Set([]),
   tr: new Set([
     'InuAiTranscribeModel', 'InuBetaPill', 'InuClownAvatarEmoji', 'InuEditFieldSpoiler',
     'InuFontScriptLatin', 'InuGhostPresenceModeNormal', 'InuMsgDetailMono', 'InuMsgDetailStereo',
     'InuMsgDetailVideoStandard', 'InuPillStackProxy', 'InuTranslateLlmModel', 'InuVersionBetaSuffix',
   ]),
-  uk: new Set(['InuPluginsDevChip']),
+  uk: new Set([]),
 }
 
 interface Strings {

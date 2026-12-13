@@ -12,8 +12,6 @@ interface BuildInfo {
   label: string
   track: Track
   apkFiles: ApkFile[]
-  pluginsApk?: ApkFile | null
-  pluginsArm7Apk?: ApkFile | null
   repo: string
 }
 interface Notes { commits: string[], uk: Sections['uk'], en: Sections['en'] }
@@ -31,7 +29,7 @@ const APK_MIME = 'application/vnd.android.package-archive'
 
 const info: BuildInfo = JSON.parse(await fs.readFile(join(outDir, 'build-info.json'), 'utf8'))
 const notes: Notes = JSON.parse(await fs.readFile(join(outDir, 'release-notes.json'), 'utf8'))
-for (const { file } of [...info.apkFiles, info.pluginsApk, info.pluginsArm7Apk].filter((f): f is ApkFile => !!f)) {
+for (const { file } of info.apkFiles.filter((f): f is ApkFile => !!f)) {
   await fs.access(join(outDir, file))
 }
 
@@ -104,8 +102,7 @@ try {
     prevTag: process.env.PREV_RELEASE_TAG,
   }
 
-  // display order: with plugins first
-  const files = [info.pluginsApk?.file, info.pluginsArm7Apk?.file, info.apkFiles[0]?.file, info.apkFiles[1]?.file].filter((f): f is string => !!f)
+  const files = [info.apkFiles[0]?.file, info.apkFiles[1]?.file].filter((f): f is string => !!f)
 
   if (richMode) {
     await publishRich(post, files)

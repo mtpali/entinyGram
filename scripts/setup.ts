@@ -131,16 +131,6 @@ async function generateIconDrawables(repoDir: string) {
   return dirty
 }
 
-async function writeBuildProperties() {
-  const name = 'inu-build.properties'
-  await ensureGitExclude(worktreeDir, name)
-  const target = join(worktreeDir, name)
-  const contents = `inu.pluginless=true\n`
-  if (await fs.readFile(target, 'utf8').catch(() => null) === contents) return false
-  await fs.writeFile(target, contents)
-  return true
-}
-
 async function ensureAdGuardFilter() {
   // AdGuard URL Tracking filter (list 17). Bundled as an asset; gitignored.
   const target = join(rootDir, 'src/res/assets/adguard_url_tracking.txt')
@@ -257,7 +247,6 @@ if (ci) {
   }
 }
 
-const configuredBuild = await writeBuildProperties()
 const syncedSubmodules = noSubmodules ? false : await syncSubmodules(worktreeDir, excludedSubmodules, ci)
 const patchedSubmodules = noSubmodules ? false : await applySubmodulePatches(worktreeDir, excludedSubmodules)
 await ensureAdGuardFilter()
@@ -265,4 +254,4 @@ await ensureGitExclude(worktreeDir, '.kotlin')
 await ensureGitExclude(worktreeDir, '.cxx')
 const linkedAny = await linkForkSource(worktreeDir)
 const generatedAny = await generateIconDrawables(worktreeDir)
-success(configuredBuild || linkedAny || generatedAny || syncedSubmodules || patchedSubmodules ? 'Setup complete' : 'Up to date')
+success(linkedAny || generatedAny || syncedSubmodules || patchedSubmodules ? 'Setup complete' : 'Up to date')

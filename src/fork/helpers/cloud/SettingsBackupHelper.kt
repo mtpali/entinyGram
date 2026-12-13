@@ -708,7 +708,6 @@ object SettingsBackupHelper {
                 postedToUi = postOnMainThread {
                     try {
                         ConfigSanitizer.loadAll(InuConfig.prefs, InuConfig.items)
-                        if (ok) InuConfig.migrateDialogsFab()
                         if (fragment.isFinished || fragment.parentActivity == null) return@postOnMainThread
                         if (!ok) {
                             BulletinFactory.of(fragment).createErrorBulletin(

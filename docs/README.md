@@ -14,7 +14,6 @@ everything entinygram adds lives in **settings → entinygram**, grouped into pa
 - [local chat folders](../FEATURES.md#chat-list--folders): create more folders after reaching telegram's limit.
 - [custom interface](../FEATURES.md#appearance--customization): tune themes, tabs, chat layout, message menus, and other parts of the app.
 - [channel feed](../FEATURES.md#appearance--customization): read subscribed channels in one chat-style timeline.
-- [plugin system](../FEATURES.md#proxy-plugins--performance): extend the client with plugins from the catalog or build your own with the sdk.
 
 ## docs
 
@@ -23,7 +22,6 @@ everything entinygram adds lives in **settings → entinygram**, grouped into pa
 | [all features](../FEATURES.md) | every entinyGram feature |
 | [removed features](removed.md) | what was removed and why |
 | [build guide](https://entaytion.is-a.dev/entinygram/build) | prerequisites, setup, and signing |
-| [plugin sdk](../sdk/docs/README.md) | plugin api and authoring |
 | [translation](skills/translation/SKILL.md) | audit locale strings and add a language |
 | [craft](skills/craft/SKILL.md) | bugfixes and small features |
 | [rebase](skills/rebase/SKILL.md) | moving the patch stack to a new upstream release |

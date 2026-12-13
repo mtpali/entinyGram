@@ -44,7 +44,7 @@ object FolderHelper {
     fun isFolderLimitReached(account: Int): Boolean {
         val config = MessagesController.getInstance(account).config
         val synced = syncedFolderCount(account)
-        return if (LocalPremiumHelper.isServerPremium(account)) {
+        return if (UserConfig.getInstance(account).isPremium) {
             synced + 1 >= config.dialogFiltersLimitPremium.get()
         } else {
             synced >= config.dialogFiltersLimitDefault.get()

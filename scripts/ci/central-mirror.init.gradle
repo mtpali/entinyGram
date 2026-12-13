@@ -1,0 +1,17 @@
+// Used only on a retry after Maven Central rate-limits a hosted runner.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+    settings.dependencyResolutionManagement.repositories.maven { url = mirror }
+}
+gradle.beforeProject { project ->
+    project.buildscript.repositories.maven { url = mirror }
+    project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+        if (repo.url?.host == 'repo.maven.apache.org') {
+            repo.url = mirror
+        }
+    }
+}

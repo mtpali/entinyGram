@@ -1,9 +1,7 @@
-import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { formatTrackState, nextTrack, parseTrackState, type Track } from './lib'
 
-// entiny: plugin-only matrix legs have no pluginless worktree, the version props are identical in both
-const worktree = existsSync('worktree-pluginless/gradle.properties') ? 'worktree-pluginless' : 'worktree'
+const worktree = 'worktree'
 const props = await fs.readFile(`${worktree}/gradle.properties`, 'utf8')
 const base = /^APP_VERSION_NAME=(.+)$/m.exec(props)?.[1]
 const appVerCode = /^APP_VERSION_CODE=(\d+)$/m.exec(props)?.[1]
@@ -32,7 +30,7 @@ const verCode = Number(date) * 100 + dayCounter * 10
 const verName = `${base}-${shortSha}`
 const label = `${track} ${n}`
 const infix = track === 'beta' ? '-beta' : ''
-const apk = (abi: string, plugins = false) => `entinygram${infix}${plugins ? '-plugins' : ''}-${abi}-${base}-${verCode}.apk`
+const apk = (abi: string) => `entinygram${infix}-${abi}-${base}-${verCode}.apk`
 
 const out = {
   'app-ver-name': base,
@@ -47,8 +45,6 @@ const out = {
   'track-state': formatTrackState(next),
   'apk-arm64': apk('arm64'),
   'apk-arm7': apk('armeabi-v7a'),
-  'apk-plugins': apk('arm64', true),
-  'apk-arm7-plugins': apk('armeabi-v7a', true),
   tag: `v${base}-${track}.${n}`,
 }
 

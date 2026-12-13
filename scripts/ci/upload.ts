@@ -15,8 +15,6 @@ interface BuildInfo {
   appVerCode: number
   buildDate: string
   apkFiles: ApkFile[]
-  pluginsApk?: ApkFile | null
-  pluginsArm7Apk?: ApkFile | null
   commitSha: string
   repo: string
 }
@@ -27,7 +25,7 @@ const artifactDir = resolve(process.argv[2] ?? 'out')
 const ciOnly = process.argv.includes('--ci-only')
 
 const info: BuildInfo = JSON.parse(await fs.readFile(join(artifactDir, 'build-info.json'), 'utf8'))
-for (const { file } of [...info.apkFiles, info.pluginsApk, info.pluginsArm7Apk].filter((f): f is ApkFile => !!f)) {
+for (const { file } of info.apkFiles.filter((f): f is ApkFile => !!f)) {
   await fs.access(join(artifactDir, file))
 }
 
@@ -185,15 +183,12 @@ try {
   // Caption limit is 1024 chars; trim lines until it fits, full notes go in a reply only on overflow.
   const buildCaption = (notesEntity: ReturnType<typeof html>) => buildPostCaption(html`<blockquote expandable>${notesEntity}</blockquote>`)
 
-  // Display order: with plugins first, then without. The label doubles as the DOWNLOAD link text.
-  const variants: { label: string, file: string, plugins: boolean }[] = []
-  const addVariant = (label: string, file: string | undefined, plugins: boolean) => {
-    if (file) variants.push({ label, file, plugins })
+  const variants: { label: string, file: string }[] = []
+  const addVariant = (label: string, file: string | undefined) => {
+    if (file) variants.push({ label, file })
   }
-  addVariant('ARM64 + plugins', info.pluginsApk?.file, true)
-  addVariant('ARM7 + plugins', info.pluginsArm7Apk?.file, true)
-  addVariant('ARM64', info.apkFiles[0]?.file, false)
-  addVariant('ARM7', info.apkFiles[1]?.file, false)
+  addVariant('ARM64', info.apkFiles[0]?.file)
+  addVariant('ARM7', info.apkFiles[1]?.file)
 
   let caption = buildCaption(ciHtml)
   const postCi = tgCi || postEn || postUk

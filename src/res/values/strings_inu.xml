@@ -121,6 +121,14 @@
         <item quantity="other">**%1$d** changes will be applied to the current settings.</item>
     </plurals>
     <string name="InuBackupImportSheetReplace">Replace all settings</string>
+    <plurals name="InuBackupImportSheetReplaceChanges">
+        <item quantity="one">Replacing all settings will affect **%1$d** setting.</item>
+        <item quantity="other">Replacing all settings will affect **%1$d** settings.</item>
+    </plurals>
+    <plurals name="InuBackupImportSheetReplaceOnly">
+        <item quantity="one">No values differ to merge. Replacing all settings will reset **%1$d** setting to default.</item>
+        <item quantity="other">No values differ to merge. Replacing all settings will reset **%1$d** settings to defaults.</item>
+    </plurals>
     <string name="InuBackupImportSheetTitle">Are you sure you want to apply these settings?</string>
     <string name="InuBackupImportSuccess">Imported %1$d settings</string>
     <string name="InuBackupReset">Reset settings</string>

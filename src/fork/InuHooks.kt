@@ -1,6 +1,7 @@
 package desu.inugram
 
 import android.content.Context
+import org.telegram.SQLite.SQLiteDatabase
 import android.content.Intent
 import android.os.Build
 import desu.inugram.helpers.CrashReporter
@@ -229,7 +230,7 @@ object InuHooks {
             MonetHelper.registerThemeReloadReceiver(context)
         }
         Utilities.globalQueue.postRunnable {
-            CloudSettingsHelper.attachAutoSyncListener()
+            CloudSettingsHelper.syncAutoSyncListener()
             ProxyVpnHelper.init(context)
             if (InuConfig.STRIP_TRACKING_PARAMS_ON_OPEN.value || InuConfig.STRIP_TRACKING_PARAMS_ON_PASTE.value) {
                 UrlCleanerHelper.preload()

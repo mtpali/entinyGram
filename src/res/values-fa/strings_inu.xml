@@ -122,6 +122,18 @@
         <item quantity="other">**%1$d** تغییر روی تنظیمات فعلی اعمال خواهد شد.</item>
     </plurals>
     <string name="InuBackupImportSheetReplace">جایگزینی همه تنظیمات</string>
+    <plurals name="InuBackupImportSheetReplaceChanges">
+        <item quantity="one">جایگزینی همه تنظیمات روی **%1$d** تنظیم اثر می‌گذارد.</item>
+        <item quantity="few">جایگزینی همه تنظیمات روی **%1$d** تنظیم اثر می‌گذارد.</item>
+        <item quantity="many">جایگزینی همه تنظیمات روی **%1$d** تنظیم اثر می‌گذارد.</item>
+        <item quantity="other">جایگزینی همه تنظیمات روی **%1$d** تنظیم اثر می‌گذارد.</item>
+    </plurals>
+    <plurals name="InuBackupImportSheetReplaceOnly">
+        <item quantity="one">مقدار متفاوتی برای ادغام وجود ندارد. جایگزینی همه تنظیمات **%1$d** تنظیم را به پیش‌فرض بازنشانی می‌کند.</item>
+        <item quantity="few">مقدار متفاوتی برای ادغام وجود ندارد. جایگزینی همه تنظیمات **%1$d** تنظیم را به پیش‌فرض بازنشانی می‌کند.</item>
+        <item quantity="many">مقدار متفاوتی برای ادغام وجود ندارد. جایگزینی همه تنظیمات **%1$d** تنظیم را به پیش‌فرض بازنشانی می‌کند.</item>
+        <item quantity="other">مقدار متفاوتی برای ادغام وجود ندارد. جایگزینی همه تنظیمات **%1$d** تنظیم را به پیش‌فرض بازنشانی می‌کند.</item>
+    </plurals>
     <string name="InuBackupImportSheetTitle">مطمئن هستید که می‌خواهید این تنظیمات اعمال شوند؟</string>
     <string name="InuBackupImportSuccess">%1$d تنظیم وارد شد</string>
     <string name="InuBackupReset">بازنشانی تنظیمات</string>

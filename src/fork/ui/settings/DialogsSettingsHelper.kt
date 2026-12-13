@@ -215,9 +215,7 @@ object DialogsSettingsHelper {
     }
 
     fun showFabAction(page: SchemaPageActivity, anchor: View, item: InuConfig.IntItem) {
-        val options = DialogsFabHelper.Action.entries.filter {
-            item !== InuConfig.DIALOGS_FAB_MAIN_ACTION || it != DialogsFabHelper.Action.NONE
-        }
+        val options = DialogsFabHelper.Action.entries
         RadioItemOptions.show(
             page, anchor,
             options.map { it.label() },

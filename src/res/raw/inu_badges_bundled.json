@@ -77,31 +77,6 @@
       "emojiId": "5264955358807369439"
     },
     {
-      "slug": "entiny-plugins",
-      "title": {
-        "en": "entinyGram plugins channel",
-        "uk": "Канал з плагінами entinyGram",
-        "ru": "Канал с плагинами entinyGram",
-        "tr": "entinyGram eklenti kanalı",
-        "ja": "entinyGramプラグインチャンネル",
-        "zh": "entinyGram 插件频道",
-        "ar": "قناة إضافات entinyGram",
-        "fa": "کانال افزونه‌های entinyGram"
-      },
-      "description": {
-        "en": "Channel with plugins for entinyGram",
-        "uk": "Канал із плагінами для entinyGram",
-        "ru": "Канал с плагинами для entinyGram",
-        "tr": "entinyGram için eklentilerin paylaşıldığı kanal",
-        "ja": "entinyGram用プラグインを配布するチャンネル",
-        "zh": "发布 entinyGram 插件的频道",
-        "ar": "قناة تحتوي على إضافات entinyGram",
-        "fa": "کانالی با افزونه‌های entinyGram"
-      },
-      "icon": "inu_badge_entiny",
-      "emojiId": "5325747421131612375"
-    },
-    {
       "slug": "entiny-settings",
       "title": {
         "en": "entinyGram settings channel",
@@ -262,11 +237,6 @@
       "id": "1297720534",
       "kind": "user",
       "badge": "entiny-channel"
-    },
-    {
-      "id": "1605082805",
-      "kind": "chat",
-      "badge": "entiny-plugins"
     },
     {
       "id": "1787945512",

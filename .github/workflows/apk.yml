@@ -113,8 +113,22 @@ jobs:
           INU_BUILD_TYPE: release
         run: |
           export INU_BUILD=$((BASE_BUILD_CODE + GITHUB_RUN_NUMBER))
-          ./gradlew --no-daemon --max-workers=4 :TMessagesProj:compileReleaseKotlin :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj_App:compileReleaseJavaWithJavac
-          ./gradlew --no-daemon --max-workers=4 :TMessagesProj_App:assembleRelease
+          gradle_args=(--no-daemon --max-workers=4)
+          run_gradle() {
+            local log="$RUNNER_TEMP/gradle-$GITHUB_JOB.log"
+            if ./gradlew "${gradle_args[@]}" "$@" 2>&1 | tee "$log"; then
+              return 0
+            fi
+            if ! grep -q 'repo.maven.apache.org' "$log" || ! grep -q 'status code 429' "$log"; then
+              return 1
+            fi
+            echo "Maven Central rate limit. Retrying with the Google mirror."
+            gradle_args+=(--init-script "$GITHUB_WORKSPACE/scripts/ci/central-mirror.init.gradle")
+            ./gradlew "${gradle_args[@]}" "$@"
+          }
+          set -o pipefail
+          run_gradle :TMessagesProj:compileReleaseKotlin :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj_App:compileReleaseJavaWithJavac
+          run_gradle :TMessagesProj_App:assembleRelease
       - name: Check APK and stage output
         env:
           ARCH: ${{ matrix.arch }}

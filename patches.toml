@@ -2701,41 +2701,41 @@ date = "2026-12-08T20:24:30+02:00"
 message = "Stream eligible voice messages before the download finishes."
 
 [patches."entiny/vpn963-build.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 build changes on Telegram 13.4.6."
 
 [patches."entiny/vpn963-resources.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 resources changes on Telegram 13.4.6."
 
 [patches."entiny/vpn963-messenger.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 messenger changes on Telegram 13.4.6."
 
 [patches."entiny/vpn963-ui.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 ui changes on Telegram 13.4.6."
 
 [patches."entiny/vpn963-dialogs.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 dialogs changes on Telegram 13.4.6."
 
 [patches."entiny/vpn963-compose.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T12:30:00+03:30"
 message = "Preserve VPN963 compose changes on Telegram 13.4.6."
 
 [patches."entiny/standard-headers.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T14:00:00+03:30"
 message = "Use the standard chat header and gift actions."
 
 [patches."entiny/feed-integration.patch"]
-author = "Oleksii Kulinich entaytion@gmail.com"
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T14:00:00+03:30"
 message = "Restore embedded channel feed with unread counters on Telegram 13.4.6."

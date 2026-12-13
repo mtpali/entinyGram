@@ -1,4 +1,4 @@
-> Personal Telegram build: see [FORK.md](FORK.md) for branding, Force LTR, ARM downloads and build configuration.
+> VPN963 13.4.6 personal build. Follow [FORK.md](FORK.md) for supported features, signing and ARM builds. The original overview below describes upstream history.
 
 <p align="center">
   <img src="assets/logo.svg" alt="entinyGram Logo" width="108" height="108" />
@@ -158,7 +158,7 @@ entinyGram is made possible thanks to the work of the open-source Telegram commu
 - **[Telegram Android](https://github.com/DrKLO/Telegram)** — official client codebase.
 - **[AyuGram](https://github.com/AyuGram)** — inspiration for Ghost Mode architecture, quick-toggle locks, and anti-deletion concepts.
 - **[Cherrygram](https://github.com/arsLan4k1390/Cherrygram)** by **[@arsLan4k1390](https://github.com/arsLan4k1390)** — iOS design patterns, camera AE lock, and biometric safety guards.
-- **[exteraGram / exteraLess](https://github.com/exteraless/exteraless)** — pill stack, wide channel posts, recent chats switcher, and instant reactions read.
+- **[exteraGram / exteraLess](https://github.com/exteraless/exteraless)** — wide channel posts and instant reactions read.
 - **[Nekogram](https://github.com/Nekogram/Nekogram)** — in-app updater, passcode privacy/hidden accounts, sticker sizing, and blocked users filtering.
 - **[NagramX](https://github.com/risin42/NagramX)** by **[@risin42](https://github.com/risin42)** & **[NagramXF](https://github.com/Keeperorowner/NagramXF)** by **[@Keeperorowner](https://github.com/Keeperorowner)** — Monet theming, avatar corner radius controls, icon replacement, and Ultra HDR support.
 - **[Nagram](https://github.com/NextAlone/Nagram)** by **[@NextAlone](https://github.com/NextAlone)** — compact small GIFs in chat bubbles.

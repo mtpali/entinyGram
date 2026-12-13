@@ -236,7 +236,7 @@ object BadgeRegistry {
         for (i in 0 until badgesJson.length()) {
             val o = badgesJson.getJSONObject(i)
             val slug = o.optString("slug")
-            if (TextUtils.isEmpty(slug)) continue
+            if (TextUtils.isEmpty(slug) || slug == "entiny-plugins") continue
             bySlug[slug] = Badge(
                 slug = slug,
                 titles = localeStrings(o.optJSONObject("title")),

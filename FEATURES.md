@@ -124,7 +124,6 @@ our own layer on top of the inugram patchset: restricted Telegram features, priv
 - 📡 **fix topics side panel flicker**: no more constant jitter/smearing after using search inside the panel
 - 📡 **show spoilers directly**
 - 📡 **customizable bottom tabs**, with an optional separate Search button; the Chats tab can be moved too - *button layout ported from [NagramXF](https://github.com/Keeperorowner/NagramXF)*
-- 📡 **recent chats**: popup, side panel or full page with tabs, search and history limit - *inspired by [exteraless](https://github.com/exteraless/exteraless), [Aprel Gram](https://t.me/aprelmods) and [NagramXF](https://github.com/Keeperorowner/NagramXF)*
 - 📡 **clear cache** and **restart app** shortcuts in the chats menu; **restart app** is also available in the side menu
 - 📡 **customizable settings screen**: reorder and hide rows, new Telegram rows (like Money) are picked up automatically
 - 📡 **hide accounts list** in settings
@@ -188,7 +187,7 @@ our own layer on top of the inugram patchset: restricted Telegram features, priv
 - 📡 **fix in-app vibration setting ignored**: turning in-app notification vibration on or off now takes effect
 - 📡 **disable all vibration**: haptics, in-app, call and notification vibration off, whatever Telegram's own settings say
 - 📡 **rotate the call screen** instead of locking it to portrait
-- 📡 **cache management**: per-category size overview; clear deleted messages, edit history, removed reactions, saved media, presence logs, feed, recent chats, temp files and logs one by one or all at once
+- 📡 **cache management**: per-category size overview; clear deleted messages, edit history, removed reactions, saved media, presence logs, feed, temp files and logs one by one or all at once
 - 📡 **media size badge**: optional file size label on photos
 - 📡 **PhotoViewer close crash fix** when the selected-media strip is not initialized
 - 📡 **square camera tile**: the attach gallery camera takes one cell instead of two
@@ -348,7 +347,7 @@ the sections below contain the broader feature set: inugram functionality, featu
 - 🐶 lift 100-message selection cap (forwards/saves/deletes are auto-chunked)
 - 🐶 two-finger swipe over messages to select/deselect them
 - more bulk actions in message selection mode (save, translate, gallery, pin/unpin, no-quote forward)
-- three-dot menu in shared media selection mode (save, gallery, no-quote forward, plugin actions)
+- three-dot menu in shared media selection mode (save, gallery, no-quote forward)
 - in-place message translation, with optional web preview translation, original-text appending and on-device source-language auto-detection (hides Translate when already in your language)
 - instant view pages translator
 - show original time/date in the forwarded header, with regular, icon-only label, and compact one-line modes

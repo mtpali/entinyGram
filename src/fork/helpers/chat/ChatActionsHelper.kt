@@ -120,8 +120,7 @@ object ChatActionsHelper {
         return when (item) {
             // entiny: offered for channels with ghost mode off too, since their live override still applies
             ChatMenuConfig.Item.GHOST_MODE ->
-                activity.dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId &&
-                    (GhostHelper.isGhostActive() || !GhostHelper.isChannelDialog(activity.dialogId))
+                activity.dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId
             ChatMenuConfig.Item.TYPING_SPOOF -> notEncrypted &&
                 TypingSpoofHelper.canSpoofTyping(activity.currentAccount, activity.dialogId)
             ChatMenuConfig.Item.CHAT_MARK_READ -> notEncrypted && GhostHelper.shouldSuppressRead(activity.dialogId)
