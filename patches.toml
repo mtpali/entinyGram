@@ -2744,3 +2744,8 @@ message = "Restore embedded channel feed with unread counters on Telegram 13.4.6
 author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-13T14:00:00+03:30"
 message = "Adapt chat headers, tab navigation, downloads and experimental settings to Telegram 13.4.6."
+
+[patches."entiny/feed-album-result.patch"]
+author = "VPN963 build 316823762+mtpali@users.noreply.github.com"
+date = "2026-12-13T14:00:00+03:30"
+message = "Return the photo viewer result when opening an album in the embedded feed."
