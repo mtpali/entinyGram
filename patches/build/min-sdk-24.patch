@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
+index e9e42e2f76..9434df60bd 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java
+@@ -93,7 +93,9 @@ public class NotificationsService extends Service {
+     private Notification inu_getNotification() {
+         if (inu_notification == null) {
+             NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+-            notificationManager.createNotificationChannel(new NotificationChannel(inu_channelId, LocaleController.getString(R.string.NotificationsService), NotificationManager.IMPORTANCE_LOW));
++            if (Build.VERSION.SDK_INT >= 26) {
++                notificationManager.createNotificationChannel(new NotificationChannel(inu_channelId, LocaleController.getString(R.string.NotificationsService), NotificationManager.IMPORTANCE_LOW));
++            }
+             inu_notification = new NotificationCompat.Builder(this, inu_channelId)
+                     .setShowWhen(false)
+                     .setOngoing(true)

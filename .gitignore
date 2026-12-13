@@ -9,6 +9,7 @@ worktree/
 .gradle-local/
 build/
 !patches/entiny/build/
+!patches/build/
 .cxx/
 *.apk
 *.aab

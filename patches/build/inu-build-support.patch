@@ -1,0 +1,203 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+index c4a36329a6..2e3d23daf9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+@@ -25,20 +25,22 @@ public class BuildVars {
+     public static boolean CHECK_UPDATES = true;
+     public static boolean NO_SCOPED_STORAGE = Build.VERSION.SDK_INT <= 29;
+     public static String BUILD_VERSION_STRING = BuildConfig.BUILD_VERSION_STRING;
++    public static String BUILD_DATE = BuildConfig.BUILD_DATE;
++    public static int STOCK_VERSION_CODE = BuildConfig.STOCK_VERSION_CODE;
+ 
+-    public static int APP_ID = 4;
+-    public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";
++    public static int APP_ID = 24432768;
++    public static String APP_HASH = "081555aafce571f3e4c4b3f9fe653dc1";
+ 
+     // SafetyNet key for Google Identity SDK, set it to empty to disable
+-    public static String SAFETYNET_KEY = "AIzaSyDqt8P-7F7CPCseMkOiVRgb1LY8RN1bvH8";
++    public static String SAFETYNET_KEY = "";
+     public static String PLAYSTORE_APP_URL = "https://play.google.com/store/apps/details?id=org.telegram.messenger";
+     public static String HUAWEI_STORE_URL = "https://appgallery.huawei.com/app/C101184875";
+     public static String GOOGLE_AUTH_CLIENT_ID = "760348033671-81kmi3pi84p11ub8hp9a1funsv0rn2p9.apps.googleusercontent.com";
+ 
+-    public static String HUAWEI_APP_ID = "101184875";
++    public static String HUAWEI_APP_ID = "";
+ 
+     // You can use this flag to disable Google Play Billing (If you're making fork and want it to be in Google Play)
+-    public static boolean IS_BILLING_UNAVAILABLE = false;
++    public static boolean IS_BILLING_UNAVAILABLE = true;
+ 
+     // works only on official app ids, disable on your forks
+     public static boolean SUPPORTS_PASSKEYS = true;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
+index 1e7fbc0afa..3a653bc898 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/PaymentFormActivity.java
+@@ -82,14 +82,12 @@ import com.google.android.gms.wallet.PaymentDataRequest;
+ import com.google.android.gms.wallet.PaymentsClient;
+ import com.google.android.gms.wallet.Wallet;
+ import com.google.android.gms.wallet.WalletConstants;
++import com.stripe.android.ApiResultCallback;
+ import com.stripe.android.Stripe;
+-import com.stripe.android.TokenCallback;
+ import com.stripe.android.exception.APIConnectionException;
+ import com.stripe.android.exception.APIException;
+ import com.stripe.android.model.Card;
+ import com.stripe.android.model.Token;
+-import com.stripe.android.net.StripeApiHandler;
+-import com.stripe.android.net.TokenParser;
+ 
+ import org.json.JSONArray;
+ import org.json.JSONException;
+@@ -2984,7 +2982,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
+                             put("parameters", new JSONObject() {{
+                                 put("gateway", "stripe");
+                                 put("stripe:publishableKey", providerApiKey);
+-                                put("stripe:version", StripeApiHandler.VERSION);
++                                put("stripe:version", Stripe.VERSION);
+                             }});
+                         }
+                     }});
+@@ -3419,7 +3417,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
+                                 cardName = "Android Pay";
+                             }
+                         } else {
+-                            Token t = TokenParser.parseToken(token);
++                            Token t = Token.fromString(token);
+                             paymentJson = String.format(Locale.US, "{\"type\":\"%1$s\", \"id\":\"%2$s\"}", t.getType(), t.getId());
+                             Card card = t.getCard();
+                             cardName = card.getBrand() + " *" + card.getLast4();
+@@ -3908,16 +3906,16 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
+             month = null;
+             year = null;
+         }
+-        Card card = new Card(
++        Card card = new Card.Builder(
+                 inputFields[FIELD_CARD].getText().toString(),
+                 month,
+                 year,
+-                inputFields[FIELD_CVV].getText().toString(),
+-                inputFields[FIELD_CARDNAME].getText().toString(),
+-                null, null, null, null,
+-                inputFields[FIELD_CARD_POSTCODE].getText().toString(),
+-                inputFields[FIELD_CARD_COUNTRY].getText().toString(),
+-                null);
++                inputFields[FIELD_CVV].getText().toString()
++            )
++            .name(inputFields[FIELD_CARDNAME].getText().toString())
++            .addressZip(inputFields[FIELD_CARD_POSTCODE].getText().toString())
++            .addressCountry(inputFields[FIELD_CARD_COUNTRY].getText().toString())
++            .build();
+         cardName = card.getBrand() + " *" + card.getLast4();
+ 
+         boolean skipDateCheck = false;
+@@ -3934,7 +3932,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
+         if (!card.validateNumber()) {
+             shakeField(FIELD_CARD);
+             return false;
+-        } else if (!skipDateCheck && (!card.validateExpMonth() || !card.validateExpYear() || !card.validateExpiryDate())) {
++        } else if (!skipDateCheck && (!card.validateExpMonth() || !card.validateExpYear$stripe_release(Calendar.getInstance()) || !card.validateExpiryDate())) {
+             shakeField(FIELD_EXPIRE_DATE);
+             return false;
+         } else if (need_card_name && inputFields[FIELD_CARDNAME].length() == 0) {
+@@ -3953,8 +3951,8 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
+         showEditDoneProgress(true, true);
+         try {
+             if ("stripe".equals(paymentForm.native_provider)) {
+-                Stripe stripe = new Stripe(providerApiKey);
+-                stripe.createToken(card, new TokenCallback() {
++                Stripe stripe = new Stripe(this.getContext(), providerApiKey);
++                stripe.createToken(card, new ApiResultCallback<Token>() {
+                             public void onSuccess(Token token) {
+                                 if (canceled) {
+                                     return;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 6c90195786..50fc571aa2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -1016,29 +1016,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+     }
+ 
+     public String getVersionName() {
+-        try {
+-            PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
+-            int code = pInfo.versionCode / 10;
+-            String abi = "";
+-            switch (pInfo.versionCode % 10) {
+-                case 1:
+-                case 2:
+-                    abi = "store bundled " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+-                    break;
+-                default:
+-                case 9:
+-                    if (ApplicationLoader.isStandaloneBuild()) {
+-                        abi = "direct " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+-                    } else {
+-                        abi = "universal " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+-                    }
+-                    break;
+-            }
+-            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\n%s", pInfo.versionName, code, abi));
+-        } catch (Exception e) {
+-            FileLog.e(e);
+-        }
+-        return null;
++        return desu.inugram.helpers.update.UpdateHelper.getFullVersionInfo();
+     }
+ 
+     @Override
+diff --git a/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt b/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+index 3a211e473d..7fb7045261 100644
+--- a/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
++++ b/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+@@ -22,11 +22,6 @@ abstract class TelegramAppExtension {
+ 
+ class TelegramBuildAppPlugin : Plugin<Project> {
+ 
+-    private companion object {
+-        // Last digit of the APK/AAB version code, by the "minApi" flavor.
+-        val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)
+-    }
+-
+     override fun apply(project: Project) {
+         val telegramModule = project.project(":TMessagesProj")
+         val androidComponents =
+@@ -34,23 +29,12 @@ class TelegramBuildAppPlugin : Plugin<Project> {
+                 ?: error("Apply com.android.application before org.telegram.build-app-plugin")
+         val telegramApp = project.extensions.create("telegramApp", TelegramAppExtension::class.java)
+ 
+-        // Only release is built for every flavor; other build types only for afat.
+-        androidComponents.beforeVariants { variant ->
+-            val flavors = variant.productFlavors.map { it.second }
+-            if (variant.buildType != "release" && "afat" !in flavors) {
+-                variant.enable = false
+-            }
+-        }
+-
+         androidComponents.onVariants { variant ->
+-            val flavor = variant.productFlavors.single { it.first == "minApi" }.second
+-            val abiVersionCode = ABI_VERSION_CODES[flavor]
+-                ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
+                 .defaultConfig.versionCode
+                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
+             (variant as ApplicationVariant).outputs.forEach { output ->
+-                output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
++                output.versionCode.set(baseVersionCode)
+                 if (telegramApp.apkName.isPresent) {
+                     output.outputFileName.set(telegramApp.apkName)
+                 }
+diff --git a/gradle.properties b/gradle.properties
+index bc4d48b39e..6267ce4143 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -25,7 +25,7 @@ org.gradle.daemon=true
+ org.gradle.parallel=true
+ org.gradle.configureondemand=false
+ android.useAndroidX=true
+-android.enableJetifier=true
++android.enableJetifier=false
+ android.enableR8.fullMode=true
+ android.r8.optimizedResourceShrinking=true
+ android.enableResourceOptimizations=true

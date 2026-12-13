@@ -564,7 +564,9 @@
     <string name="InuFasterUploads">بارگذاری سریع‌تر</string>
     <string name="InuFeed">فید</string>
     <string name="InuFeedAllChannels">همه کانال‌ها</string>
+    <string name="InuFeedAllExcluded">همه کانال‌ها از فید پنهان شده‌اند.</string>
     <string name="InuFeedChannelHidden">**%1$s** از فید پنهان شد</string>
+    <string name="InuFeedEmpty">همه چیز را دیده‌اید</string>
     <string name="InuFeedFolder">پوشهٔ فید</string>
     <string name="InuFeedHiddenChannels">پنهان‌شده از فید</string>
     <string name="InuFeedHideChannel">پنهان کردن از فید</string>

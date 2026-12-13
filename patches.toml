@@ -2734,3 +2734,8 @@ message = "Preserve VPN963 compose changes on Telegram 13.4.6."
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-13T14:00:00+03:30"
 message = "Use the standard chat header and gift actions."
+
+[patches."entiny/feed-integration.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-13T14:00:00+03:30"
+message = "Restore embedded channel feed with unread counters on Telegram 13.4.6."
