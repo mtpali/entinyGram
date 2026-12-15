@@ -2744,3 +2744,8 @@ message = "Adapt chat headers, tab navigation, downloads and experimental settin
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-15T10:00:00+03:30"
 message = "Integrate entinyGram 13.4.6 release 2 with the VPN963 interface, feed and forwarding behavior."
+
+[patches."entiny/release-2-navigation.patch"]
+author = "mtpali build 316823762+mtpali@users.noreply.github.com"
+date = "2026-12-15T10:45:00+03:30"
+message = "Limit folder groups to the main dialog list and let the Release 2 feed host own its tab."

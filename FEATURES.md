@@ -12,7 +12,7 @@ most things are toggleable in `Settings → Telegram Settings`, with sensible op
 
 - **VPN963 13.4.6** uses the Telegram base from entinyGram `v13.4.6-release.2`. Recent Chats and its sidebar, history and menu shortcuts are removed. The app's plugin installation, development provider, SDK, and execution engine are removed.
 
-- **Release 2** adds feed albums, folder groups, proxy sorting and list transfer, optional media metadata removal, saved last seen, phone country, and the sticker preview.
+- **Release 2** adds feed albums, folder groups, proxy sorting and list transfer, optional media metadata removal, saved last seen, phone country, and the sticker preview. Folder groups apply to the main chat list. The feed tab uses the selected Telegram or custom feed.
 - **Poll preview** asks before casting a temporary vote. The vote can remain if withdrawal fails.
 - **Forward Pro editor** supports a configurable maximum height while keeping forum topic selection.
 - **Prepared texts**: an offline Text tab beside Emoji, GIFs and Stickers; add, edit and delete texts per account, then insert at the cursor for review before sending — *inspired by the NagramXF quick-reply workflow*.

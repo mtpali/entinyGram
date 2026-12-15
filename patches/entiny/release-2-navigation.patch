@@ -1,0 +1,29 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 2131fab62b..5d89a6b783 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -12522,6 +12522,11 @@ public class DialogsActivity
+         return delegate == null && searchString == null;
+     }
+ 
++    private boolean inu_isMainDialogsScreen() {
++        return initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0
++                && communityId == 0 && isMainDialogList();
++    }
++
+     public boolean isArchive() {
+         return folderId == 1;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index 5ef2b391c9..314bffb180 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -968,7 +968,7 @@ public class MainTabsActivity
+             dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
+             return dialogsActivity;
+         } else if (index == inu_INDEX_FEED) {
+-            return prepareTabFragment(desu.inugram.helpers.feed.FeedHelper.openFeed(true));
++            return desu.inugram.helpers.feed.FeedHelper.openFeed(true);
+         } else if (index == INDEX_PROFILE) {
+             Bundle args = new Bundle();
+             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
