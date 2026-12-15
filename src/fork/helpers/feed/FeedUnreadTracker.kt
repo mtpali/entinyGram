@@ -16,7 +16,6 @@ internal class FeedUnreadTracker(
     private val pendingMaxReadId = LongSparseArray<Int>()
 
     private val flushRunnable = Runnable { flush() }
-
     private var flushScheduled = false
 
     fun applyReadInboxMax(dialogId: Long, maxReadId: Int) {
@@ -25,19 +24,21 @@ internal class FeedUnreadTracker(
         }
     }
 
-    fun clear() {
+    fun clear(flushPending: Boolean = false) {
         if (flushScheduled) {
             AndroidUtilities.cancelRunOnUIThread(flushRunnable)
             flushScheduled = false
         }
-        flush()
+        if (flushPending) {
+            flush()
+        } else {
+            pendingMaxReadId.clear()
+        }
         readInboxMaxByDialog.clear()
     }
 
     fun countUnreadBelow(messages: ArrayList<MessageObject?>?, count: Int): Int {
-        if (messages == null || readInboxMaxByDialog.isEmpty()) {
-            return 0
-        }
+        if (messages == null || readInboxMaxByDialog.isEmpty()) return 0
         val limit = minOf(count, messages.size)
         var unread = 0
         for (i in 0 until limit) {
@@ -52,7 +53,8 @@ internal class FeedUnreadTracker(
     fun findFirstUnreadIndex(messages: ArrayList<MessageObject?>?): Int {
         if (messages != null && !readInboxMaxByDialog.isEmpty()) {
             for (i in messages.size - 1 downTo 0) {
-                if (isUnread(messages[i])) {
+                val message = messages[i]
+                if (FeedMessageUtils.isPostRow(message) && isUnread(message)) {
                     return i
                 }
             }
@@ -79,8 +81,7 @@ internal class FeedUnreadTracker(
 
         val unreadDialogs = ArrayList<TLRPC.Dialog>()
         forEachUnreadFeedDialog { unreadDialogs.add(it) }
-        for (i in unreadDialogs.indices) {
-            val dialog = unreadDialogs[i]
+        for (dialog in unreadDialogs) {
             messagesController.markMentionsAsRead(dialog.id, 0L)
             messagesController.markDialogAsRead(
                 dialog.id, dialog.top_message, dialog.top_message,
@@ -92,17 +93,13 @@ internal class FeedUnreadTracker(
 
         val feedConfig = FeedConfig.getInstance(currentAccount)
         val includeArchived = feedConfig.includeArchived
-        for (i in timeline.indices) {
-            val message = timeline[i]
+        val hasCategory = feedConfig.categories.selected != null
+        for (message in timeline) {
             val dialogId = message.dialogId
-            if (feedConfig.isHidden(currentAccount, dialogId)) {
-                continue
-            }
-            if (!includeArchived) {
+            if (feedConfig.isHidden(currentAccount, dialogId)) continue
+            if (!hasCategory && !includeArchived) {
                 val dialog = messagesController.dialogs_dict.get(dialogId)
-                if (dialog != null && dialog.folder_id == ARCHIVE_FOLDER_ID) {
-                    continue
-                }
+                if (dialog != null && dialog.folder_id == ARCHIVE_FOLDER_ID) continue
             }
             touchedDialogs.add(dialogId)
             val realId = message.realId
@@ -118,16 +115,13 @@ internal class FeedUnreadTracker(
             AndroidUtilities.cancelRunOnUIThread(flushRunnable)
             flushScheduled = false
         }
+        FeedHelper.refreshUnreadCounter(currentAccount)
     }
 
     fun onPostSeen(dialogId: Long, messageId: Int) {
-        if (dialogId == 0L || messageId <= 0 || messageId <= getEffectiveReadInboxMax(dialogId)) {
-            return
-        }
+        if (dialogId == 0L || messageId <= 0 || messageId <= getEffectiveReadInboxMax(dialogId)) return
         val pending = pendingMaxReadId.get(dialogId)
-        if (pending != null && pending >= messageId) {
-            return
-        }
+        if (pending != null && pending >= messageId) return
         pendingMaxReadId.put(dialogId, messageId)
         if (!flushScheduled) {
             flushScheduled = true
@@ -139,20 +133,15 @@ internal class FeedUnreadTracker(
         val messagesController = MessagesController.getInstance(currentAccount)
         val feedConfig = FeedConfig.getInstance(currentAccount)
         val includeArchived = feedConfig.includeArchived
+        val hasCategory = feedConfig.categories.selected != null
 
         val dialogs = messagesController.dialogs_dict
         for (i in 0 until dialogs.size()) {
-            val dialog = dialogs.valueAt(i)
-            if (dialog == null || dialog.unread_count <= 0) {
-                continue
-            }
+            val dialog = dialogs.valueAt(i) ?: continue
+            if (dialog.unread_count <= 0) continue
             val dialogId = dialog.id
-            if (!DialogObject.isChatDialog(dialogId) || feedConfig.isHidden(currentAccount, dialogId)) {
-                continue
-            }
-            if (!includeArchived && dialog.folder_id == ARCHIVE_FOLDER_ID) {
-                continue
-            }
+            if (!DialogObject.isChatDialog(dialogId) || feedConfig.isHidden(currentAccount, dialogId)) continue
+            if (!hasCategory && !includeArchived && dialog.folder_id == ARCHIVE_FOLDER_ID) continue
             if (FeedController.isEligibleChannel(messagesController.getChat(-dialogId))) {
                 action(dialog)
             }
@@ -161,35 +150,31 @@ internal class FeedUnreadTracker(
 
     private fun countTimelineRows(dialogId: Long, fromIdExclusive: Int, toIdInclusive: Int): Int {
         var count = 0
-        for (i in timeline.indices) {
-            val message = timeline[i]
-            if (message.dialogId != dialogId) {
-                continue
-            }
+        for (message in timeline) {
+            if (message.dialogId != dialogId) continue
             val realId = message.realId
-            if (realId > fromIdExclusive && realId <= toIdInclusive) {
-                count++
-            }
+            if (realId > fromIdExclusive && realId <= toIdInclusive) count++
         }
         return count
     }
 
     private fun flush() {
         flushScheduled = false
-        if (pendingMaxReadId.isEmpty()) {
-            return
-        }
+        if (pendingMaxReadId.isEmpty()) return
         val messagesController = MessagesController.getInstance(currentAccount)
         val currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime()
         for (i in 0 until pendingMaxReadId.size()) {
             val dialogId = pendingMaxReadId.keyAt(i)
             val maxReadId = pendingMaxReadId.valueAt(i)
             val knownMaxReadId = readInboxMaxByDialog.get(dialogId, NO_READ_ID)
-            if (maxReadId <= knownMaxReadId) {
-                continue
-            }
+            if (maxReadId <= knownMaxReadId) continue
             readInboxMaxByDialog.put(dialogId, maxReadId)
-            val countDiff = maxOf(countTimelineRows(dialogId, knownMaxReadId, maxReadId), 1)
+            val dialog = messagesController.dialogs_dict.get(dialogId)
+            val countDiff = if (dialog != null && dialog.top_message > 0 && maxReadId >= dialog.top_message) {
+                0
+            } else {
+                maxOf(countTimelineRows(dialogId, knownMaxReadId, maxReadId), 1)
+            }
             messagesController.markDialogAsRead(dialogId, maxReadId, 0, currentTime, false, 0L, countDiff, true, 0)
         }
         pendingMaxReadId.clear()

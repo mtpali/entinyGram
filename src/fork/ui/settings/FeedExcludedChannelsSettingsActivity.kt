@@ -2,35 +2,34 @@ package desu.inugram.ui.settings
 
 import android.content.Context
 import android.view.View
-import desu.inugram.helpers.feed.FeedCategories
-import desu.inugram.helpers.chat.WidePostLayout
-import desu.inugram.ui.showInputDialog
-import desu.inugram.helpers.feed.FeedConfig
-import desu.inugram.helpers.feed.FeedController
 import desu.inugram.InuConfig
 import desu.inugram.SearchRegistry
 import desu.inugram.helpers.InuUtils
+import desu.inugram.helpers.feed.FeedCategories
 import desu.inugram.helpers.feed.FeedChannelSet
+import desu.inugram.helpers.feed.FeedConfig
+import desu.inugram.helpers.feed.FeedController
 import desu.inugram.helpers.feed.FeedHelper
+import desu.inugram.ui.showInputDialog
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.ActionBar
 import org.telegram.ui.ActionBar.ActionBarMenuItem
-import org.telegram.ui.ActionBar.Theme
-import org.telegram.ui.Cells.TextCheckCell
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import java.util.Locale
 
 // entiny: channel list layout ported from exteraless (https://github.com/exteraless/exteraless)
-class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), NotificationCenter.NotificationCenterDelegate {
+class FeedExcludedChannelsSettingsActivity : SettingsPageActivity() {
 
     private val channels = ArrayList<TLRPC.Chat>()
     private var otherItem: ActionBarMenuItem? = null
     private var query: String? = null
     private var searching = false
+
+    private val needReloadListener: (Boolean) -> Unit = { reloadChannels() }
 
     override fun getTitle(): CharSequence = LocaleController.getString(R.string.InuFeed)
 
@@ -79,18 +78,13 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
     }
 
     override fun onFragmentCreate(): Boolean {
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.feedNeedReload)
+        FeedController.getInstance(currentAccount).addNeedReloadListener(needReloadListener)
         return super.onFragmentCreate()
     }
 
     override fun onFragmentDestroy() {
-        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.feedNeedReload)
+        FeedController.peekInstance(currentAccount)?.removeNeedReloadListener(needReloadListener)
         super.onFragmentDestroy()
-    }
-
-    override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        if (id == NotificationCenter.feedNeedReload) reloadChannels()
-
     }
 
     override fun onBackPressed(invoked: Boolean): Boolean {
@@ -100,6 +94,7 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
     }
 
     private fun reloadChannels() {
+        if (!FeedHelper.isCustomFeed()) return
         FeedController.getInstance(currentAccount).loadChannels { loaded, _ ->
             channels.clear()
             channels.addAll(loaded)
@@ -109,36 +104,48 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
     }
 
     private fun updateOverflowVisibility() {
-        otherItem?.visibility = if (!searching && FeedHelper.isEnabled() && !InuConfig.USE_TELEGRAM_FEED.value) View.VISIBLE else View.GONE
+        otherItem?.visibility = if (!searching && FeedHelper.isCustomFeed()) View.VISIBLE else View.GONE
     }
 
     private fun setAllExcluded(excluded: Boolean) {
         val config = FeedConfig.getInstance(currentAccount)
-        if (excluded) config.excludeAll(channels.map { -it.id }) else InuConfig.FEED_EXCLUDED_CHANNELS.value = emptySet()
-        FeedChannelSet.invalidate()
+        if (excluded) config.excludeAll(channels.map { -it.id }) else config.clearExcluded()
+        FeedChannelSet.invalidate(currentAccount)
         listView?.adapter?.update(true)
     }
 
-    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+    private fun selectFeedMode(custom: Boolean) {
+        if (FeedHelper.isCustomFeed() == custom) return
+        InuConfig.USE_TELEGRAM_FEED.value = !custom
+        updateOverflowVisibility()
+        if (custom) reloadChannels()
+        FeedHelper.refreshUnreadCounter(currentAccount)
+        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, 0)
+        softRebuild()
+        listView?.adapter?.update(true)
+    }
+
+    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter?) {
         val config = FeedConfig.getInstance(currentAccount)
         val q = query
         val noQuery = q.isNullOrEmpty()
+        val isCustom = FeedHelper.isCustomFeed()
         if (noQuery) {
-            items.add(
-                UItem.asRippleCheck(TOGGLE_FEED_ENABLED, LocaleController.getString(R.string.Enable))
-                    .setChecked(FeedHelper.isEnabled())
-            )
+            items.add(UItem.asRippleCheck(TOGGLE_FEED_ENABLED, LocaleController.getString(R.string.Enable)).setChecked(FeedHelper.isEnabled()))
             items.add(UItem.asShadow(null))
-            if (!FeedHelper.isEnabled()) {
-                return
-            }
-            items.add(mkTwoLineCheckItem(
-                TOGGLE_TELEGRAM_FEED, R.string.InuUseTelegramFeed, R.string.InuUseTelegramFeedInfo,
-                InuConfig.USE_TELEGRAM_FEED.value,
-            ))
-            if (InuConfig.USE_TELEGRAM_FEED.value) {
-                return
-            }
+            if (!FeedHelper.isEnabled()) return
+            items.add(UItem.asHeader(LocaleController.getString(R.string.InuFeedMode)))
+            items.add(
+                UItem.asRadio(MODE_TELEGRAM_NEWS, LocaleController.getString(R.string.InuFeedModeTelegramNews))
+                    .setChecked(!isCustom)
+            )
+            items.add(
+                UItem.asRadio(MODE_CUSTOM_FEED, SettingsBadge.title(LocaleController.getString(R.string.InuFeedModeCustom), slug = "feed-mode"))
+                    .setChecked(isCustom)
+            )
+            items.add(UItem.asShadow(LocaleController.getString(R.string.InuFeedModeInfo)))
+            if (!isCustom) return
+
             items.add(mkTwoLineCheckItem(TOGGLE_WIDE_POSTS, R.string.InuFeedWidePosts, R.string.InuFeedWidePostsInfo, InuConfig.FEED_WIDE_POSTS.value))
             items.add(UItem.asCheck(TOGGLE_UNREAD_COUNTER, LocaleController.getString(R.string.InuFeedUnreadCounter)).setChecked(InuConfig.FEED_UNREAD_COUNTER.value))
             items.add(UItem.asCheck(TOGGLE_INCLUDE_ARCHIVED, LocaleController.getString(R.string.InuFeedIncludeArchived)).setChecked(InuConfig.FEED_INCLUDE_ARCHIVED.value))
@@ -146,17 +153,19 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
             items.add(mkTwoLineCheckItem(TOGGLE_MARK_READ_ON_SCROLL, R.string.InuFeedMarkReadOnScroll, R.string.InuFeedMarkReadOnScrollInfo, InuConfig.FEED_MARK_READ_ON_SCROLL.value))
             items.add(UItem.asShadow(null))
             items.add(UItem.asHeader(LocaleController.getString(R.string.InuFeedCategories)))
-            adapter.reorderSectionStart()
+            adapter?.reorderSectionStart()
             for ((index, category) in config.categories.categories.withIndex()) {
-                val item = UItem.asButton(CATEGORY_BASE + index, R.drawable.msg_folders, category.title,
-                    if (category.hidden) LocaleController.getString(R.string.InuFeedCategoryHidden) else "")
+                val item = UItem.asButton(
+                    CATEGORY_BASE + index, R.drawable.msg_folders, category.title,
+                    if (category.hidden) LocaleController.getString(R.string.InuFeedCategoryHidden) else ""
+                )
                 item.`object` = category
                 items.add(item)
             }
-            adapter.reorderSectionEnd()
+            adapter?.reorderSectionEnd()
             items.add(UItem.asButton(CREATE_CATEGORY, R.drawable.msg_add, LocaleController.getString(R.string.InuFeedCategoryCreate)))
             items.add(UItem.asShadow(LocaleController.getString(R.string.InuFeedCategoriesInfo)))
-        } else if (!FeedHelper.isEnabled() || InuConfig.USE_TELEGRAM_FEED.value) {
+        } else if (!isCustom) {
             return
         }
 
@@ -191,45 +200,38 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
         }
         val chat = item.`object` as? TLRPC.Chat
         when {
+            item.id == TOGGLE_WIDE_POSTS -> {
+                InuConfig.FEED_WIDE_POSTS.value = !InuConfig.FEED_WIDE_POSTS.value
+                desu.inugram.helpers.chat.WidePostLayout.invalidate()
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface)
+            }
+            item.id == TOGGLE_FEED_ENABLED -> {
+                FeedHelper.setEnabled(!FeedHelper.isEnabled())
+                updateOverflowVisibility()
+                if (FeedHelper.isCustomFeed()) reloadChannels()
+                FeedHelper.refreshUnreadCounter(currentAccount)
+                softRebuild()
+                listView?.adapter?.update(true)
+            }
+            item.id == MODE_TELEGRAM_NEWS -> selectFeedMode(false)
+            item.id == MODE_CUSTOM_FEED -> selectFeedMode(true)
             item.id == CREATE_CATEGORY -> showInputDialog(this, LocaleController.getString(R.string.InuFeedCategoryName)) { title ->
                 if (title.isBlank()) return@showInputDialog false
                 val created = FeedConfig.getInstance(currentAccount).categories.create(title)
                 presentFragment(FeedCategoryEditActivity(created.id))
                 true
             }
-            item.id == TOGGLE_TELEGRAM_FEED -> {
-                InuConfig.USE_TELEGRAM_FEED.value = !InuConfig.USE_TELEGRAM_FEED.value
-                updateOverflowVisibility()
-                listView?.adapter?.update(true)
-                showRestartBulletin()
-            }
-            item.id == TOGGLE_WIDE_POSTS -> {
-                InuConfig.FEED_WIDE_POSTS.value = !InuConfig.FEED_WIDE_POSTS.value
-                WidePostLayout.invalidate()
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface)
-            }
             item.id == TOGGLE_UNREAD_COUNTER -> {
                 InuConfig.FEED_UNREAD_COUNTER.value = !InuConfig.FEED_UNREAD_COUNTER.value
+                FeedHelper.refreshUnreadCounter(currentAccount)
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, 0)
-            }
-            item.id == TOGGLE_FEED_ENABLED -> {
-                val new = !FeedHelper.isEnabled()
-                FeedHelper.setEnabled(new)
-                updateOverflowVisibility()
-                (view as? TextCheckCell)?.apply {
-                    setChecked(new)
-                    setBackgroundColorAnimated(
-                        new,
-                        Theme.getColor(if (new) Theme.key_windowBackgroundChecked else Theme.key_windowBackgroundUnchecked),
-                    )
-                }
                 listView?.adapter?.update(true)
-                showRestartBulletin()
             }
             item.id == TOGGLE_INCLUDE_ARCHIVED -> {
                 InuConfig.FEED_INCLUDE_ARCHIVED.value = !InuConfig.FEED_INCLUDE_ARCHIVED.value
-                FeedChannelSet.invalidate()
+                FeedChannelSet.invalidate(currentAccount)
                 reloadChannels()
+                listView?.adapter?.update(true)
             }
             item.id == TOGGLE_NEWEST_ON_TOP -> {
                 InuConfig.FEED_NEWEST_ON_TOP.value = !InuConfig.FEED_NEWEST_ON_TOP.value
@@ -252,17 +254,18 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
 
     companion object {
         private const val CATEGORY_BASE = 200_000
-        private val CREATE_CATEGORY = InuUtils.generateId()
-        private val TOGGLE_WIDE_POSTS = InuUtils.generateId()
-        private val TOGGLE_UNREAD_COUNTER = InuUtils.generateId()
         private const val CHANNEL_BASE = 100_000
         private const val MENU_SEARCH = 0
         private const val MENU_SELECT_ALL = 1
         private const val MENU_DESELECT_ALL = 2
         private const val MENU_OTHER = 3
 
-        private val TOGGLE_TELEGRAM_FEED = InuUtils.generateId()
         private val TOGGLE_FEED_ENABLED = InuUtils.generateId()
+        private val TOGGLE_WIDE_POSTS = InuUtils.generateId()
+        private val MODE_TELEGRAM_NEWS = InuUtils.generateId()
+        private val MODE_CUSTOM_FEED = InuUtils.generateId()
+        private val CREATE_CATEGORY = InuUtils.generateId()
+        private val TOGGLE_UNREAD_COUNTER = InuUtils.generateId()
         private val TOGGLE_INCLUDE_ARCHIVED = InuUtils.generateId()
         private val TOGGLE_NEWEST_ON_TOP = InuUtils.generateId()
         private val TOGGLE_MARK_READ_ON_SCROLL = InuUtils.generateId()
@@ -271,14 +274,15 @@ class FeedExcludedChannelsSettingsActivity : SettingsPageActivity(), Notificatio
         val PAGE = SearchRegistry.Page(
             slug = "feed-channels",
             titleRes = R.string.InuFeed,
-            iconRes = R.drawable.msg_channel,
+            iconRes = R.drawable.inu_news_outline,
             factory = ::FeedExcludedChannelsSettingsActivity,
+            autoCollect = false,
             entries = listOf(
-                SearchRegistry.Entry("use-telegram-feed", R.string.InuUseTelegramFeed, TOGGLE_TELEGRAM_FEED),
+                SearchRegistry.Entry("feed-toggle", R.string.InuFeed, TOGGLE_FEED_ENABLED),
                 SearchRegistry.Entry("feed-wide-posts", R.string.InuFeedWidePosts, TOGGLE_WIDE_POSTS),
+                SearchRegistry.Entry("feed-mode", R.string.InuFeedMode, MODE_CUSTOM_FEED, aliases = listOf("use-telegram-feed")),
                 SearchRegistry.Entry("feed-unread-counter", R.string.InuFeedUnreadCounter, TOGGLE_UNREAD_COUNTER),
                 SearchRegistry.Entry("feed-categories", R.string.InuFeedCategories, CREATE_CATEGORY),
-                SearchRegistry.Entry("feed-toggle", R.string.InuFeed, TOGGLE_FEED_ENABLED),
                 SearchRegistry.Entry("feed-include-archived", R.string.InuFeedIncludeArchived, TOGGLE_INCLUDE_ARCHIVED),
                 SearchRegistry.Entry("feed-newest-on-top", R.string.InuFeedNewestOnTop, TOGGLE_NEWEST_ON_TOP),
                 SearchRegistry.Entry("feed-mark-read-on-scroll", R.string.InuFeedMarkReadOnScroll, TOGGLE_MARK_READ_ON_SCROLL),

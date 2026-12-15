@@ -29,6 +29,11 @@ object InuConfig {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         FontConfig.register() // entiny: ensure config items register before load
         ReleaseDefaultsFreeze.applyIfNeeded(context, prefs)
+        if (!prefs.contains(HIDE_DIALOGS_MENU.key) && (prefs.contains("drawer_keep_options_menu") || prefs.contains(NAVIGATION_DRAWER.key))) {
+            val old = prefs.all
+            val hidden = old[NAVIGATION_DRAWER.key] == true && old["drawer_keep_options_menu"] != true
+            prefs.edit { putBoolean(HIDE_DIALOGS_MENU.key, hidden).remove("drawer_keep_options_menu") }
+        }
         ConfigSanitizer.loadAll(prefs, _items)
         desu.inugram.helpers.vibration.HapticFeedbackConstants.sync()
     }
@@ -197,6 +202,9 @@ object InuConfig {
     val DISABLE_OVERSCROLL_STORY = BoolItem("disable_overscroll_story", false)
 
     @JvmField
+    val POLL_PREVIEW = BoolItem("poll_preview", false)
+
+    @JvmField
     val SHOW_SECONDS = BoolItem("show_seconds", false)
 
     @JvmField
@@ -315,6 +323,9 @@ object InuConfig {
     @JvmField
     val BLOCKED_MESSAGES_HIDE_REPLIES = BoolItem("blocked_messages_hide_replies", false)
 
+    @JvmField
+    val SHADOW_BAN = BoolItem("shadow_ban", false)
+
     class AttachCameraModeItem : IntItem("attach_camera_mode", INSTANT) {
         companion object {
             const val INSTANT = 0
@@ -400,6 +411,9 @@ object InuConfig {
     val PROXY_LIST_MENU = BoolItem("proxy_list_menu", false)
 
     @JvmField
+    val PROXY_SORT_BY_DATE = BoolItem("proxy_sort_by_date", false)
+
+    @JvmField
     val PROXY_CONNECT_CHOICE = BoolItem("proxy_connect_choice", false)
 
     @JvmField
@@ -454,7 +468,10 @@ object InuConfig {
     val DRAWER_BACK_GESTURE = BoolItem("drawer_back_gesture", false)
 
     @JvmField
-    val DRAWER_KEEP_OPTIONS_MENU = BoolItem("drawer_keep_options_menu", false)
+    val BOTTOM_TABS_SHOW_TITLES = BoolItem("bottom_tabs_show_titles", true)
+
+    @JvmField
+    val HIDE_DIALOGS_MENU = BoolItem("hide_dialogs_menu", false)
 
     @JvmField
     val DRAWER_BOTTOM_ACCOUNTS = BoolItem("drawer_bottom_accounts", false)
@@ -491,8 +508,6 @@ object InuConfig {
     @JvmField
     val BOTTOM_TABS_ORDER = MainTabsMenuConfig("bottom_tabs_order")
 
-    @JvmField
-    val BOTTOM_TABS_SHOW_TITLES = BoolItem("bottom_tabs_show_titles", true)
     @JvmField val BOTTOM_TABS_HIDE_TOP_SEARCH = BoolItem("bottom_tabs_hide_top_search", false)
     @JvmField val BOTTOM_TABS_SEARCH_SEPARATE = BoolItem("bottom_tabs_search_separate", false)
     @JvmField val BOTTOM_TABS_HIDE_ON_SCROLL = BoolItem("bottom_tabs_hide_on_scroll", false)
@@ -588,6 +603,9 @@ object InuConfig {
 
     @JvmField
     val HIDE_BOTTOM_BAR_JOINED = BoolItem("hide_bottom_bar_joined", false)
+
+    @JvmField
+    val CLASSIC_CHANNEL_BUTTON = BoolItem("classic_channel_button", false)
 
     @JvmField
     val HIDE_BOTTOM_BAR_NON_JOINED = BoolItem("hide_bottom_bar_non_joined", false)
@@ -882,6 +900,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val FOLDERS_INFINITE_SWIPE = BoolItem("folders_infinite_swipe", false)
 
     @JvmField
+    val FOLDER_GROUPS = BoolItem("folder_groups", false)
+
+    @JvmField
     val TAB_INDICATOR_STROKE = BoolItem("tab_indicator_stroke", false)
 
     @JvmField
@@ -1018,6 +1039,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
 
     @JvmField
     val SHOW_PROFILE_REG_DATE = BoolItem("show_profile_reg_date", true)
+
+    @JvmField
+    val PHONE_COUNTRY = BoolItem("phone_country", false)
 
     // entiny: brings back the accounts list on the settings screen that customizable-settings-rows hid
     @JvmField
@@ -1179,9 +1203,6 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val CHAT_PREVIEW_BUTTONS = BoolItem("chat_preview_buttons", false)
 
     @JvmField
-    val CHAT_PREVIEW_SHEET = BoolItem("chat_preview_sheet", false)
-
-    @JvmField
     val VOICE_SKIP_IN_SESSION = BoolItem("voice_skip_in_session", false)
 
     @JvmField
@@ -1266,6 +1287,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val SHOW_MEDIA_SIZE = BoolItem("show_media_size", false)
 
     @JvmField
+    val FORWARD_PRO_EDITOR_MAX_LINES = IntItem("forward_pro_editor_max_lines", 10)
+
+    @JvmField
     val FORWARD_PRO = BoolItem("forward_pro", false)
 
     // Forward Pro quick toggles remembered between forwards
@@ -1327,10 +1351,7 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val DIALOGS_MENU_ITEMS = DialogsMenuConfig("dialogs_menu_items")
 
     @JvmField
-    val HIDE_PROFILE_MENU_SEND_GIFT = BoolItem("hide_profile_menu_send_gift", false)
-
-    @JvmField
-    val HIDE_PROFILE_MENU_ARCHIVED_STORIES = BoolItem("hide_profile_menu_archived_stories", false)
+    val HIDDEN_MENU_ITEMS = StringSetItem("hidden_menu_actions")
 
     class ForwardLongTapItem : IntItem("forward_long_tap_action", OFF) {
         companion object {
@@ -1366,6 +1387,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
 
     @JvmField
     val ANIMATION_SPEED = FloatItem("animation_speed", 1.0f)
+
+    @JvmField
+    val SPRING_ANIMATIONS = BoolItem("spring_animations", false)
 
     @JvmField
     val DIALOG_AVATAR_OPENS_PROFILE = BoolItem("dialog_avatar_opens_profile", false)
@@ -1483,7 +1507,7 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val ARCHIVE_SCOPE_MIGRATED = BoolItem("archive_scope_migrated", false)
 
     @JvmField
-    val ARCHIVE_MEDIA_QUOTA_GB = IntItem("archive_media_quota_gb", 0)
+    val ARCHIVE_MEDIA_QUOTA_GB = IntItem("archive_media_quota_gb", desu.inugram.helpers.archive.ArchiveQuota.PAUSE)
 
     @JvmField
     val ARCHIVE_MEDIA_SPACE_OFFER_SHOWN = BoolItem("archive_media_space_offer_shown", false, exportable = false)
@@ -1516,6 +1540,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     @JvmField
     val SHOW_EDIT_HISTORY_DIFF = BoolItem("show_edit_history_diff", true)
 
+
+    @JvmField
+    val SAVE_LAST_SEEN = BoolItem("save_confirmed_last_seen", false)
 
     @JvmField
     val SAVE_USER_INFO = BoolItem("save_user_info", false)
@@ -1774,6 +1801,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val FASTER_DOWNLOADS = BoolItem("faster_downloads", true)
 
     @JvmField
+    val CLEAN_MEDIA_METADATA = BoolItem("clean_media_metadata", false)
+
+    @JvmField
     val ALWAYS_SEND_VIDEOS_HD = BoolItem("always_send_videos_hd", false)
 
     @JvmField
@@ -1895,6 +1925,9 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val GHOST_HIDE_APP_BAR_ICON = BoolItem("ghost_hide_app_bar_icon", false)
 
     @JvmField
+    val GHOST_HIDE_DIALOG_LIST_ICON = BoolItem("ghost_hide_dialog_list_icon", false)
+
+    @JvmField
     val GHOST_MODE_LAUNCHER_SHORTCUT = BoolItem("ghost_mode_launcher_shortcut", false)
 
     // entiny: per-chat overrides as "dialogId:read:typing[:live]" (0 default, 1 always, 2 never)
@@ -1934,7 +1967,6 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     @JvmField
     val OPEN_BY_USER_ID = BoolItem("open_by_user_id", true)
 
-    @JvmField
     val SELECTION_TOP_NO_QUOTE = BoolItem("selection_top_no_quote", false)
 
     @JvmField
@@ -1943,7 +1975,6 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     @JvmField
     val ENABLE_LOCAL_SPEECH_TO_TEXT = BoolItem("enable_local_speech_to_text", false)
 
-    // entiny: Pill Stack, ported from exteraGram/exteraless -- see src/kotlin/helpers/pillstack/.
 
 
     @JvmField

@@ -42,7 +42,7 @@ class DrawerSettingsActivity : SettingsPageActivity() {
                     TOGGLE_DRAWER_KEEP_OPTIONS_MENU,
                     R.string.InuDrawerKeepOptionsMenu,
                     R.string.InuDrawerKeepOptionsMenuInfo,
-                    InuConfig.DRAWER_KEEP_OPTIONS_MENU.value,
+                    !InuConfig.HIDE_DIALOGS_MENU.value,
                 )
             )
             items.add(
@@ -82,7 +82,7 @@ class DrawerSettingsActivity : SettingsPageActivity() {
             }
 
             TOGGLE_DRAWER_KEEP_OPTIONS_MENU -> {
-                val new = InuConfig.DRAWER_KEEP_OPTIONS_MENU.toggle()
+                val new = !InuConfig.HIDE_DIALOGS_MENU.toggle()
                 (view as? NotificationsCheckCell)?.isChecked = new
                 showRestartBulletin()
             }

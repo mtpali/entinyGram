@@ -18,11 +18,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import desu.inugram.InuConfig
 import desu.inugram.helpers.InuUtils
+import desu.inugram.helpers.menu.MenuItemVisibilityEntry
+import desu.inugram.helpers.menu.MenuItemVisibilityHelper
 import desu.inugram.helpers.menu.MenuOrderConfig
 import desu.inugram.helpers.menu.MenuOrderEntry
 import desu.inugram.helpers.menu.MenuOrderItem
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.BuildConfig
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.Theme
@@ -36,6 +37,8 @@ import org.telegram.ui.Components.UniversalAdapter
 abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
     protected var entries = config.value.toMutableList()
     protected val rows = HashMap<I, MenuOrderRow>()
+    private val discoveredRows = HashMap<String, MenuOrderRow>()
+    private val discoveredIds = HashMap<String, Int>()
     private val reorderHandlers = HashMap<Int, (List<UItem>) -> Unit>()
 
     protected abstract val config: MenuOrderConfig<I>
@@ -55,7 +58,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         val onClick: (MenuOrderRow) -> Unit,
     )
 
-    protected fun isAvailable(item: I): Boolean = item.isFeatureOn
+    protected fun isAvailable(item: I): Boolean = item.isFeatureOn && item.key != "actions"
 
     protected open fun isToggleable(item: I): Boolean = true
 
@@ -69,10 +72,24 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
     protected open fun onRowToggle(entry: MenuOrderEntry<I>, row: MenuOrderRow?) {
         val idx = entries.indexOfFirst { it.item == entry.item }
         if (idx < 0) return
-        entries[idx] = entries[idx].copy(enabled = !entries[idx].enabled)
-        config.value = entries
-        row?.setChecked(entries[idx].enabled)
+        val enabled = !entries[idx].enabled
+        entries[idx] = entries[idx].copy(enabled = enabled)
+        if (MenuItemVisibilityHelper.isManagedConfig(config.key)) {
+            MenuItemVisibilityHelper.setVisible("${config.key}:${entry.item.key}", enabled)
+        } else {
+            config.value = entries
+        }
+        row?.setChecked(enabled)
         previewCell?.let { refreshPreviewCell(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val latest = config.value
+        if (latest != entries) {
+            entries = latest.toMutableList()
+            listView?.adapter?.update(true)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -86,6 +103,7 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         fillMainSection(items, adapter)
+        fillDiscoveredSection(items)
         fillResetSection(items, adapter)
     }
 
@@ -97,15 +115,31 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         }
         infoText()?.let { items.add(UItem.asShadow(it)) }
         items.add(UItem.asHeader(LocaleController.getString(headerStringRes)))
-        val showActions = false
-        val builtIns = entries.filter {
-            !it.bottom && mainRowVisible(it) && it.item.isFeatureOn && (it.item.key != "actions" || showActions)
-        }
+        val showActions = showsActionRow()
+        val builtIns = entries.filter { visibleMainRow(it, showActions) }
         openReorderSection(adapter, toBottom = false) { applyMainReorder(it) }
         for (entry in builtIns) items.add(buildRow(entry))
         adapter.reorderSectionEnd()
     }
 
+
+    protected fun fillDiscoveredSection(items: ArrayList<UItem>) {
+        if (!MenuItemVisibilityHelper.isManagedConfig(config.key)) return
+        val discovered = MenuItemVisibilityHelper.discoveredFor(config.key)
+        if (discovered.isEmpty()) return
+        val ctx = context ?: return
+        items.add(UItem.asShadow(SHADOW_DISCOVERED, null))
+        items.add(UItem.asHeader(LocaleController.getString(R.string.InuMenuItemsVisibility)))
+        for (entry in discovered) {
+            val row = discoveredRows.getOrPut(entry.key) { MenuOrderRow(ctx, showHandle = false) }
+            row.bind(entry.title, entry.iconRes)
+            row.setChecked(!MenuItemVisibilityHelper.isHidden(entry.key))
+            items.add(UItem.asCustom(row, row.mainHeightDp).also {
+                it.id = discoveredIds.getOrPut(entry.key) { InuUtils.generateId() }
+                it.`object` = entry
+            })
+        }
+    }
 
     protected fun fillResetSection(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asShadow(SHADOW_END, null))
@@ -130,32 +164,38 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         return id
     }
 
-    @Suppress("UNCHECKED_CAST")
-    protected fun applyReorder(items: List<UItem>, toBottom: Boolean) {
-        val byItem = entries.associateBy { it.item }
-        val reordered = items.mapNotNull { byItem[it.`object` as? I] }
-        val visible = entries.filter { it.bottom == toBottom && rowVisible(it) && isAvailable(it.item) }
-        if (reordered.size != visible.size) return
-        val next = reordered.iterator()
-        entries = entries.map { if (it in visible) next.next() else it }.toMutableList()
-        config.value = entries
-        previewCell?.let { refreshPreviewCell(it) }
+    private fun showsActionRow(): Boolean {
+        return false
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun applyMainReorder(items: List<UItem>) {
-        val reordered = items.mapNotNull { it.`object` as? I }
-        val showActions = false
-        val visible = entries.filter {
-            !it.bottom && mainRowVisible(it) && it.item.isFeatureOn && (it.item.key != "actions" || showActions)
+    private fun visibleMainRow(entry: MenuOrderEntry<I>, showActions: Boolean): Boolean =
+        !entry.bottom && mainRowVisible(entry) && entry.item.isFeatureOn && (entry.item.key != "actions" || showActions)
+
+    private inline fun reorderEntries(items: List<UItem>, visible: (MenuOrderEntry<I>) -> Boolean): Boolean {
+        val slots = entries.indices.filter { visible(entries[it]) }
+        val remaining = slots.associateByTo(HashMap<MenuOrderItem, MenuOrderEntry<I>>(slots.size), { entries[it].item }, { entries[it] })
+        val reordered = entries.toMutableList()
+        var next = 0
+        for (row in items) {
+            val item = row.`object` as? MenuOrderItem ?: continue
+            if (next >= slots.size) return false
+            reordered[slots[next++]] = remaining.remove(item) ?: return false
         }
-        if (reordered.size != visible.size) return
-        val byItem = entries.associateBy { it.item }
-        val reorderedEntries = reordered.mapNotNull(byItem::get).iterator()
-        entries = entries.map {
-            if (!it.bottom && it in visible) reorderedEntries.next() else it
-        }.toMutableList()
+        if (next != slots.size) return false
+        entries = reordered
         config.value = entries
+        return true
+    }
+
+    protected fun applyReorder(items: List<UItem>, toBottom: Boolean) {
+        if (reorderEntries(items) { it.bottom == toBottom && rowVisible(it) && isAvailable(it.item) }) {
+            previewCell?.let { refreshPreviewCell(it) }
+        }
+    }
+
+    private fun applyMainReorder(items: List<UItem>) {
+        val showActions = showsActionRow()
+        if (!reorderEntries(items) { visibleMainRow(it, showActions) }) return
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -194,9 +234,19 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         if (item.id == BUTTON_RESET) {
             config.resetToDefault()
+            if (MenuItemVisibilityHelper.isManagedConfig(config.key)) {
+                MenuItemVisibilityHelper.resetDiscovered(config.key)
+            }
             entries = config.default.toMutableList()
             previewCell?.let { refreshPreviewCell(it) }
             listView.adapter.update(true)
+            return
+        }
+        val discovered = item.`object` as? MenuItemVisibilityEntry
+        if (discovered != null) {
+            val visible = MenuItemVisibilityHelper.isHidden(discovered.key)
+            MenuItemVisibilityHelper.setVisible(discovered.key, visible)
+            discoveredRows[discovered.key]?.setChecked(visible)
             return
         }
         val key = item.`object` as? I ?: return
@@ -214,12 +264,13 @@ abstract class MenuOrderActivity<I : MenuOrderItem> : SettingsPageActivity() {
         private val BUTTON_RESET = InuUtils.generateId()
         // entiny: distinct from null-text shadow because DiffUtil aliases identical shadows and crashes animated diff
         private val SHADOW_END = InuUtils.generateId()
+        private val SHADOW_DISCOVERED = InuUtils.generateId()
         private const val ITEM_BASE = 10000
     }
 }
 
 @SuppressLint("ViewConstructor")
-class MenuOrderRow(context: Context, val mainHeightDp: Int = 50) : LinearLayout(context) {
+class MenuOrderRow(context: Context, val mainHeightDp: Int = 50, showHandle: Boolean = true) : LinearLayout(context) {
     private val handle: ImageView
     private val icon: RLottieImageView
     private val text: TextView
@@ -244,15 +295,17 @@ class MenuOrderRow(context: Context, val mainHeightDp: Int = 50) : LinearLayout(
             setImageResource(R.drawable.list_reorder)
             colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_stickers_menu), PorterDuff.Mode.MULTIPLY)
             contentDescription = LocaleController.getString(R.string.FilterReorder)
-            isClickable = true
+            isClickable = showHandle
+            visibility = if (showHandle) View.VISIBLE else View.GONE
         }
         main.addView(handle, LayoutHelper.createFrame(48, 48f, (if (rtl) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL, 4f, 0f, 4f, 0f))
 
+        val iconOffset = if (showHandle) 60f else 20f
         icon = RLottieImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER
             colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.MULTIPLY)
         }
-        main.addView(icon, LayoutHelper.createFrame(24, 24f, (if (rtl) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL, 60f, 0f, 60f, 0f))
+        main.addView(icon, LayoutHelper.createFrame(24, 24f, (if (rtl) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL, iconOffset, 0f, iconOffset, 0f))
 
         val textBlock = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -275,15 +328,17 @@ class MenuOrderRow(context: Context, val mainHeightDp: Int = 50) : LinearLayout(
         }
         textBlock.addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
         textBlock.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+        val textStart = if (showHandle) 96f else 64f
+        val textEnd = if (showHandle) 116f else 76f
         main.addView(
             textBlock,
             LayoutHelper.createFrame(
                 LayoutHelper.MATCH_PARENT,
                 LayoutHelper.WRAP_CONTENT.toFloat(),
                 (if (rtl) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL,
-                if (rtl) 116f else 96f,
+                if (rtl) textEnd else textStart,
                 0f,
-                if (rtl) 96f else 116f,
+                if (rtl) textStart else textEnd,
                 0f
             )
         )
@@ -312,8 +367,14 @@ class MenuOrderRow(context: Context, val mainHeightDp: Int = 50) : LinearLayout(
     }
 
     fun bind(item: MenuOrderItem) {
-        icon.setImageResource(item.iconRes)
-        text.text = item.label
+        bind(item.label, item.iconRes)
+    }
+
+    fun bind(label: CharSequence, iconRes: Int, fallbackIcon: Int = R.drawable.entiny_options_menu) {
+        icon.colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.MULTIPLY)
+        icon.scaleType = ImageView.ScaleType.CENTER
+        icon.setImageResource(if (iconRes != 0) iconRes else fallbackIcon)
+        text.text = label
         subtitle.visibility = View.GONE
     }
 

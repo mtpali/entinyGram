@@ -26,9 +26,7 @@ object FeedChannelAvatarMenu {
         onLeft: Runnable?,
         onRowsDeleted: Consumer<ArrayList<Int>>?,
     ) {
-        if (chatActivity.getParentActivity() == null) {
-            return
-        }
+        if (chatActivity.getParentActivity() == null) return
         AlertsCreator.createClearOrDeleteDialogAlert(chatActivity, false, chat, null, false, true, false, false, MessagesStorage.BooleanCallback { revoke ->
             val dialogId = -chat.id
             if (ChatObject.isNotInChat(chat)) {
@@ -56,9 +54,7 @@ object FeedChannelAvatarMenu {
         onLeft: Runnable?,
         onRowsDeleted: Consumer<ArrayList<Int>>?,
     ) {
-        if (chatActivity == null || cell == null || chat == null) {
-            return
-        }
+        if (chatActivity == null || cell == null || chat == null) return
         val canLeave = !chat.creator && !ChatObject.isNotInChat(chat)
         val isChannel = chat.broadcast
         ItemOptions.makeOptions(chatActivity, cell)
@@ -70,7 +66,7 @@ object FeedChannelAvatarMenu {
             .add(
                 R.drawable.menu_hide_gift,
                 LocaleController.getString(R.string.InuFeedHideChannel),
-                Runnable { chatActivity.hideFeedChannelWithUndo(-chat.id, chat.title) }
+                Runnable { chatActivity.inu_feedHost?.hideChannelWithUndo(-chat.id, chat.title) }
             )
             .addIf(
                 canLeave,

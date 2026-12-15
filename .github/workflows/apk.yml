@@ -2,7 +2,7 @@ name: Build Telegram APKs
 
 on:
   push:
-    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0, vpn963-v13.4.6]
+    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0, vpn963-v13.4.6, vpn963-v13.4.6-release.2]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BASE_BUILD_CODE: 2026121300
+  BASE_BUILD_CODE: 2026121500
 
 jobs:
   configuration:
@@ -169,7 +169,7 @@ jobs:
           set -euo pipefail
           tag="telegram-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
           cat > release-notes.md <<'NOTES'
-          Telegram 13.4.6 personal build, based on entinyGram v13.4.6-release.1.
+          Telegram 13.4.6 personal build, based on entinyGram v13.4.6-release.2.
 
           - Telegram app name, VPN963 settings and NagramXF default icon.
           - Recent Chats, plugin runtime, installation, SDK and market are removed from this fork.
@@ -181,7 +181,8 @@ jobs:
           - Tap the main chat-list title to open proxy settings, including while connecting.
           - Downloads and saved media keep their original filenames when available; duplicate saves get a numbered suffix.
           - The composer remembers the last selected Emoji, GIFs, Stickers or Text tab across app restarts; Text is the initial default.
-          - Forward Pro topic delivery fixes are preserved.
+          - Forward Pro keeps forum topics and adds adjustable editor height.
+          - Updated feed albums, folder groups, proxy tools, media metadata controls and playback fixes.
           - Signed armv7 (armeabi-v7a) and armv8 (arm64-v8a) APKs.
           - Recovered entinyGram Firebase client; matching FCM resources retained and verified in both APKs.
 

@@ -59,6 +59,7 @@ class MessageMenuOrderActivity : MenuOrderActivity<MessageMenuConfig.Item>() {
             adapter.reorderSectionEnd()
         }
 
+        fillDiscoveredSection(items)
         items.add(UItem.asShadow(null))
         fillResetSection(items, adapter)
     }

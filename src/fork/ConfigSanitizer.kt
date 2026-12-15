@@ -5,6 +5,7 @@ import android.util.Log
 
 object ConfigSanitizer {
     private val stateKeys = setOf(
+        "menu_visibility_catalog",
         "profile_settings_discovered",
         "poll_last_multiple",
         "poll_last_open_answers",
@@ -13,6 +14,7 @@ object ConfigSanitizer {
 
     private val stateKeyPrefixes = listOf(
         "blocked_messages_extra:",
+        "feed_excluded_channels:",
         "forum_display:",
         "last_folder_",
         "remove_theme:",

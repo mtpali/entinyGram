@@ -1,6 +1,6 @@
 # Telegram personal fork
 
-Based on [entinyGram/android v13.4.6-release.1](https://github.com/entinyGram/android/releases/tag/v13.4.6-release.1), commit `71ffa461e316808ba125b28a6c73dd7b31307045`. Telegram Android is pinned by `upstream-commit`.
+Based on [entinyGram/android v13.4.6-release.2](https://github.com/entinyGram/android/releases/tag/v13.4.6-release.2), commit `c402281edf7d5c59329e2190fee13c56d9e9ee97`. Telegram Android is pinned by `upstream-commit`.
 
 The app is named **Telegram**. Its default black-and-white launcher icon comes from [mtpali/NagramXF](https://github.com/mtpali/NagramXF), commit `3c9bd86df5200008b00b998b51d262f7c6b8a64d`. The blue stock Telegram icon remains selectable. The old entinyGram launcher and notification icons are removed. Source attribution and the original icon project's license are in `src/res/launcher/nagramxf/`.
 
@@ -8,11 +8,17 @@ The app is named **Telegram**. Its default black-and-white launcher icon comes f
 
 ## Version 13.4.6
 
-The migration starts from personal head `ebdb0297be4f0bc85e523564edf45b7efa4792e2`. Fork source now lives in `src/fork` and `src/fork-app`. The native Telegram pin is `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7`.
+The migration starts from personal head `fa3691bb3121de108adc4d760072278b2eb5d1d6`. Fork source now lives in `src/fork` and `src/fork-app`. The native Telegram pin is `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7`.
 
 The plugin engine, JavaScript SDK, installation UI, market, permissions, translation/map bridges and native runtime are excluded from this fork. Setup always produces the pluginless build. The prepared-text storage keys, per-account download migration, Forward Pro topics, proxy title shortcut, package ID, Firebase client and APK signing identity are retained. Material Design controls, Pill Stack and Paranoia Mode stay removed.
 
 Recent Chats is removed, including history writes, drawer and chat menu entries, sidebar, and cache controls. Bookmarks retain their own filters. The app plugin runtime, provider, SDK and market are excluded. The build replays the exported Git stack from patches.toml with Bun.
+
+## Release 2 integration
+
+Branch `vpn963-v13.4.6-release.2` starts from build 38. The native Telegram pin is unchanged. The new feed host replaces the previous feed integration and album fix. Existing feed preferences, the wide post setting, and the per-account prepared texts are retained. Each account initially uses the previous excluded-channel list until it saves its own selection. The custom Forward Pro implementation retains forum topic routing.
+
+The fork keeps its Bun setup and two-ABI release workflow. The upstream external engine downloads, plugin runtime, SDK, Recent Chats history and layout picker remain excluded. The retired table name appears only in the database cleanup list.
 
 ## Build and downloads
 
@@ -23,7 +29,7 @@ The **Build Telegram APKs** workflow builds two signed APKs:
 | `Telegram-13.4.6-armv7.apk` | `armeabi-v7a` | 32-bit ARM |
 | `Telegram-13.4.6-armv8.apk` | `arm64-v8a` | 64-bit ARM |
 
-Both require Android 8.0 or newer. Pushes to `main` and the development branch run the workflow; it can also be run manually. Successful builds are published as GitHub preview releases, with SHA-256 checksums and per-ABI build metadata. Version codes start at `2026121300` plus the workflow run number.
+Both require Android 8.0 or newer. Pushes to `main` and the development branch run the workflow; it can also be run manually. Successful builds are published as GitHub preview releases, with SHA-256 checksums and per-ABI build metadata. Version codes start at `2026121500` plus the workflow run number.
 
 The package ID remains `ua.entaytion.entinygram`, so account/data identity is retained. APKs are signed with the development keystore already provided in the Telegram source. For long-term public distribution, configure a private signing key and keep it consistent across builds. Android will accept an update only when its signing certificate matches the installed app.
 

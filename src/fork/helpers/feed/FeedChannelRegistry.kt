@@ -1,5 +1,6 @@
 package desu.inugram.helpers.feed
 
+import android.os.Looper
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.DialogObject
 import org.telegram.messenger.MessagesController
@@ -18,6 +19,7 @@ class FeedChannelRegistry private constructor(
     private val listeners = ArrayList<Listener>()
     private var built = false
     private var rebuildScheduled = false
+    private var subscribed = false
 
     private val rebuildRunnable = Runnable {
         rebuildScheduled = false
@@ -25,15 +27,21 @@ class FeedChannelRegistry private constructor(
     }
 
     init {
-        AndroidUtilities.runOnUIThread {
-            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.dialogsNeedReload)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            subscribe()
+        } else {
+            AndroidUtilities.runOnUIThread { subscribe() }
         }
     }
 
+    private fun subscribe() {
+        if (subscribed) return
+        subscribed = true
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.dialogsNeedReload)
+    }
+
     private fun ensureBuilt() {
-        if (built) {
-            return
-        }
+        if (built) return
         built = true
         rebuild(false)
     }
@@ -44,9 +52,7 @@ class FeedChannelRegistry private constructor(
         val current = HashSet<Long>()
         for (index in 0 until dialogs.size()) {
             val dialog = dialogs.valueAt(index)
-            if (dialog == null || !DialogObject.isChatDialog(dialog.id)) {
-                continue
-            }
+            if (dialog == null || !DialogObject.isChatDialog(dialog.id)) continue
             if (FeedController.isEligibleChannel(messagesController.getChat(-dialog.id))) {
                 current.add(dialog.id)
             }
@@ -56,29 +62,21 @@ class FeedChannelRegistry private constructor(
         var removed: HashSet<Long>? = null
         for (dialogId in current) {
             if (!channelIds.contains(dialogId)) {
-                if (added == null) {
-                    added = HashSet()
-                }
+                if (added == null) added = HashSet()
                 added.add(dialogId)
             }
         }
         for (dialogId in channelIds) {
             if (!current.contains(dialogId)) {
-                if (removed == null) {
-                    removed = HashSet()
-                }
+                if (removed == null) removed = HashSet()
                 removed.add(dialogId)
             }
         }
-        if (added == null && removed == null) {
-            return
-        }
+        if (added == null && removed == null) return
 
         channelIds.clear()
         channelIds.addAll(current)
-        if (!notify) {
-            return
-        }
+        if (!notify) return
         val addedSet = added ?: HashSet()
         val removedSet = removed ?: HashSet()
         for (index in listeners.size - 1 downTo 0) {
@@ -88,20 +86,29 @@ class FeedChannelRegistry private constructor(
 
     fun addListener(listener: Listener) {
         ensureBuilt()
-        if (listeners.contains(listener)) {
-            return
+        if (!listeners.contains(listener)) listeners.add(listener)
+    }
+
+    fun removeListener(listener: Listener) {
+        listeners.remove(listener)
+    }
+
+    private fun reset() {
+        AndroidUtilities.cancelRunOnUIThread(rebuildRunnable)
+        rebuildScheduled = false
+        built = false
+        channelIds.clear()
+        listeners.clear()
+        if (subscribed) {
+            subscribed = false
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.dialogsNeedReload)
         }
-        listeners.add(listener)
     }
 
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        if (id != NotificationCenter.dialogsNeedReload) {
-            return
-        }
+        if (id != NotificationCenter.dialogsNeedReload) return
         ensureBuilt()
-        if (rebuildScheduled) {
-            return
-        }
+        if (rebuildScheduled) return
         rebuildScheduled = true
         AndroidUtilities.runOnUIThread(rebuildRunnable, REBUILD_DELAY)
     }
@@ -113,11 +120,13 @@ class FeedChannelRegistry private constructor(
         private val locks = Array(UserConfig.MAX_ACCOUNT_COUNT) { Any() }
 
         @JvmStatic
+        fun peekInstance(num: Int): FeedChannelRegistry? =
+            if (num in instances.indices) instances[num] else null
+
+        @JvmStatic
         fun getInstance(num: Int): FeedChannelRegistry {
             var cached = instances[num]
-            if (cached != null) {
-                return cached
-            }
+            if (cached != null) return cached
             synchronized(locks[num]) {
                 cached = instances[num]
                 if (cached == null) {
@@ -126,6 +135,18 @@ class FeedChannelRegistry private constructor(
                 }
             }
             return cached!!
+        }
+
+        internal fun resetSlot(account: Int) {
+            if (account !in instances.indices) return
+            val existing = synchronized(locks[account]) {
+                instances[account].also { instances[account] = null }
+            } ?: return
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                existing.reset()
+            } else {
+                AndroidUtilities.runOnUIThread { existing.reset() }
+            }
         }
     }
 }

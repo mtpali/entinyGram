@@ -780,7 +780,7 @@ object ForwardProHelper {
             } catch (_: Throwable) {}
             hint = LocaleController.getString(if (isMedia) R.string.InuForwardProPlaceholder else R.string.Message)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            maxLines = 10
+            maxLines = InuConfig.FORWARD_PRO_EDITOR_MAX_LINES.value.coerceIn(3, 24)
             minLines = 3
             isSingleLine = false
             gravity = Gravity.LEFT or Gravity.TOP

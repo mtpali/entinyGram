@@ -65,7 +65,20 @@ internal class FeedBackfillCoordinator(
         failed = false
         guid = ConnectionsManager.generateClassGuid()
         val startedGuid = guid
-        val batch = candidates.distinctBy { it[0] }.take(MAX_CHANNELS_PER_ROUND)
+        val messagesController = MessagesController.getInstance(currentAccount)
+        val batch = ArrayList<LongArray>(MAX_CHANNELS_PER_ROUND)
+        val seen = HashSet<Long>()
+        for (candidate in candidates) {
+            val dialogId = candidate[0]
+            if (!seen.add(dialogId)) continue
+            val inputPeer = messagesController.getInputPeer(dialogId)
+            if (inputPeer == null || inputPeer is TLRPC.TL_inputPeerEmpty) {
+                exhausted.add(dialogId)
+                continue
+            }
+            batch.add(candidate)
+            if (batch.size >= MAX_CHANNELS_PER_ROUND) break
+        }
         pending.addAll(batch.map { it[0] })
         if (pending.isEmpty()) {
             finishRound(true)
@@ -74,11 +87,10 @@ internal class FeedBackfillCoordinator(
         timeout = Runnable {
             if (guid == startedGuid) finishRound(false)
         }.also { AndroidUtilities.runOnUIThread(it, ROUND_TIMEOUT_MS) }
-        val messagesController = MessagesController.getInstance(currentAccount)
         for (candidate in batch) {
             messagesController.loadMessages(
                 candidate[0], 0L, false, MESSAGES_PER_CHANNEL, candidate[1].toInt(), 0, false, 0,
-                startedGuid, 0, 0, 0, 0L, 0, loadIndex++, false
+                startedGuid, 0, 0, 0, 0L, 0, loadIndex++, false,
             )
         }
     }

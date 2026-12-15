@@ -148,6 +148,8 @@ object Schemas {
             )
         }
         section(R.string.InuMessageInput) {
+            toggle(InuConfig.POLL_PREVIEW, R.string.InuPollPreview)
+            toggle(InuConfig.CLASSIC_CHANNEL_BUTTON, R.string.InuClassicChannelButton, R.string.InuClassicChannelButtonInfo)
             custom(
                 "formatting-popup", R.string.InuFormattingPopup,
                 build = { page, id ->
@@ -310,6 +312,7 @@ object Schemas {
                     LocaleController.getString(R.string.InuConfirmBeforeSending),
                     listOf(
                         ExpandableBoolGroup.Option(R.string.InuConfirmSendSticker, InuConfig.CONFIRM_SEND_STICKER),
+                        ExpandableBoolGroup.Option(R.string.InuConfirmSendVoice, InuConfig.CONFIRM_SEND_VOICE),
                         ExpandableBoolGroup.Option(R.string.InuConfirmSendGif, InuConfig.CONFIRM_SEND_GIF),
                     ),
                     sectionId = id,
@@ -343,32 +346,42 @@ object Schemas {
                 visible = { !InuConfig.SHOW_SPOILERS_DIRECTLY.value },
             )
         }
+        section(R.string.InuShadowBanSection) {
+            toggle(
+                InuConfig.SHADOW_BAN, R.string.InuShadowBan, R.string.InuShadowBanInfo,
+                onChange = { page, _ ->
+                    BlockedMessagesHelper.notifyChanged(page.currentAccount)
+                    page.refresh()
+                },
+            )
+            custom(
+                "shadow-ban-list", R.string.InuShadowBanList,
+                visible = { BlockedMessagesHelper.isShadowBanEnabled() || BlockedMessagesHelper.isEnabled() },
+                build = { page, id ->
+                    UItem.asButton(
+                        id,
+                        R.drawable.entiny_user_x,
+                        LocaleController.getString(R.string.InuShadowBanList),
+                        LocaleController.formatString(R.string.InuBlockedMessagesExtraCount, BlockedMessagesHelper.getExtraHidden(page.currentAccount).size),
+                    )
+                },
+                click = { page, _ -> page.presentFragment(HiddenSendersSettingsActivity()) },
+            )
+        }
         section(R.string.InuBlockedMessagesSection) {
             choice(
                 InuConfig.BLOCKED_MESSAGES_MODE, R.string.InuBlockedMessagesMode,
                 listOf(R.string.InuBlockedMessagesModeOff, R.string.InuBlockedMessagesModeSpoiler, R.string.InuBlockedMessagesModeHide),
                 onChange = { page -> page.refresh() },
             )
-            custom(
-                "blocked-messages-extra", R.string.InuBlockedMessagesExtra,
-                visible = { BlockedMessagesHelper.isEnabled() },
-                build = { page, id ->
-                    UItem.asButton(
-                        id,
-                        R.drawable.entiny_user_x,
-                        LocaleController.getString(R.string.InuBlockedMessagesExtra),
-                        LocaleController.formatString(R.string.InuBlockedMessagesExtraCount, BlockedMessagesHelper.getExtraHidden(page.currentAccount).size),
-                    )
-                },
-                click = { page, _ -> openBlockedExtraPicker(page) },
-            )
             toggle(
                 InuConfig.BLOCKED_MESSAGES_HIDE_REPLIES, R.string.InuBlockedMessagesHideReplies, R.string.InuBlockedMessagesHideRepliesInfo,
-                visible = { BlockedMessagesHelper.isEnabled() },
+                visible = { BlockedMessagesHelper.isEnabled() || BlockedMessagesHelper.isShadowBanEnabled() },
                 onChange = { page, _ -> BlockedMessagesHelper.notifyChanged(page.currentAccount) },
             )
         }
         section(R.string.InuForwardAndReplies) {
+            slider(InuConfig.FORWARD_PRO_EDITOR_MAX_LINES, R.string.InuForwardProEditorMaxLines, 3f, 24f, step = 1f)
             toggle(InuConfig.CHAT_REMEMBER_ALL_REPLIES, R.string.InuChatRememberAllReplies)
             toggle(InuConfig.FORWARD_PRO, R.string.InuForwardPro, R.string.InuForwardProInfo)
         }
@@ -484,6 +497,7 @@ object Schemas {
             toggle(InuConfig.VOICE_ENHANCE, R.string.InuVoiceEnhance, R.string.InuVoiceEnhanceInfo)
         }
         section(R.string.InuMediaSaving) {
+            toggle(InuConfig.CLEAN_MEDIA_METADATA, R.string.InuCleanMediaMetadata, R.string.InuCleanMediaMetadataInfo)
             toggle(InuConfig.SAVE_SELECTED_FILES, R.string.InuSaveSelectedFiles, R.string.InuSaveSelectedFilesInfo)
             toggle(InuConfig.DISABLE_QUICK_SHARE, R.string.InuDisableQuickShare, R.string.InuDisableQuickShareInfo)
         }
@@ -497,6 +511,7 @@ object Schemas {
 
     val PROFILE = schema("profile-accounts", R.string.InuProfileAndAccounts, R.drawable.entiny_profile_accounts) {
         section(R.string.InuUserProfile) {
+            toggle(InuConfig.PHONE_COUNTRY, R.string.InuPhoneCountry)
             toggle(InuConfig.PROFILE_PHOTO_GRADIENT_FADE, R.string.InuProfilePhotoGradientFade)
             toggle(InuConfig.REDUCE_PROFILE_MOTION, R.string.InuReduceProfileMotion)
             toggle(InuConfig.DISABLE_PROFILE_SCROLL_SNAP, R.string.InuDisableProfileScrollSnap)
@@ -605,7 +620,8 @@ object Schemas {
                     }
                 },
             )
-            toggle(InuConfig.ALLOW_SCREENSHOTS, R.string.InuDisableFlagSecure, R.string.InuDisableFlagSecureInfo, onChange = { page, _ -> page.rebuildSoft() })
+            toggle(InuConfig.ALLOW_SCREENSHOTS, R.string.InuDisableFlagSecure, R.string.InuDisableFlagSecureInfo, onChange = { page, _ -> page.parentActivity?.window?.let { org.telegram.messenger.FlagSecureReason.inu_update(it) }
+                page.rebuildSoft() })
             toggle(InuConfig.SUPPRESS_SCREENSHOT_NOTIFICATION, R.string.InuSuppressScreenshotNotification, R.string.InuSuppressScreenshotNotificationInfo, visible = { InuConfig.ALLOW_SCREENSHOTS.value })
             toggle(InuConfig.BYPASS_GIF_RESTRICTIONS, R.string.InuBypassGifRestrictions, R.string.InuBypassGifRestrictionsInfo)
         }
@@ -632,6 +648,15 @@ object Schemas {
 
     val DIALOGS = schema("dialogs", R.string.InuChatList, R.drawable.entiny_chat_list) {
         section(R.string.InuFolders) {
+            toggle(
+                InuConfig.FOLDER_GROUPS, R.string.InuFolderGroups, R.string.InuFolderGroupsInfo,
+                onChange = { page, _ -> page.notifyAllAccounts(NotificationCenter.dialogFiltersUpdated) },
+            )
+            link(
+                R.string.InuFolderGroupsManage, R.drawable.settings_folders,
+                visible = { InuConfig.FOLDER_GROUPS.value }, slug = "folder-groups-manage", chevron = true,
+            ) { FolderGroupsActivity() }
+
             custom(
                 "folders-preview", R.string.InuFolders,
                 build = { page, id -> DialogsSettingsHelper.filterPreviewItem(page, id) },
@@ -693,6 +718,7 @@ object Schemas {
             toggle(InuConfig.UNREAD_CHATS_ALPHABETICAL, R.string.InuUnreadChatsAlphabetical, R.string.InuUnreadChatsAlphabeticalInfo, onChange = { _, _ -> UnreadFirstHelper.refresh() })
         }
         section(R.string.InuChatList) {
+            toggle(InuConfig.HIDE_DIALOGS_MENU, R.string.InuHideDialogsMenu, onChange = { page, _ -> page.rebuildSoft() })
             custom(
                 "dialogs-title-text", R.string.InuTitleText,
                 build = { _, id -> UItem.asButton(id, LocaleController.getString(R.string.InuTitleText), DialogsSettingsHelper.titleTextLabel(InuConfig.DIALOGS_TITLE_TEXT.value)) },
@@ -911,11 +937,6 @@ object Schemas {
                 onChange = { page, _ -> page.showRestart() },
             )
             toggle(
-                InuConfig.DRAWER_KEEP_OPTIONS_MENU, R.string.InuDrawerKeepOptionsMenu, R.string.InuDrawerKeepOptionsMenuInfo,
-                visible = { InuConfig.NAVIGATION_DRAWER.value },
-                onChange = { page, _ -> page.showRestart() },
-            )
-            toggle(
                 InuConfig.SHOW_DRAWER_ACCOUNTS, R.string.InuShowDrawerAccounts, R.string.InuShowDrawerAccountsInfo,
                 visible = { InuConfig.NAVIGATION_DRAWER.value },
                 onChange = { _, _ -> DrawerHelper.reloadItems() },
@@ -1009,6 +1030,7 @@ object Schemas {
             )
         }
         section(R.string.InuMotion, R.string.InuAnimationSpeedInfo) {
+            toggle(InuConfig.SPRING_ANIMATIONS, R.string.InuSpringAnimations)
             toggle(InuConfig.DISABLE_SCRIM_BLUR, R.string.InuDisableScrimBlur, R.string.InuDisableScrimBlurInfo, onChange = { page, _ -> page.refresh() })
             slider(
                 InuConfig.SCRIM_BLUR_STRENGTH, R.string.InuScrimBlurStrength, 20f, 150f, 5f,
@@ -1143,7 +1165,16 @@ object Schemas {
         section(R.string.InuProxyTunnelHeader) {
             toggle(
                 InuConfig.ANTICENSOR_WS_TUNNEL, R.string.InuWsTunnel, R.string.InuWsTunnelInfo,
-                onChange = { _, on -> CensorshipHelper.setTunnelEnabled(on) },
+                onChange = { page, on ->
+                    CensorshipHelper.setTunnelEnabled(on)
+                    page.refreshTunnelStatus()
+                },
+            )
+            custom(
+                null, 0, visible = { InuConfig.ANTICENSOR_WS_TUNNEL.value },
+                build = { _, id ->
+                    UItem.asButton(id, LocaleController.getString(R.string.ProxyStatus), CensorshipHelper.tunnelStatus()).setEnabled(false)
+                },
             )
             toggle(
                 InuConfig.LEAK_GUARD, R.string.InuLeakGuard, R.string.InuLeakGuardInfo,
@@ -1245,6 +1276,9 @@ object Schemas {
         section {
             link(R.string.InuRegexFilter, R.drawable.entiny_regex_filter, slug = "regex-filter-open") { RegexFilterSettingsActivity() }
         }
+        section(R.string.InuMenus) {
+            link(R.string.InuMenuItemsVisibility, R.drawable.entiny_options_menu, slug = "menu-items-visibility") { MenuItemVisibilityActivity() }
+        }
         section(R.string.InuAnnoyancesChats) {
             group("hide-bottom-bar", R.string.InuHideBottomBar) { id ->
                 ExpandableBoolGroup(
@@ -1296,7 +1330,6 @@ object Schemas {
                         ExpandableBoolGroup.Option(R.string.InuHideRepostToStory, InuConfig.HIDE_REPOST_TO_STORY),
                         ExpandableBoolGroup.Option(R.string.InuHideProfileStoryButton, InuConfig.HIDE_PROFILE_STORY_BUTTON),
                         ExpandableBoolGroup.Option(R.string.InuHideProfileStoriesTab, InuConfig.HIDE_PROFILE_STORIES_TAB),
-                        ExpandableBoolGroup.Option(R.string.InuHideProfileMenuArchivedStories, InuConfig.HIDE_PROFILE_MENU_ARCHIVED_STORIES),
                     ),
                     sectionId = id,
                 )
@@ -1321,7 +1354,6 @@ object Schemas {
                     listOf(
                         ExpandableBoolGroup.Option(R.string.InuHideProfileGiftsTab, InuConfig.HIDE_PROFILE_GIFTS_TAB),
                         ExpandableBoolGroup.Option(R.string.InuHideProfileGiftButton, InuConfig.HIDE_PROFILE_GIFT_BUTTON),
-                        ExpandableBoolGroup.Option(R.string.InuHideProfileMenuSendGift, InuConfig.HIDE_PROFILE_MENU_SEND_GIFT),
                         ExpandableBoolGroup.Option(R.string.InuHideGiftButtonInput, InuConfig.HIDE_GIFT_BUTTON_INPUT),
                         ExpandableBoolGroup.Option(R.string.InuHideGiftCardsInChat, InuConfig.HIDE_GIFT_CARDS_IN_CHAT),
                         ExpandableBoolGroup.Option(R.string.InuHideGiftAuctionsHint, InuConfig.HIDE_GIFT_AUCTIONS_HINT),

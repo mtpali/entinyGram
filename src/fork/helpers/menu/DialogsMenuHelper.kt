@@ -10,17 +10,28 @@ object DialogsMenuHelper {
     }
 
     @JvmStatic
+    fun useNewsChannelButton(): Boolean {
+        if (InuConfig.CLASSIC_CHANNEL_BUTTON.value) return false
+        if (!MainTabsHelper.isHidden && MainTabsMenuConfig.Item.FEED in MainTabsHelper.enabledOrder()) return true
+        val drawer = InuConfig.NAVIGATION_DRAWER.value
+        if (drawer && InuConfig.DRAWER_MENU_ITEMS.value.any { it.enabled && it.item == DrawerMenuConfig.Item.NEWS }) return true
+        return !InuConfig.HIDE_DIALOGS_MENU.value &&
+            InuConfig.DIALOGS_MENU_ITEMS.value.any { it.enabled && it.item == DialogsMenuConfig.Item.FEED }
+    }
+
+    fun isAvailable(item: DialogsMenuConfig.Item, walletAvailable: Boolean, proxyVisible: Boolean): Boolean {
+        if (!item.isFeatureOn) return false
+        return when (item) {
+            DialogsMenuConfig.Item.WALLET -> walletAvailable
+            DialogsMenuConfig.Item.PROXY -> proxyVisible
+            else -> true
+        }
+    }
+
+    @JvmStatic
     fun hasMainItems(walletAvailable: Boolean, proxyVisible: Boolean): Boolean {
-        val tabsHidden = MainTabsHelper.isHidden
-        return DialogsMenuConfig.Item.values().any { item ->
-            isEnabled(item) && when (item) {
-                DialogsMenuConfig.Item.WALLET -> walletAvailable
-                DialogsMenuConfig.Item.PROXY -> proxyVisible
-                DialogsMenuConfig.Item.MY_PROFILE -> tabsHidden
-                DialogsMenuConfig.Item.CONTACTS -> tabsHidden || !MainTabsHelper.isEnabled(MainTabsMenuConfig.Item.CONTACTS.index)
-                DialogsMenuConfig.Item.SETTINGS -> tabsHidden || !MainTabsHelper.isEnabled(MainTabsMenuConfig.Item.SETTINGS.index)
-                else -> true
-            }
+        return InuConfig.DIALOGS_MENU_ITEMS.value.any { entry ->
+            entry.enabled && isAvailable(entry.item, walletAvailable, proxyVisible)
         }
     }
 }

@@ -4,252 +4,190 @@ import org.telegram.messenger.DialogObject
 import org.telegram.messenger.MessagesController
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
-import java.lang.reflect.Field
-import java.lang.reflect.Modifier
-import java.util.concurrent.ConcurrentHashMap
+import org.telegram.tgnet.tl.TL_stars
 
 object FeedRequestNormalizer {
 
-    private const val TL_PACKAGE_PREFIX = "org.telegram.tgnet."
-
-    private val EMPTY_FIELDS = arrayOf<Field>()
-    private val EMPTY_METADATA = ClassMetadata(null, null, null, null, EMPTY_FIELDS)
-
-    private val metadataCache = ConcurrentHashMap<Class<*>, ClassMetadata>()
-
-    private class ClassMetadata(
-        val requestPeerField: Field?,
-        val peerField: Field?,
-        val channelField: Field?,
-        val invoiceField: Field?,
-        val messageIdFields: Array<Field>,
-    )
-
-    private fun buildMetadata(requestClass: Class<*>): ClassMetadata {
-        val fields: Array<Field> = try {
-            requestClass.fields
-        } catch (ignored: Exception) {
-            EMPTY_FIELDS
-        }
-        var fromPeerField: Field? = null
-        var peerField: Field? = null
-        var channelField: Field? = null
-        var invoiceField: Field? = null
-        var messageIdFields: ArrayList<Field>? = null
-        for (field in fields) {
-            val name = field.name
-            if ("from_peer" == name && fromPeerField == null) {
-                fromPeerField = field
-            } else if ("peer" == name && peerField == null) {
-                peerField = field
-            } else if ("channel" == name && channelField == null) {
-                channelField = field
-            } else if ("invoice" == name && invoiceField == null) {
-                invoiceField = field
-            }
-            if (isMessageIdField(field)) {
-                if (messageIdFields == null) {
-                    messageIdFields = ArrayList()
-                }
-                messageIdFields.add(field)
-            }
-        }
-        return ClassMetadata(
-            fromPeerField ?: peerField,
-            peerField,
-            channelField,
-            invoiceField,
-            messageIdFields?.toTypedArray() ?: EMPTY_FIELDS
-        )
-    }
-
-    private fun getMetadata(request: Any?): ClassMetadata {
-        if (request == null) {
-            return EMPTY_METADATA
-        }
-        return metadataCache.computeIfAbsent(request.javaClass) { buildMetadata(it) }
-    }
-
-    private fun isMessageIdField(field: Field?): Boolean {
-        if (field == null || Modifier.isStatic(field.modifiers)) {
-            return false
-        }
-        val name = field.name
-        return "id" == name || "msg_id" == name || name.endsWith("_msg_id")
-    }
-
-    private fun getFieldValue(field: Field?, request: Any?): Any? {
-        if (field == null) {
-            return null
-        }
-        return try {
-            field.get(request)
-        } catch (ignored: Exception) {
-            null
-        }
-    }
-
-    private fun getDialogId(field: Field?, request: Any?): Long {
-        if (field == null) {
-            return 0L
-        }
-        try {
-            val value = field.get(request)
-            if (value is TLRPC.InputPeer) {
-                return DialogObject.getPeerDialogId(value)
-            }
-        } catch (ignored: Exception) {
-        }
-        return 0L
-    }
-
-    private fun getChannelDialogId(field: Field?, request: Any?): Long {
-        val value = getFieldValue(field, request)
-        if (value is TLRPC.InputChannel) {
-            return getInputChannelDialogId(value)
-        }
-        return 0L
-    }
-
-    private fun getInputChannelDialogId(inputChannel: TLRPC.InputChannel?): Long {
-        if (inputChannel == null || inputChannel.channel_id == 0L) {
-            return 0L
-        }
-        return -inputChannel.channel_id
-    }
-
-    private fun mergeResolvedDialogIds(current: Long, resolved: Long): Long {
-        if (current == 0L) {
-            return resolved
-        }
-        if (resolved == 0L || current == resolved) {
-            return current
-        }
-        return 0L
-    }
-
     @JvmStatic
     fun normalize(currentAccount: Int, request: TLObject?): TLObject? {
-        if (request == null) {
-            return request
-        }
-        val feedController = FeedController.peekInstance(currentAccount)
-        if (feedController == null || feedController.hasNoSyntheticIds()) {
-            return request
-        }
-        if (!request.javaClass.name.startsWith(TL_PACKAGE_PREFIX)) {
-            return request
-        }
-        val metadata = getMetadata(request)
-        if (metadata.messageIdFields.isNotEmpty() || metadata.invoiceField != null) {
-            normalizeMessageIds(currentAccount, feedController, request, metadata)
-            normalizeInvoice(currentAccount, feedController, getFieldValue(metadata.invoiceField, request))
+        if (request == null) return null
+        val controller = FeedController.peekInstance(currentAccount)
+        if (controller == null || controller.hasNoSyntheticIds()) return request
+
+        when (request) {
+            is TLRPC.TL_messages_sendReaction -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_sendPaidReaction -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_sendVote -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_getPollResults -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_getDiscussionMessage -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_transcribeAudio -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.msg_id)
+                if (r.peer != null) request.peer = r.peer
+                request.msg_id = r.id
+            }
+            is TLRPC.TL_messages_summarizeText -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.id)
+                if (r.peer != null) request.peer = r.peer
+                request.id = r.id
+            }
+            is TLRPC.TL_messages_reportReaction -> {
+                val r = resolveSingle(currentAccount, controller, request.peer, request.id)
+                if (r.peer != null) request.peer = r.peer
+                request.id = r.id
+            }
+            is TLRPC.TL_messages_getMessagesViews -> {
+                resolveList(currentAccount, controller, request.peer, request.id)?.let { request.peer = it }
+            }
+            is TLRPC.TL_messages_getMessagesReactions -> {
+                resolveList(currentAccount, controller, request.peer, request.id)?.let { request.peer = it }
+            }
+            is TLRPC.TL_messages_getExtendedMedia -> {
+                resolveList(currentAccount, controller, request.peer, request.id)?.let { request.peer = it }
+            }
+            is TLRPC.TL_messages_translateText -> {
+                resolveList(currentAccount, controller, request.peer, request.id)?.let { request.peer = it }
+            }
+            is TLRPC.TL_messages_report -> {
+                resolveList(currentAccount, controller, request.peer, request.id)?.let { request.peer = it }
+            }
+            is TLRPC.TL_messages_forwardMessages -> {
+                resolveList(currentAccount, controller, request.from_peer, request.id)?.let { request.from_peer = it }
+            }
+            is TLRPC.TL_messages_readMessageContents -> {
+                resolveIdListOnly(controller, request.id)
+            }
+            is TLRPC.TL_channels_readMessageContents -> {
+                resolveChannelList(currentAccount, controller, request.channel, request.id)?.let { request.channel = it }
+            }
+            is TLRPC.TL_channels_exportMessageLink -> {
+                val currentDialogId = channelDialogId(request.channel)
+                val resolvedDialogId = if (currentDialogId != 0L) currentDialogId else controller.resolveRealDialogId(request.id)
+                if (resolvedDialogId != 0L) {
+                    if (currentDialogId == 0L) {
+                        val chat = MessagesController.getInstance(currentAccount).getChat(-resolvedDialogId)
+                        if (chat != null) request.channel = MessagesController.getInputChannel(chat)
+                    }
+                    request.id = controller.resolveRealMessageId(resolvedDialogId, request.id)
+                }
+            }
+            is TLRPC.TL_payments_getPaymentForm -> normalizeInvoice(currentAccount, controller, request.invoice)
+            is TL_stars.TL_payments_sendStarsForm -> normalizeInvoice(currentAccount, controller, request.invoice)
         }
         return request
     }
 
-    private fun normalizeInvoice(currentAccount: Int, feedController: FeedController, invoice: Any?) {
-        if (invoice is TLRPC.TL_inputInvoiceMessage) {
-            normalizeMessageIds(currentAccount, feedController, invoice)
-        }
+    private class SingleResult(val peer: TLRPC.InputPeer?, val id: Int)
+
+    private fun resolveSingle(
+        currentAccount: Int,
+        controller: FeedController,
+        peer: TLRPC.InputPeer?,
+        id: Int,
+    ): SingleResult {
+        val currentDialogId = peerDialogId(peer)
+        val resolvedDialogId = if (currentDialogId != 0L) currentDialogId else controller.resolveRealDialogId(id)
+        if (resolvedDialogId == 0L) return SingleResult(null, id)
+        val resolvedPeer = if (currentDialogId == 0L) MessagesController.getInstance(currentAccount).getInputPeer(resolvedDialogId) else null
+        return SingleResult(resolvedPeer, controller.resolveRealMessageId(resolvedDialogId, id))
     }
 
-    private fun normalizeMessageIds(currentAccount: Int, feedController: FeedController, request: Any?) {
-        normalizeMessageIds(currentAccount, feedController, request, getMetadata(request))
-    }
-
-    private fun normalizeMessageIds(currentAccount: Int, feedController: FeedController, request: Any?, metadata: ClassMetadata) {
-        val requestPeerField = metadata.requestPeerField
-        var requestDialogId = getDialogId(requestPeerField, request)
-        if (requestDialogId == 0L) {
-            requestDialogId = getDialogId(metadata.peerField, request)
-        }
-        if (requestDialogId == 0L) {
-            requestDialogId = getChannelDialogId(metadata.channelField, request)
-        }
-        val resolvedDialogId = normalizeMessageIdFields(feedController, request, metadata)
-        if (resolvedDialogId == 0L || resolvedDialogId == requestDialogId) {
-            return
-        }
-        if (requestPeerField != null) {
-            setInputPeer(currentAccount, requestPeerField, request, resolvedDialogId)
-        } else if (metadata.channelField != null) {
-            setInputChannel(currentAccount, metadata.channelField, request, resolvedDialogId)
-        }
-    }
-
-    private fun normalizeMessageIdFields(feedController: FeedController, request: Any?, metadata: ClassMetadata): Long {
-        if (request == null) {
-            return 0L
-        }
-        var resolvedDialogId = 0L
-        for (field in metadata.messageIdFields) {
-            resolvedDialogId = mergeResolvedDialogIds(resolvedDialogId, normalizeMessageIdField(feedController, request, field))
-        }
-        return resolvedDialogId
-    }
-
-    private fun normalizeMessageIdField(feedController: FeedController, request: Any, field: Field): Long {
-        try {
-            val value = field.get(request)
-            if (value is Int) {
-                val dialogId = feedController.resolveRealDialogId(value)
-                if (dialogId == 0L) {
-                    return 0L
-                }
-                field.setInt(request, feedController.resolveRealMessageId(dialogId, value))
-                return dialogId
-            }
-            if (value !is ArrayList<*>) {
-                return 0L
-            }
-            var resolvedDialogId = 0L
-            for (i in value.indices) {
-                try {
-                    val id = value[i] as? Int ?: continue
-                    val dialogId = feedController.resolveRealDialogId(id)
-                    if (dialogId != 0L) {
-                        setListInteger(value, i, feedController.resolveRealMessageId(dialogId, id))
-                        resolvedDialogId = mergeResolvedDialogIds(resolvedDialogId, dialogId)
-                    }
-                } catch (ignored: Exception) {
-                    return resolvedDialogId
+    private fun resolveList(
+        currentAccount: Int,
+        controller: FeedController,
+        peer: TLRPC.InputPeer?,
+        ids: ArrayList<Int>?,
+    ): TLRPC.InputPeer? {
+        if (ids == null || ids.isEmpty()) return null
+        val currentDialogId = peerDialogId(peer)
+        var resolvedDialogId = currentDialogId
+        if (resolvedDialogId == 0L) {
+            for (i in ids.indices) {
+                val candidate = controller.resolveRealDialogId(ids[i])
+                if (candidate == 0L) continue
+                if (resolvedDialogId == 0L) {
+                    resolvedDialogId = candidate
+                } else if (resolvedDialogId != candidate) {
+                    return null
                 }
             }
-            return resolvedDialogId
-        } catch (ignored: Exception) {
-            return 0L
         }
+        if (resolvedDialogId == 0L) return null
+        for (i in ids.indices) {
+            ids[i] = controller.resolveRealMessageId(resolvedDialogId, ids[i])
+        }
+        return if (currentDialogId == 0L) MessagesController.getInstance(currentAccount).getInputPeer(resolvedDialogId) else null
     }
 
-    private fun setInputChannel(currentAccount: Int, field: Field, request: Any?, dialogId: Long) {
-        if (currentAccount < 0 || dialogId >= 0) {
-            return
-        }
-        try {
-            val inputChannel = MessagesController.getInstance(currentAccount).getInputChannel(-dialogId)
-            if (inputChannel != null) {
-                field.set(request, inputChannel)
+    private fun resolveIdListOnly(controller: FeedController, ids: ArrayList<Int>?) {
+        if (ids == null || ids.isEmpty()) return
+        for (i in ids.indices) {
+            val id = ids[i]
+            val dialogId = controller.resolveRealDialogId(id)
+            if (dialogId != 0L) {
+                ids[i] = controller.resolveRealMessageId(dialogId, id)
             }
-        } catch (ignored: Exception) {
         }
     }
 
-    private fun setInputPeer(currentAccount: Int, field: Field, request: Any?, dialogId: Long) {
-        if (currentAccount < 0) {
-            return
-        }
-        try {
-            val inputPeer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId)
-            if (inputPeer != null) {
-                field.set(request, inputPeer)
+    private fun resolveChannelList(
+        currentAccount: Int,
+        controller: FeedController,
+        channel: TLRPC.InputChannel?,
+        ids: ArrayList<Int>?,
+    ): TLRPC.InputChannel? {
+        if (ids == null || ids.isEmpty()) return null
+        val currentDialogId = channelDialogId(channel)
+        var resolvedDialogId = currentDialogId
+        if (resolvedDialogId == 0L) {
+            for (i in ids.indices) {
+                val candidate = controller.resolveRealDialogId(ids[i])
+                if (candidate == 0L) continue
+                if (resolvedDialogId == 0L) {
+                    resolvedDialogId = candidate
+                } else if (resolvedDialogId != candidate) {
+                    return null
+                }
             }
-        } catch (ignored: Exception) {
         }
+        if (resolvedDialogId == 0L) return null
+        for (i in ids.indices) {
+            ids[i] = controller.resolveRealMessageId(resolvedDialogId, ids[i])
+        }
+        if (currentDialogId != 0L) return null
+        val chat = MessagesController.getInstance(currentAccount).getChat(-resolvedDialogId) ?: return null
+        return MessagesController.getInputChannel(chat)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun setListInteger(list: ArrayList<*>, index: Int, value: Int) {
-        (list as ArrayList<Int>)[index] = value
+    private fun normalizeInvoice(currentAccount: Int, controller: FeedController, invoice: TLRPC.InputInvoice?) {
+        if (invoice !is TLRPC.TL_inputInvoiceMessage) return
+        val r = resolveSingle(currentAccount, controller, invoice.peer, invoice.msg_id)
+        if (r.peer != null) invoice.peer = r.peer
+        invoice.msg_id = r.id
     }
+
+    private fun peerDialogId(peer: TLRPC.InputPeer?): Long =
+        if (peer == null || peer is TLRPC.TL_inputPeerEmpty) 0L else DialogObject.getPeerDialogId(peer)
+
+    private fun channelDialogId(channel: TLRPC.InputChannel?): Long =
+        if (channel == null || channel.channel_id == 0L) 0L else -channel.channel_id
 }

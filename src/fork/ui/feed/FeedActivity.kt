@@ -1,6 +1,7 @@
 package desu.inugram.ui.feed
 
 import android.content.Context
+import android.graphics.RectF
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -9,13 +10,16 @@ import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.RecyclerView
 import desu.inugram.InuConfig
-import desu.inugram.helpers.feed.FeedConfig
-import desu.inugram.helpers.feed.FeedController
+import desu.inugram.helpers.dialogs.DrawerHelper
 import desu.inugram.helpers.dialogs.FolderHelper
 import desu.inugram.helpers.dialogs.MainTabsHelper
-import desu.inugram.helpers.feed.FeedScope
+import desu.inugram.helpers.feed.FeedConfig
+import desu.inugram.helpers.feed.FeedController
+import desu.inugram.helpers.feed.FeedMessageUtils
 import desu.inugram.ui.settings.FeedExcludedChannelsSettingsActivity
+import me.vkryl.android.animator.BoolAnimator
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessagesController
@@ -28,15 +32,15 @@ import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.ChatActivity
 import org.telegram.ui.ChatActivityContainer
 import org.telegram.ui.Components.Bulletin
-import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.BulletinFactory
+import org.telegram.ui.Components.CubicBezierInterpolator
+import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.Components.LayoutHelper
-import org.telegram.utils.glass.source.GlassSourceRenderNode
 import org.telegram.ui.MainTabsActivity
+import org.telegram.utils.glass.source.GlassSourceRenderNode
 
 // entiny: feed as an embedded ChatActivity in search mode, ported from exteraless (https://github.com/exteraless/exteraless)
 class FeedActivity @JvmOverloads constructor(
-    @Suppress("UNUSED_PARAMETER") scope: FeedScope = FeedScope.Global,
     private val hasMainTabs: Boolean = false,
 ) : BaseFragment(), NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate {
 
@@ -45,23 +49,40 @@ class FeedActivity @JvmOverloads constructor(
     private var lastSelectionKey = ""
     private var lastConfigGeneration = 0
     private var lastWindowInsets: WindowInsetsCompat? = null
-    private var parentTabsGlassInvalidationCallback: Runnable? = null
+    private var pendingParentGlassPosition: RectF? = null
+    private var pendingParentGlassCaptured: Runnable? = null
     private var resumedOnce = false
     private var uiActiveHeld = false
     private var uiResumedHeld = false
     private var viewportFullyVisible = false
 
+    private val mainTabsScrollHidden = BoolAnimator(
+        0,
+        { _, _, _, _ ->
+            val stack = parentLayout?.fragmentStack ?: return@BoolAnimator
+            for (f in stack) {
+                if (f is MainTabsActivity) f.inu_onTabsScrollHiddenChanged()
+            }
+        },
+        CubicBezierInterpolator.EASE_OUT_QUINT,
+        350L,
+    )
+
     private val loadNewPosts = Runnable {
-        if (uiResumedHeld) chatContainer?.chatActivity?.loadNewerFeed(true)
+        if (uiResumedHeld) chat?.inu_feedHost?.loadNewerFeed(true)
+    }
+
+    private val needReloadListener: (Boolean) -> Unit = { truncated ->
+        chat?.inu_feedHost?.onFeedChannelsChanged(truncated)
+        updateFeedSubtitle()
     }
 
     private val chat: ChatActivity? get() = chatContainer?.chatActivity
 
     override fun onFragmentCreate(): Boolean {
         viewportFullyVisible = !hasMainTabs
-        val nc = NotificationCenter.getInstance(currentAccount)
-        nc.addObserver(this, NotificationCenter.didReceiveNewMessages)
-        nc.addObserver(this, NotificationCenter.feedNeedReload)
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.didReceiveNewMessages)
+        FeedController.getInstance(currentAccount).addNeedReloadListener(needReloadListener)
         lastSelectionKey = FeedConfig.getInstance(currentAccount).selectionKey
         lastConfigGeneration = FeedConfig.getInstance(currentAccount).generation
         return super.onFragmentCreate()
@@ -70,17 +91,14 @@ class FeedActivity @JvmOverloads constructor(
     override fun onFragmentDestroy() {
         AndroidUtilities.cancelRunOnUIThread(loadNewPosts)
         destroyEmbeddedChat()
-        if (uiResumedHeld) {
-            uiResumedHeld = false
-        }
+        uiResumedHeld = false
         if (uiActiveHeld) {
             uiActiveHeld = false
             FeedController.getInstance(currentAccount).setUiActive(false)
         }
         Bulletin.removeDelegate(this)
-        val nc = NotificationCenter.getInstance(currentAccount)
-        nc.removeObserver(this, NotificationCenter.didReceiveNewMessages)
-        nc.removeObserver(this, NotificationCenter.feedNeedReload)
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.didReceiveNewMessages)
+        FeedController.peekInstance(currentAccount)?.removeNeedReloadListener(needReloadListener)
         super.onFragmentDestroy()
     }
 
@@ -111,7 +129,7 @@ class FeedActivity @JvmOverloads constructor(
 
         val chatArgs = Bundle().apply {
             putInt("chatMode", ChatActivity.MODE_SEARCH)
-            putInt("searchType", FEED_SEARCH_TYPE)
+            putInt("searchType", FeedMessageUtils.SEARCH_TYPE_FEED)
             putBoolean(ARG_HAS_MAIN_TABS, hasMainTabs)
         }
         val container = object : ChatActivityContainer(context, parentLayout, chatArgs) {
@@ -123,20 +141,21 @@ class FeedActivity @JvmOverloads constructor(
                 embeddedChatCreated = true
                 chatActivity.reversed = InuConfig.FEED_NEWEST_ON_TOP.value
                 super.initChatActivity()
+                chatActivity.inu_attachGlassRoot()
+                chatActivity.inu_feedHost?.setChannelsChangedCallback { updateFeedSubtitle() }
+                updateFeedViewportActive(viewportFullyVisible)
                 applyFloatingWindowLayout()
                 setupChatActionBar()
                 setupChatTitle()
+                attachHideTabsOnScroll(chatActivity)
+                chatActivity.setParentGlass(pendingParentGlassPosition, pendingParentGlassCaptured)
                 val insets = lastWindowInsets
                 val view = fragmentView
                 if (insets != null && view != null) ViewCompat.dispatchApplyWindowInsets(view, insets)
-                invalidateParentTabsGlass()
             }
         }
         chatContainer = container
         container.chatActivity.isInsideContainer = false
-        container.chatActivity.setFeedChannelsChangedCallback { updateFeedSubtitle() }
-        container.chatActivity.setGlassSourceInvalidationCallback { invalidateParentTabsGlass() }
-        updateFeedViewportActive(viewportFullyVisible)
         if (!uiResumedHeld) container.onPause()
         chatLayout.addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL))
 
@@ -146,12 +165,32 @@ class FeedActivity @JvmOverloads constructor(
         }
 
         Bulletin.addDelegate(this, object : Bulletin.Delegate {
-            override fun getBottomOffset(tag: Int): Int = chat?.bulletinBottomOffset ?: 0
+            override fun getBottomOffset(tag: Int): Int = chat?.inu_feedHost?.getBulletinBottomOffset() ?: 0
 
             override fun getTopOffset(tag: Int): Int =
-                chat?.bulletinTopOffset ?: (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())
+                chat?.inu_feedHost?.getBulletinTopOffset()
+                    ?: (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())
         })
         return rootLayout
+    }
+
+    private fun attachHideTabsOnScroll(chatActivity: ChatActivity) {
+        if (!hasMainTabs) return
+        val list = chatActivity.chatListView ?: return
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (chatActivity.getActionBar()?.isActionModeShowed == true) {
+                    inu_setMainTabsScrollHidden(false)
+                    return
+                }
+                val atNewest = !recyclerView.canScrollVertically(if (chatActivity.reversed) -1 else 1)
+                if (atNewest) {
+                    inu_setMainTabsScrollHidden(false)
+                } else if (recyclerView.scrollState != RecyclerView.SCROLL_STATE_IDLE && kotlin.math.abs(dy) > 1) {
+                    inu_setMainTabsScrollHidden(if (chatActivity.reversed) dy > 0 else dy < 0)
+                }
+            }
+        })
     }
 
     private fun extendInsetsByTabsHeight(windowInsets: WindowInsetsCompat): WindowInsetsCompat {
@@ -175,14 +214,19 @@ class FeedActivity @JvmOverloads constructor(
         val layout = parentLayout
         val chatActivity = chat ?: return
         if (layout == null || !layout.isLayersLayout) return
-        chatActivity.actionBar?.setOccupyStatusBar(false)
+        chatActivity.getActionBar()?.setOccupyStatusBar(false)
         chatActivity.avatarContainer?.setOccupyStatusBar(false)
         chatActivity.contentView?.setOccupyStatusBar(false)
     }
 
     private fun setupChatActionBar() {
         val chatActivity = chat ?: return
-        val chatActionBar = chatActivity.actionBar ?: return
+        val chatActionBar = chatActivity.getActionBar() ?: return
+        val drawerButton = hasMainTabs && InuConfig.NAVIGATION_DRAWER.value
+        if (drawerButton) {
+            chatActionBar.setBackButtonDrawable(DrawerHelper.createMenuDrawable())
+            chatActionBar.setBackButtonContentDescription(LocaleController.getString(R.string.InuNavigationDrawer))
+        }
         val menu = chatActionBar.createMenu()
         if (menu.getItem(MENU_MARK_ALL_READ) == null) {
             menu.addItem(MENU_MARK_ALL_READ, R.drawable.msg_markread, chatActivity.themeDelegate)
@@ -201,7 +245,10 @@ class FeedActivity @JvmOverloads constructor(
             override fun canOpenMenu(): Boolean = chatItemClick == null || chatItemClick.canOpenMenu()
 
             override fun onItemClick(id: Int) {
-                if (id == -1 && hasMainTabs && !chatActionBar.isActionModeShowed) return
+                if (id == -1 && hasMainTabs && !chatActionBar.isActionModeShowed) {
+                    if (drawerButton) DrawerHelper.toggleDrawer(parentLayout)
+                    return
+                }
                 when (id) {
                     MENU_MARK_ALL_READ -> showMarkAllReadDialog()
                     MENU_FEED_FOLDER -> showFolderPicker(menu.getItem(MENU_FEED_FOLDER) ?: return)
@@ -279,7 +326,7 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     private fun selectCategory(id: String) {
-        chat?.saveFeedScrollPosition()
+        chat?.inu_feedHost?.saveScrollPosition()
         FeedConfig.getInstance(currentAccount).selectCategory(id)
         reloadSelection()
     }
@@ -289,14 +336,14 @@ class FeedActivity @JvmOverloads constructor(
         lastSelectionKey = config.selectionKey
         lastConfigGeneration = config.generation
         chat?.clearSelectionMode()
-        chat?.reloadFeed()
+        chat?.inu_feedHost?.reloadFeed()
         updateFeedSubtitle()
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, 0)
     }
 
     private fun selectFolder(filterId: Int) {
         val config = FeedConfig.getInstance(currentAccount)
-        chat?.saveFeedScrollPosition()
+        chat?.inu_feedHost?.saveScrollPosition()
         config.setFolder(filterId)
         reloadSelection()
     }
@@ -317,18 +364,19 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     fun markAllRead() {
-        val chatActivity = chat
-        if (chatActivity == null) FeedController.getInstance(currentAccount).markAllRead() else chatActivity.markFeedAsRead()
+        val host = chat?.inu_feedHost
+        if (host == null) FeedController.getInstance(currentAccount).markAllRead() else host.markAllRead()
     }
 
     private fun destroyEmbeddedChat() {
         val chatActivity = chat
         if (chatActivity != null) {
-            if (!hasMainTabs && embeddedChatCreated && lastSelectionKey == FeedConfig.getInstance(currentAccount).selectionKey) {
-                chatActivity.saveFeedScrollPosition()
+            if (embeddedChatCreated && lastSelectionKey == FeedConfig.getInstance(currentAccount).selectionKey) {
+                chatActivity.inu_feedHost?.saveScrollPosition()
             }
-            chatActivity.setFeedChannelsChangedCallback(null)
-            chatActivity.setGlassSourceInvalidationCallback(null)
+            chatActivity.inu_feedHost?.setChannelsChangedCallback(null)
+            chatActivity.setParentGlass(null, null)
+            chatActivity.inu_detachGlassRoot()
             if (embeddedChatCreated) chatActivity.onFragmentDestroy()
         }
         embeddedChatCreated = false
@@ -336,21 +384,17 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     private fun updateFeedViewportActive(active: Boolean) {
-        chat?.setFeedViewportActive(active)
+        chat?.inu_feedHost?.setViewportActive(active)
     }
 
     private fun reattachCurrentFeedVideoTexture() {
-        chat?.reattachCurrentFeedVideoTexture()
+        chat?.inu_feedHost?.reattachCurrentVideoTexture()
     }
 
     private fun invalidateEmbeddedActionBar() {
-        val chatActionBar = chat?.actionBar ?: return
+        val chatActionBar = chat?.getActionBar() ?: return
         chatActionBar.invalidate()
         for (i in 0 until chatActionBar.childCount) chatActionBar.getChildAt(i).invalidate()
-    }
-
-    private fun invalidateParentTabsGlass() {
-        parentTabsGlassInvalidationCallback?.run()
     }
 
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
@@ -359,10 +403,6 @@ class FeedActivity @JvmOverloads constructor(
             if (scheduled || chatContainer == null || !FeedController.getInstance(currentAccount).isIncludedChannelPost(args[0] as Long)) return
             AndroidUtilities.cancelRunOnUIThread(loadNewPosts)
             AndroidUtilities.runOnUIThread(loadNewPosts, LOAD_NEW_POSTS_DELAY)
-        } else if (id == NotificationCenter.feedNeedReload) {
-            val truncated = args.isNotEmpty() && args[0] == true
-            chat?.onFeedChannelsChanged(truncated)
-            updateFeedSubtitle()
         }
     }
 
@@ -379,17 +419,18 @@ class FeedActivity @JvmOverloads constructor(
         }
         reattachCurrentFeedVideoTexture()
         invalidateEmbeddedActionBar()
+        chat?.setParentGlass(pendingParentGlassPosition, pendingParentGlassCaptured)
 
         val generation = FeedConfig.getInstance(currentAccount).generation
         if (lastSelectionKey != FeedConfig.getInstance(currentAccount).selectionKey) {
             reloadSelection()
         } else if (generation != lastConfigGeneration) {
             lastConfigGeneration = generation
-            chat?.applyFeedConfigChange()
+            chat?.inu_feedHost?.applyConfigChange()
         } else if (resumedOnce) {
-            chat?.let {
+            chat?.inu_feedHost?.let {
                 it.reconcileFeedList()
-                it.refreshFeedUnreadDivider()
+                it.refreshUnreadDivider()
                 if (FeedController.getInstance(currentAccount).messages.isNotEmpty()) it.loadNewerFeed(true)
             }
         }
@@ -398,7 +439,7 @@ class FeedActivity @JvmOverloads constructor(
     }
 
     override fun onPause() {
-        chat?.saveFeedScrollPosition()
+        chat?.inu_feedHost?.saveScrollPosition()
         super.onPause()
         chatContainer?.let {
             updateFeedViewportActive(false)
@@ -444,12 +485,19 @@ class FeedActivity @JvmOverloads constructor(
         }
     }
 
+    override fun canBeginSlide(): Boolean {
+        val chatActivity = chat ?: return super.canBeginSlide()
+        return chatActivity.canBeginSlide()
+    }
+
     override fun onBackPressed(invoked: Boolean): Boolean {
         val chatActivity = chat
-        val bar = chatActivity?.actionBar
-        if (chatActivity == null || bar == null || !bar.isActionModeShowed) return super.onBackPressed(invoked)
-        if (invoked) chatActivity.clearSelectionMode()
-        return false
+        val bar = chatActivity?.getActionBar()
+        if (chatActivity != null && bar != null && bar.isActionModeShowed) {
+            if (invoked) chatActivity.clearSelectionMode()
+            return false
+        }
+        return super.onBackPressed(invoked)
     }
 
     override fun isLightStatusBar(): Boolean = chat?.isLightStatusBar ?: !Theme.isCurrentThemeDark()
@@ -458,34 +506,38 @@ class FeedActivity @JvmOverloads constructor(
 
     override fun drawEdgeNavigationBar(): Boolean = false
 
+    override fun setParentGlass(position: RectF?, onCaptured: Runnable?) {
+        pendingParentGlassPosition = if (position != null) RectF(position) else null
+        pendingParentGlassCaptured = onCaptured
+        chat?.setParentGlass(pendingParentGlassPosition, pendingParentGlassCaptured)
+    }
+
     override fun canParentTabsSlide(ev: MotionEvent, forward: Boolean): Boolean =
-        chat?.actionBar?.isActionModeShowed != true
+        chat?.getActionBar()?.isActionModeShowed != true
 
     override fun onParentScrollToTop() {
+        inu_setMainTabsScrollHidden(false)
         chat?.onPageDownClicked()
     }
 
-    override fun getGlassSource(): GlassSourceRenderNode? = chat?.glassSource
-
-    override fun getFrostedGlassSource(): GlassSourceRenderNode? = chat?.frostedGlassSource
-
-    override fun onParentBecomeFullyVisible() {
+    override fun onParentTabAppear() {
+        inu_setMainTabsScrollHidden(false)
         reattachCurrentFeedVideoTexture()
+        chat?.setParentGlass(pendingParentGlassPosition, pendingParentGlassCaptured)
     }
 
-    override fun setParentTabsGlassInvalidationCallback(callback: Runnable?) {
-        parentTabsGlassInvalidationCallback = callback
+    override fun getGlassSource(): GlassSourceRenderNode? = chat?.inu_getGlassSource()
+
+    override fun getFrostedGlassSource(): GlassSourceRenderNode? = chat?.inu_getFrostedGlassSource()
+
+    override fun inu_getMainTabsScrollHiddenFactor(): Float = mainTabsScrollHidden.floatValue
+
+    override fun inu_setMainTabsScrollHidden(hidden: Boolean) {
+        mainTabsScrollHidden.setValue(hidden && hasMainTabs && MainTabsHelper.isHideOnScroll, true)
     }
 
     companion object {
-        @JvmStatic
-        @JvmOverloads
-        fun openFeed(hasMainTabs: Boolean = false): BaseFragment =
-            if (InuConfig.USE_TELEGRAM_FEED.value) org.telegram.ui.NewsActivity()
-            else FeedActivity(hasMainTabs = hasMainTabs)
-
         private const val ARG_HAS_MAIN_TABS = "hasMainTabs"
-        private const val FEED_SEARCH_TYPE = 4
         private const val MENU_FEED_SETTINGS = 75
         private const val MENU_MARK_ALL_READ = 76
         private const val MENU_FEED_FOLDER = 77

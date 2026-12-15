@@ -1,8 +1,10 @@
 package desu.inugram.helpers.feed
 
+import android.os.Looper
 import android.util.SparseArray
 import android.util.SparseIntArray
 import androidx.collection.LongSparseArray
+import desu.inugram.InuHooks
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.DialogObject
@@ -16,6 +18,7 @@ import org.telegram.messenger.Utilities
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ChatActivity
+import java.util.concurrent.CopyOnWriteArraySet
 
 class FeedController private constructor(
     @JvmField val currentAccount: Int,
@@ -25,6 +28,8 @@ class FeedController private constructor(
     private val unreadTracker = FeedUnreadTracker(currentAccount, store.getMessages())
     private val loader = FeedTimelineLoader(currentAccount)
     private val backfill = FeedBackfillCoordinator(currentAccount) { onBackfillRoundFinished(it) }
+    private val needReloadListeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
+    private val channelsListener = FeedChannelRegistry.Listener { added, removed -> onFeedChannelsChanged(added, removed) }
 
     private val initialLoadWaiters = ArrayList<IntArray>()
     private val closedRefreshGuid = ConnectionsManager.generateClassGuid()
@@ -41,6 +46,7 @@ class FeedController private constructor(
     private var heldGuid = 0
     private var heldLoadIndex = 0
     private var uiActiveClients = 0
+    private var backgroundBackfillPending = false
 
     private var hasChannels = false
     private var hasIncludedChannels = false
@@ -72,18 +78,41 @@ class FeedController private constructor(
     )
 
     init {
-        AndroidUtilities.runOnUIThread { subscribe(currentAccount) }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            subscribe(currentAccount)
+        } else {
+            AndroidUtilities.runOnUIThread { subscribe(currentAccount) }
+        }
     }
 
     private fun subscribe(account: Int) {
-        val notificationCenter = NotificationCenter.getInstance(account)
-        notificationCenter.addObserver(this, NotificationCenter.dialogFiltersUpdated)
-        notificationCenter.addObserver(this, NotificationCenter.messagesDidLoad)
-        notificationCenter.addObserver(this, NotificationCenter.loadingMessagesFailed)
-        notificationCenter.addObserver(this, NotificationCenter.messagesDeleted)
-        notificationCenter.addObserver(this, NotificationCenter.historyCleared)
-        notificationCenter.addObserver(this, NotificationCenter.didReceiveNewMessages)
-        FeedChannelRegistry.getInstance(account).addListener { added, removed -> onFeedChannelsChanged(added, removed) }
+        val nc = NotificationCenter.getInstance(account)
+        nc.addObserver(this, NotificationCenter.dialogFiltersUpdated)
+        nc.addObserver(this, NotificationCenter.messagesDidLoad)
+        nc.addObserver(this, NotificationCenter.loadingMessagesFailed)
+        nc.addObserver(this, NotificationCenter.messagesDeleted)
+        nc.addObserver(this, NotificationCenter.historyCleared)
+        nc.addObserver(this, NotificationCenter.didReceiveNewMessages)
+        FeedChannelRegistry.getInstance(account).addListener(channelsListener)
+    }
+
+    private fun unsubscribe() {
+        val nc = NotificationCenter.getInstance(currentAccount)
+        nc.removeObserver(this, NotificationCenter.dialogFiltersUpdated)
+        nc.removeObserver(this, NotificationCenter.messagesDidLoad)
+        nc.removeObserver(this, NotificationCenter.loadingMessagesFailed)
+        nc.removeObserver(this, NotificationCenter.messagesDeleted)
+        nc.removeObserver(this, NotificationCenter.historyCleared)
+        nc.removeObserver(this, NotificationCenter.didReceiveNewMessages)
+        FeedChannelRegistry.peekInstance(currentAccount)?.removeListener(channelsListener)
+    }
+
+    fun addNeedReloadListener(listener: (Boolean) -> Unit) {
+        needReloadListeners.add(listener)
+    }
+
+    fun removeNeedReloadListener(listener: (Boolean) -> Unit) {
+        needReloadListeners.remove(listener)
     }
 
     private fun isUiActive(): Boolean = uiActiveClients > 0
@@ -107,14 +136,10 @@ class FeedController private constructor(
         users: ArrayList<TLRPC.User>,
         chats: ArrayList<TLRPC.Chat>,
     ): ArrayList<MessageObject> {
-        val usersMap = HashMap<Long, TLRPC.User>()
-        val chatsMap = HashMap<Long, TLRPC.Chat>()
-        for (user in users) {
-            usersMap[user.id] = user
-        }
-        for (chat in chats) {
-            chatsMap[chat.id] = chat
-        }
+        val usersMap = HashMap<Long, TLRPC.User>(users.size)
+        val chatsMap = HashMap<Long, TLRPC.Chat>(chats.size)
+        for (user in users) usersMap[user.id] = user
+        for (chat in chats) chatsMap[chat.id] = chat
         val result = ArrayList<MessageObject>(messages.size)
         for (message in messages) {
             result.add(
@@ -138,13 +163,13 @@ class FeedController private constructor(
     }
 
     private fun postNeedReload(truncated: Boolean) {
-        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.feedNeedReload, truncated)
+        for (listener in needReloadListeners) {
+            listener(truncated)
+        }
     }
 
     private fun flushInitialLoadWaiters() {
-        if (initialLoadWaiters.isEmpty()) {
-            return
-        }
+        if (initialLoadWaiters.isEmpty()) return
         val waiters = ArrayList(initialLoadWaiters)
         initialLoadWaiters.clear()
         val visibleMessages = store.getVisibleMessages()
@@ -155,6 +180,13 @@ class FeedController private constructor(
     }
 
     private fun onBackfillRoundFinished(success: Boolean) {
+        if (backgroundBackfillPending) {
+            backgroundBackfillPending = false
+            if (success) {
+                reconcileChannelSet { postNeedReload(it) }
+            }
+            return
+        }
         if (!loading) return
         if (success) runAttempt() else failOlderLoad(heldGuid, heldLoadIndex)
     }
@@ -199,12 +231,8 @@ class FeedController private constructor(
     }
 
     private fun onFeedRowsRemoved() {
-        if (loading) {
-            olderPagingBoundsDirty = true
-        }
-        if (loadingNewer) {
-            newerPagingBoundsDirty = true
-        }
+        if (loading) olderPagingBoundsDirty = true
+        if (loadingNewer) newerPagingBoundsDirty = true
     }
 
     private fun postFeedCount(classGuid: Int) {
@@ -245,9 +273,7 @@ class FeedController private constructor(
         for (dialogId in config.excludedSnapshot) {
             val chat = messagesController.getChat(-dialogId)
             if (chat != null && !isEligibleChannel(chat)) {
-                if (stale == null) {
-                    stale = HashSet()
-                }
+                if (stale == null) stale = HashSet()
                 stale.add(dialogId)
             }
         }
@@ -259,6 +285,7 @@ class FeedController private constructor(
 
     private fun reconcileChannelSet(callback: Utilities.Callback<Boolean>?) {
         val generation = sessionGeneration
+        val slotGen = InuHooks.slotGeneration(currentAccount)
         val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
         if (store.isEmpty()) {
             loadChannels { _, _ -> callback?.run(false) }
@@ -270,7 +297,8 @@ class FeedController private constructor(
         val oldest = FeedTimelineLoader.Cursor()
         newest.set(store.getNewestCursor().date, store.getNewestCursor().uid, store.getNewestCursor().mid)
         oldest.set(store.getOldestCursor().date, store.getOldestCursor().uid, store.getOldestCursor().mid)
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, true)
             val freshDialogIds = ArrayList<Long>()
             for (snapshot in enumeration.included) {
@@ -282,6 +310,7 @@ class FeedController private constructor(
             val messageObjects = if (page != null) createMessageObjects(page.messages, page.users, page.chats) else null
             val hasFreshDialogs = freshDialogIds.isNotEmpty()
             AndroidUtilities.runOnUIThread {
+                if (slotGen != InuHooks.slotGeneration(currentAccount)) return@runOnUIThread
                 applyReconciledChannelSet(generation, callback, enumeration, page, messageObjects, hasFreshDialogs)
             }
         }
@@ -305,9 +334,7 @@ class FeedController private constructor(
         }
         applyEnumeration(enumeration)
         val includedDialogIds = HashSet<Long>()
-        for (snapshot in enumeration.included) {
-            includedDialogIds.add(snapshot.dialogId)
-        }
+        for (snapshot in enumeration.included) includedDialogIds.add(snapshot.dialogId)
         store.applyIncludedDialogs(includedDialogIds)
         val truncated = page != null && page.truncated
         if (page != null && !truncated && messageObjects != null && messageObjects.isNotEmpty()) {
@@ -318,12 +345,8 @@ class FeedController private constructor(
         }
         if (hasFreshDialogs) {
             store.setEndReached(false)
-            if (loading) {
-                olderPagingBoundsDirty = true
-            }
-            if (loadingNewer) {
-                newerPagingBoundsDirty = true
-            }
+            if (loading) olderPagingBoundsDirty = true
+            if (loadingNewer) newerPagingBoundsDirty = true
         }
         callback?.run(truncated)
     }
@@ -332,28 +355,37 @@ class FeedController private constructor(
         val classGuid = heldGuid
         val loadIndex = heldLoadIndex
         val generation = sessionGeneration
+        val slotGen = InuHooks.slotGeneration(currentAccount)
         val firstPage = store.getOldestCursor().isEmpty()
         val savedPosition = if (firstPage && attemptRounds == 0) savedScrollPosition else null
         val oldest = FeedTimelineLoader.Cursor()
         oldest.set(store.getOldestCursor().date, store.getOldestCursor().uid, store.getOldestCursor().mid)
         val exhausted = backfill.getExhaustedSnapshot()
         val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, false)
             if (enumeration.failed) {
                 AndroidUtilities.runOnUIThread {
-                    if (generation == sessionGeneration) failOlderLoad(classGuid, loadIndex)
+                    if (slotGen == InuHooks.slotGeneration(currentAccount) && generation == sessionGeneration) {
+                        failOlderLoad(classGuid, loadIndex)
+                    }
                 }
                 return@postRunnable
             }
             if (enumeration.included.isEmpty()) {
-                AndroidUtilities.runOnUIThread { applyEmptyOlderPage(generation, enumeration, classGuid, loadIndex) }
+                AndroidUtilities.runOnUIThread {
+                    if (slotGen == InuHooks.slotGeneration(currentAccount)) {
+                        applyEmptyOlderPage(generation, enumeration, classGuid, loadIndex)
+                    }
+                }
                 return@postRunnable
             }
             val page = savedPosition?.let { loader.loadSavedPositionPage(enumeration.included, it) }
                 ?: loader.loadOlderPage(enumeration.included, oldest, exhausted)
             val messageObjects = createMessageObjects(page.messages, page.users, page.chats)
             AndroidUtilities.runOnUIThread {
+                if (slotGen != InuHooks.slotGeneration(currentAccount)) return@runOnUIThread
                 applyOlderPage(generation, enumeration, page, firstPage, messageObjects, classGuid, loadIndex)
             }
         }
@@ -365,13 +397,11 @@ class FeedController private constructor(
         classGuid: Int,
         loadIndex: Int,
     ) {
-        if (generation != sessionGeneration) {
-            return
-        }
+        if (generation != sessionGeneration) return
         if (!acceptOlderEnumeration(enumeration, classGuid, loadIndex)) return
         applyEnumeration(enumeration)
         olderPagingBoundsDirty = false
-        unreadTracker.clear()
+        unreadTracker.clear(flushPending = false)
         loading = false
         store.setEndReached(true)
         postFeedResults(classGuid, loadIndex, ArrayList(), LOAD_TYPE_OLDER)
@@ -388,9 +418,7 @@ class FeedController private constructor(
         classGuid: Int,
         loadIndex: Int,
     ) {
-        if (generation != sessionGeneration) {
-            return
-        }
+        if (generation != sessionGeneration) return
         if (!acceptOlderEnumeration(enumeration, classGuid, loadIndex)) return
         if (page.failed) {
             failOlderLoad(classGuid, loadIndex)
@@ -420,6 +448,7 @@ class FeedController private constructor(
         val endReached = !page.hasIncomplete && page.lastChunkRowCount < FULL_CHUNK_ROW_COUNT
         if (appended.isEmpty() && !endReached && page.backfillCandidates.isNotEmpty() && attemptRounds < MAX_BACKFILL_ROUNDS) {
             attemptRounds++
+            backgroundBackfillPending = false
             backfill.startRound(page.backfillCandidates)
             return
         }
@@ -428,25 +457,41 @@ class FeedController private constructor(
         postFeedResults(classGuid, loadIndex, appended, LOAD_TYPE_OLDER)
         postFeedCount(classGuid)
         flushInitialLoadWaiters()
+        if (appended.isNotEmpty() && !backgroundBackfillPending) {
+            val uncached = ArrayList<LongArray>()
+            for (candidate in page.backfillCandidates) {
+                if (candidate[2] == Int.MAX_VALUE.toLong()) uncached.add(candidate)
+            }
+            if (uncached.isNotEmpty()) {
+                backgroundBackfillPending = true
+                backfill.startRound(uncached)
+            }
+        }
     }
 
     private fun runLoadNewer(classGuid: Int, loadIndex: Int) {
         val generation = sessionGeneration
+        val slotGen = InuHooks.slotGeneration(currentAccount)
         val newest = FeedTimelineLoader.Cursor()
         newest.set(store.getNewestCursor().date, store.getNewestCursor().uid, store.getNewestCursor().mid)
         val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, false)
             if (enumeration.failed) {
                 AndroidUtilities.runOnUIThread {
-                    if (generation == sessionGeneration) failNewerLoad(classGuid, loadIndex)
+                    if (slotGen == InuHooks.slotGeneration(currentAccount) && generation == sessionGeneration) {
+                        failNewerLoad(classGuid, loadIndex)
+                    }
                 }
                 return@postRunnable
             }
             if (enumeration.included.isEmpty()) {
                 AndroidUtilities.runOnUIThread {
-                    if (generation == sessionGeneration) {
-                        if (acceptNewerEnumeration(enumeration, classGuid, loadIndex)) applyEmptyNewerPage(generation, classGuid, loadIndex)
+                    if (slotGen == InuHooks.slotGeneration(currentAccount) && generation == sessionGeneration) {
+                        if (acceptNewerEnumeration(enumeration, classGuid, loadIndex)) {
+                            applyEmptyNewerPage(generation, classGuid, loadIndex)
+                        }
                     }
                 }
                 return@postRunnable
@@ -454,15 +499,14 @@ class FeedController private constructor(
             val page = loader.loadNewerPage(enumeration.included, newest)
             val messageObjects = createMessageObjects(page.messages, page.users, page.chats)
             AndroidUtilities.runOnUIThread {
+                if (slotGen != InuHooks.slotGeneration(currentAccount)) return@runOnUIThread
                 applyNewerPage(generation, classGuid, loadIndex, enumeration, page, messageObjects)
             }
         }
     }
 
     private fun applyEmptyNewerPage(generation: Int, classGuid: Int, loadIndex: Int) {
-        if (generation != sessionGeneration) {
-            return
-        }
+        if (generation != sessionGeneration) return
         newerPagingBoundsDirty = false
         loadingNewer = false
         hasMoreNewer = false
@@ -478,9 +522,7 @@ class FeedController private constructor(
         page: FeedTimelineLoader.NewerPage,
         messageObjects: ArrayList<MessageObject>,
     ) {
-        if (generation != sessionGeneration) {
-            return
-        }
+        if (generation != sessionGeneration) return
         if (!acceptNewerEnumeration(enumeration, classGuid, loadIndex)) return
         if (page.failed) {
             failNewerLoad(classGuid, loadIndex)
@@ -503,41 +545,31 @@ class FeedController private constructor(
         store.getNewestCursor().set(page.first.date, page.first.uid, page.first.mid)
         if (page.messages.isEmpty()) {
             postNewerMessagesLoaded(classGuid, loadIndex, null, page.hasMore)
-            if (!page.hasMore) {
-                postFeedCount(classGuid)
-            }
+            if (!page.hasMore) postFeedCount(classGuid)
             return
         }
         val messagesController = MessagesController.getInstance(currentAccount)
         messagesController.putUsers(page.users, true)
         messagesController.putChats(page.chats, true)
         postNewerMessagesLoaded(classGuid, loadIndex, store.appendMessages(messageObjects, true), page.hasMore)
-        if (!page.hasMore) {
-            postFeedCount(classGuid)
-        }
+        if (!page.hasMore) postFeedCount(classGuid)
         trimForInactiveCache()
     }
 
     private fun runClosedRefresh() {
         closedRefreshScheduled = false
-        if (isUiActive() || loadingNewer || store.isEmpty() || store.getNewestCursor().isEmpty()) {
-            return
-        }
+        if (isUiActive() || loadingNewer || store.isEmpty() || store.getNewestCursor().isEmpty()) return
         loadNewer(closedRefreshGuid, 0)
     }
 
     private fun scheduleClosedRefresh() {
-        if (closedRefreshScheduled) {
-            return
-        }
+        if (closedRefreshScheduled) return
         closedRefreshScheduled = true
         AndroidUtilities.runOnUIThread(closedRefreshRunnable, CLOSED_REFRESH_DELAY)
     }
 
     private fun updateCounters(counters: LongSparseArray<SparseIntArray>?, views: Boolean, updated: ArrayList<MessageObject>) {
-        if (counters == null) {
-            return
-        }
+        if (counters == null) return
         for (a in 0 until counters.size()) {
             val dialogId = counters.keyAt(a)
             val values = counters.valueAt(a)
@@ -563,18 +595,13 @@ class FeedController private constructor(
         added: Boolean,
         updated: ArrayList<MessageObject>,
     ) {
-        if (repliesArray == null) {
-            return
-        }
+        if (repliesArray == null) return
         for (a in 0 until repliesArray.size()) {
             val dialogId = repliesArray.keyAt(a)
             val values = repliesArray.valueAt(a)
             for (b in 0 until values.size()) {
-                val messageObject = getMessage(dialogId, values.keyAt(b))
-                val update = values.valueAt(b)
-                if (messageObject == null || update == null) {
-                    continue
-                }
+                val messageObject = getMessage(dialogId, values.keyAt(b)) ?: continue
+                val update = values.valueAt(b) ?: continue
                 val owner = messageObject.messageOwner
                 if (added) {
                     if (owner.replies == null) {
@@ -586,7 +613,7 @@ class FeedController private constructor(
                     }
                     owner.replies.recent_repliers.addAll(0, update.recent_repliers)
                     while (owner.replies.recent_repliers.size > MAX_RECENT_REPLIERS) {
-                        owner.replies.recent_repliers.removeAt(0)
+                        owner.replies.recent_repliers.removeAt(owner.replies.recent_repliers.size - 1)
                     }
                 } else if (owner.replies == null ||
                     update.replies_pts > owner.replies.replies_pts ||
@@ -613,14 +640,23 @@ class FeedController private constructor(
         reconcileChannelSet(callback)
     }
 
+    fun invalidateChannelCache() {
+        loader.invalidateChannelCache()
+    }
+
     fun cancelLoads() {
         sessionGeneration++
         loading = false
         loadingNewer = false
+        backgroundBackfillPending = false
         olderPagingBoundsDirty = false
         newerPagingBoundsDirty = false
         attemptRounds = 0
+        val waiters = ArrayList(initialLoadWaiters)
         initialLoadWaiters.clear()
+        for (waiter in waiters) {
+            postFeedResults(waiter[0], waiter[1], ArrayList(), LOAD_TYPE_OLDER, failed = true)
+        }
         backfill.cancel()
     }
 
@@ -628,10 +664,11 @@ class FeedController private constructor(
         sessionGeneration++
         activeSelectionKey = FeedConfig.getInstance(currentAccount).selectionKey
         configGeneration = FeedConfig.getInstance(currentAccount).generation
-        unreadTracker.clear()
+        unreadTracker.clear(flushPending = false)
         store.clear()
         loading = false
         loadingNewer = false
+        backgroundBackfillPending = false
         hasMoreNewer = false
         olderPagingBoundsDirty = false
         newerPagingBoundsDirty = false
@@ -657,59 +694,48 @@ class FeedController private constructor(
     fun deleteHistory(dialogId: Long, maxId: Int): ArrayList<Int> {
         val rowsRemoved = BooleanArray(1)
         val deleted = store.deleteHistory(dialogId, maxId, rowsRemoved)
-        if (rowsRemoved[0]) {
-            onFeedRowsRemoved()
-        }
+        if (rowsRemoved[0]) onFeedRowsRemoved()
         return deleted
     }
 
     fun deleteMessages(dialogId: Long, messageIds: ArrayList<Int>?): ArrayList<Int> {
         val rowsRemoved = BooleanArray(1)
         val deleted = store.deleteMessages(dialogId, messageIds, rowsRemoved)
-        if (rowsRemoved[0]) {
-            onFeedRowsRemoved()
-        }
+        if (rowsRemoved[0]) onFeedRowsRemoved()
         return deleted
     }
 
     @Suppress("UNCHECKED_CAST")
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        if (id == NotificationCenter.dialogFiltersUpdated) {
-            if (FeedConfig.getInstance(currentAccount).folderFilterId != 0) {
-                FeedChannelSet.invalidate()
-                applyConfigChange { postNeedReload(it) }
+        when (id) {
+            NotificationCenter.dialogFiltersUpdated -> {
+                if (FeedConfig.getInstance(currentAccount).folderFilterId != 0) {
+                    FeedChannelSet.invalidate(currentAccount)
+                    applyConfigChange { postNeedReload(it) }
+                }
             }
-        } else if (id == NotificationCenter.messagesDidLoad) {
-            backfill.onMessagesDidLoad(args)
-        } else if (id == NotificationCenter.loadingMessagesFailed) {
-            backfill.onLoadingMessagesFailed(args)
-        } else if (id == NotificationCenter.messagesDeleted) {
-            if (isUiActive() || args[2] as Boolean) {
-                return
+            NotificationCenter.messagesDidLoad -> backfill.onMessagesDidLoad(args)
+            NotificationCenter.loadingMessagesFailed -> backfill.onLoadingMessagesFailed(args)
+            NotificationCenter.messagesDeleted -> {
+                if (isUiActive() || args[2] as Boolean) return
+                var dialogId = args[1] as Long
+                if (dialogId == 0L) return
+                if (dialogId > 0) dialogId = -dialogId
+                deleteMessages(dialogId, args[0] as ArrayList<Int>)
             }
-            var dialogId = args[1] as Long
-            if (dialogId == 0L) {
-                return
+            NotificationCenter.historyCleared -> {
+                if (isUiActive()) return
+                val dialogId = args[0] as Long
+                if (DialogObject.isChatDialog(dialogId)) {
+                    deleteHistory(dialogId, args[1] as Int)
+                }
             }
-            if (dialogId > 0) {
-                dialogId = -dialogId
+            NotificationCenter.didReceiveNewMessages -> {
+                if (isUiActive() || args[2] as Boolean || store.isEmpty() || store.getNewestCursor().isEmpty() ||
+                    !isIncludedChannelPost(args[0] as Long)
+                ) return
+                scheduleClosedRefresh()
             }
-            deleteMessages(dialogId, args[0] as ArrayList<Int>)
-        } else if (id == NotificationCenter.historyCleared) {
-            if (isUiActive()) {
-                return
-            }
-            val dialogId = args[0] as Long
-            if (DialogObject.isChatDialog(dialogId)) {
-                deleteHistory(dialogId, args[1] as Int)
-            }
-        } else if (id == NotificationCenter.didReceiveNewMessages) {
-            if (isUiActive() || args[2] as Boolean || store.isEmpty() || store.getNewestCursor().isEmpty() ||
-                !isIncludedChannelPost(args[0] as Long)
-            ) {
-                return
-            }
-            scheduleClosedRefresh()
         }
     }
 
@@ -734,23 +760,30 @@ class FeedController private constructor(
     fun hasNoSyntheticIds(): Boolean = store.hasNoSyntheticIds()
 
     fun isIncludedChannelPost(dialogId: Long): Boolean {
-        if (!DialogObject.isChatDialog(dialogId) || FeedConfig.getInstance(currentAccount).isHidden(currentAccount, dialogId)) {
-            return false
+        val config = FeedConfig.getInstance(currentAccount)
+        if (!DialogObject.isChatDialog(dialogId) || config.isHidden(currentAccount, dialogId)) return false
+        val messagesController = MessagesController.getInstance(currentAccount)
+        if (config.categories.selected == null && !config.includeArchived) {
+            val dialog = messagesController.dialogs_dict.get(dialogId)
+            if (dialog != null && dialog.folder_id == 1) return false
         }
-        return isEligibleChannel(MessagesController.getInstance(currentAccount).getChat(-dialogId))
+        return isEligibleChannel(messagesController.getChat(-dialogId))
     }
 
-    fun loadChannels(callback: ChannelsCallback?) {
-        val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
+    @JvmOverloads
+    fun loadChannels(includeAll: Boolean = false, callback: ChannelsCallback?) {
+        val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount, includeAllArchived = includeAll)
         val generation = sessionGeneration
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        val slotGen = InuHooks.slotGeneration(currentAccount)
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, false)
             AndroidUtilities.runOnUIThread {
-                if (generation != sessionGeneration) {
-                    return@runOnUIThread
-                }
+                if (slotGen != InuHooks.slotGeneration(currentAccount) || generation != sessionGeneration) return@runOnUIThread
                 if (enumeration.failed || !loader.isEnumerationCurrent(enumeration)) return@runOnUIThread
-                applyEnumeration(enumeration)
+                if (!includeAll) {
+                    applyEnumeration(enumeration)
+                }
                 MessagesController.getInstance(currentAccount).putChats(enumeration.channels, true)
                 callback?.onChannels(enumeration.channels, enumeration.included.size)
             }
@@ -783,11 +816,13 @@ class FeedController private constructor(
             return false
         }
         val generation = sessionGeneration
+        val slotGen = InuHooks.slotGeneration(currentAccount)
         val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, true)
             AndroidUtilities.runOnUIThread {
-                if (generation != sessionGeneration) return@runOnUIThread
+                if (slotGen != InuHooks.slotGeneration(currentAccount) || generation != sessionGeneration) return@runOnUIThread
                 if (enumeration.failed || !loader.isEnumerationCurrent(enumeration)) {
                     postFeedResults(classGuid, loadIndex, ArrayList(), LOAD_TYPE_OLDER, failed = true)
                     return@runOnUIThread
@@ -802,9 +837,7 @@ class FeedController private constructor(
 
     fun loadMore(classGuid: Int, loadIndex: Int): Boolean {
         ensureCurrentConfig()
-        if (loading || (store.isEndReached() && !store.getOldestCursor().isEmpty())) {
-            return false
-        }
+        if (loading || (store.isEndReached() && !store.getOldestCursor().isEmpty())) return false
         loading = true
         staleOlderRetries = 0
         heldGuid = classGuid
@@ -816,9 +849,7 @@ class FeedController private constructor(
 
     fun loadNewer(classGuid: Int, loadIndex: Int): Boolean {
         ensureCurrentConfig()
-        if (loadingNewer || store.getNewestCursor().isEmpty()) {
-            return false
-        }
+        if (loadingNewer || store.getNewestCursor().isEmpty()) return false
         loadingNewer = true
         staleNewerRetries = 0
         runLoadNewer(classGuid, loadIndex)
@@ -841,13 +872,13 @@ class FeedController private constructor(
 
     fun refreshReadState(callback: Runnable?) {
         val generation = sessionGeneration
+        val slotGen = InuHooks.slotGeneration(currentAccount)
         val config = FeedConfig.getInstance(currentAccount).snapshot(currentAccount)
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable {
+        MessagesStorage.getInstance(currentAccount).storageQueue.postRunnable {
+            if (slotGen != InuHooks.slotGeneration(currentAccount)) return@postRunnable
             val enumeration = loader.enumerateChannels(config, generation, true)
             AndroidUtilities.runOnUIThread {
-                if (generation != sessionGeneration) {
-                    return@runOnUIThread
-                }
+                if (slotGen != InuHooks.slotGeneration(currentAccount) || generation != sessionGeneration) return@runOnUIThread
                 applyEnumeration(enumeration)
                 callback?.run()
             }
@@ -870,18 +901,14 @@ class FeedController private constructor(
     }
 
     fun saveScrollPosition(dialogId: Long, messageId: Int, offsetTop: Int) {
-        if (dialogId == 0L || messageId <= 0) {
-            return
-        }
+        if (dialogId == 0L || messageId <= 0) return
         MessagesController.getMainSettings(currentAccount).edit()
             .putString(scrollPositionKey(), "$dialogId:$messageId:$offsetTop").apply()
     }
 
     fun setUiActive(active: Boolean) {
         if (!active) {
-            if (uiActiveClients == 0) {
-                return
-            }
+            if (uiActiveClients == 0) return
             uiActiveClients--
             if (uiActiveClients == 0) {
                 cancelLoads()
@@ -890,22 +917,16 @@ class FeedController private constructor(
             return
         }
         uiActiveClients++
-        if (uiActiveClients > 1) {
-            return
-        }
+        if (uiActiveClients > 1) return
         if (closedRefreshScheduled) {
             AndroidUtilities.cancelRunOnUIThread(closedRefreshRunnable)
             closedRefreshScheduled = false
         }
-        if (loadingNewer) {
-            cancelLoads()
-        }
+        if (loadingNewer) cancelLoads()
     }
 
     fun trimForInactiveCache() {
-        if (isUiActive() || store.isEmpty()) {
-            return
-        }
+        if (isUiActive() || store.isEmpty()) return
         store.trim(getInactiveCacheCap())
     }
 
@@ -920,6 +941,13 @@ class FeedController private constructor(
         updateCounters(forwards, false, updated)
         updateReplies(replies, addedReplies, updated)
         return updated
+    }
+
+    private fun disposeForSlotReset() {
+        unsubscribe()
+        needReloadListeners.clear()
+        clear()
+        loader.invalidateChannelCache()
     }
 
     companion object {
@@ -943,9 +971,7 @@ class FeedController private constructor(
         @JvmStatic
         fun getInstance(account: Int): FeedController {
             var localInstance = instances[account]
-            if (localInstance != null) {
-                return localInstance
-            }
+            if (localInstance != null) return localInstance
             synchronized(lockObjects[account]) {
                 localInstance = instances[account]
                 if (localInstance == null) {
@@ -960,27 +986,33 @@ class FeedController private constructor(
         fun peekInstance(account: Int): FeedController? = instances[account]
 
         @JvmStatic
+        fun resetSlot(account: Int) {
+            if (account < 0 || account >= instances.size) return
+            val existing = synchronized(lockObjects[account]) {
+                instances[account].also { instances[account] = null }
+            }
+            existing?.disposeForSlotReset()
+            FeedChannelRegistry.resetSlot(account)
+            FeedConfig.resetSlot(account)
+            FeedChannelSet.invalidate(account)
+            FeedHelper.resetSlot(account)
+        }
+
+        @JvmStatic
         fun isEligibleChannel(chat: TLRPC.Chat?): Boolean =
             chat != null &&
                 ChatObject.isChannelAndNotMegaGroup(chat) &&
                 !ChatObject.isCommunity(chat) &&
                 !ChatObject.isNotInChat(chat)
 
-        private fun getInactiveCacheCap(): Int {
-            val performanceClass = SharedConfig.getDevicePerformanceClass()
-            if (performanceClass == SharedConfig.PERFORMANCE_CLASS_LOW) {
-                return INACTIVE_CACHE_CAP_LOW
-            }
-            if (performanceClass == SharedConfig.PERFORMANCE_CLASS_HIGH) {
-                return INACTIVE_CACHE_CAP_HIGH
-            }
-            return INACTIVE_CACHE_CAP_AVERAGE
+        private fun getInactiveCacheCap(): Int = when (SharedConfig.getDevicePerformanceClass()) {
+            SharedConfig.PERFORMANCE_CLASS_LOW -> INACTIVE_CACHE_CAP_LOW
+            SharedConfig.PERFORMANCE_CLASS_HIGH -> INACTIVE_CACHE_CAP_HIGH
+            else -> INACTIVE_CACHE_CAP_AVERAGE
         }
 
         private fun addUpdated(updated: ArrayList<MessageObject>, messageObject: MessageObject) {
-            if (!updated.contains(messageObject)) {
-                updated.add(messageObject)
-            }
+            if (!updated.contains(messageObject)) updated.add(messageObject)
         }
     }
 }

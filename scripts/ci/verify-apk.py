@@ -67,6 +67,10 @@ with zipfile.ZipFile(apk) as archive:
         b"material3_sliders", b"m3_accent_icons", b"md3_player", b"drawer_m3_sections",
         b"recent_chats_enabled", b"recent_chats_style", b"recent_chats_limit",
         b"hide_recent_chats_shortcuts", b"drawer_recent_chats", b"inu_plugins_safe_mode",
+        b"engine_telegram_mirror", b"python_plugins", b"python_plugin_order",
+        b"plugin_scanner_disabled", b"Ldesu/inugram/core/engines/",
+        b"Ldesu/inugram/ui/settings/RecentChatsPicker;",
+        b"Ldesu/inugram/helpers/update/EnginePackRepository;",
         b"plugins_enabled", b"plugins_state", b"plugins_dev_mode", b"market_index_url",
         b"message_plugin_actions", b"chat_plugin_actions",
     ):
@@ -163,6 +167,6 @@ print(json.dumps({
     "recentChatsRemoved": True,
     "pluginsRemoved": True,
     "certificateSha256": expected_certificate,
-    "upstreamTag": "v13.4.6-release.1",
+    "upstreamTag": "v13.4.6-release.2",
     "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
 }, indent=2))

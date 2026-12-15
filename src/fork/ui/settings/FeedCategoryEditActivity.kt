@@ -33,7 +33,7 @@ class FeedCategoryEditActivity(private val categoryId: String) : SettingsPageAct
             query = it.orEmpty()
             listView?.adapter?.update(true)
         }
-        FeedController.getInstance(currentAccount).loadChannels { loaded, _ ->
+        FeedController.getInstance(currentAccount).loadChannels(includeAll = true) { loaded, _ ->
             channels.clear()
             channels.addAll(loaded.sortedBy { it.title?.lowercase(Locale.ROOT) })
             listView?.adapter?.update(true)
@@ -41,7 +41,7 @@ class FeedCategoryEditActivity(private val categoryId: String) : SettingsPageAct
         return view
     }
 
-    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter?) {
         val current = category ?: return
         if (query.isEmpty()) {
             items.add(UItem.asButton(RENAME, R.drawable.msg_edit, LocaleController.getString(R.string.InuFeedCategoryName), current.title))
@@ -78,14 +78,16 @@ class FeedCategoryEditActivity(private val categoryId: String) : SettingsPageAct
             item.id == DESELECT_ALL -> save(current.copy(channels = emptySet()))
             item.id == DELETE -> {
                 val context = context ?: return
-                showDialog(AlertDialog.Builder(context, resourceProvider)
-                    .setTitle(current.title)
-                    .setMessage(LocaleController.getString(R.string.InuFeedCategoryDeleteConfirm))
-                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                    .setPositiveButton(LocaleController.getString(R.string.Delete)) { _, _ ->
-                        categories.delete(categoryId)
-                        finishFragment()
-                    }.create())
+                showDialog(
+                    AlertDialog.Builder(context, resourceProvider)
+                        .setTitle(current.title)
+                        .setMessage(LocaleController.getString(R.string.InuFeedCategoryDeleteConfirm))
+                        .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                        .setPositiveButton(LocaleController.getString(R.string.Delete)) { _, _ ->
+                            categories.delete(categoryId)
+                            finishFragment()
+                        }.create()
+                )
             }
         }
     }

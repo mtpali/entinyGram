@@ -13,8 +13,8 @@ class FeedStore {
     private val oldestCursor = FeedTimelineLoader.Cursor()
     private val newestCursor = FeedTimelineLoader.Cursor()
 
-    private fun findMergeIndex(message: MessageObject, from: Int): Int {
-        var index = from
+    private fun findMergeIndex(message: MessageObject): Int {
+        var index = 0
         while (index < messages.size) {
             val current = messages[index]
             if (compareTimeline(
@@ -66,9 +66,7 @@ class FeedStore {
 
         for (i in messages.indices) {
             val message = messages[i]
-            if (!isPagingRow(message)) {
-                continue
-            }
+            if (!isPagingRow(message)) continue
             val date = message.messageOwner.date
             val uid = message.dialogId
             val mid = message.realId
@@ -184,9 +182,7 @@ class FeedStore {
 
     fun deleteMessages(dialogId: Long, realIds: ArrayList<Int>?, changed: BooleanArray): ArrayList<Int> {
         val removedIds = ArrayList<Int>()
-        if (realIds == null) {
-            return removedIds
-        }
+        if (realIds == null) return removedIds
         val targetIds = HashSet(realIds)
         val seenIds = HashSet<Int>()
         var removed = false
@@ -233,39 +229,27 @@ class FeedStore {
     internal fun getOldestCursor(): FeedTimelineLoader.Cursor = oldestCursor
 
     fun getVisibleCount(): Int {
-        if (hiddenDialogIds.isEmpty()) {
-            return messages.size
-        }
+        if (hiddenDialogIds.isEmpty()) return messages.size
         var visible = 0
         for (i in messages.indices) {
-            val message = messages[i]
-            if (!hiddenDialogIds.contains(message.dialogId)) {
-                visible++
-            }
+            if (!hiddenDialogIds.contains(messages[i].dialogId)) visible++
         }
         return visible
     }
 
     fun getVisibleMessages(): ArrayList<MessageObject> {
-        if (hiddenDialogIds.isEmpty()) {
-            return ArrayList(messages)
-        }
+        if (hiddenDialogIds.isEmpty()) return ArrayList(messages)
         val visible = ArrayList<MessageObject>(messages.size)
         for (i in messages.indices) {
             val message = messages[i]
-            if (!hiddenDialogIds.contains(message.dialogId)) {
-                visible.add(message)
-            }
+            if (!hiddenDialogIds.contains(message.dialogId)) visible.add(message)
         }
         return visible
     }
 
     fun hasMessagesForDialog(dialogId: Long): Boolean {
         for (i in messages.indices) {
-            val message = messages[i]
-            if (message.dialogId == dialogId) {
-                return true
-            }
+            if (messages[i].dialogId == dialogId) return true
         }
         return false
     }
@@ -284,7 +268,6 @@ class FeedStore {
             }
         }
         var index = 0
-        var mergeIndex = 0
         while (index < accepted.size) {
             val first = accepted[index]
             val groupId = first.groupId
@@ -295,7 +278,7 @@ class FeedStore {
             ) {
                 groupEnd++
             }
-            mergeIndex = findMergeIndex(first, mergeIndex)
+            var mergeIndex = findMergeIndex(first)
             while (index < groupEnd) {
                 messages.add(mergeIndex, accepted[index])
                 index++
@@ -307,9 +290,7 @@ class FeedStore {
     }
 
     fun replaceMessage(oldMessage: MessageObject?, newMessage: MessageObject?) {
-        if (oldMessage == null || newMessage == null) {
-            return
-        }
+        if (oldMessage == null || newMessage == null) return
         val index = messages.indexOf(oldMessage)
         if (index >= 0) {
             messages[index] = newMessage
@@ -328,17 +309,26 @@ class FeedStore {
 
     fun setHidden(dialogId: Long, hidden: Boolean): Boolean {
         val changed = if (hidden) hiddenDialogIds.add(dialogId) else hiddenDialogIds.remove(dialogId)
-        if (changed) {
-            updateCount()
-        }
+        if (changed) updateCount()
         return changed
     }
 
     fun trim(limit: Int): Boolean {
-        if (messages.size <= limit) {
-            return false
+        if (messages.size <= limit) return false
+        var cutIndex = limit - 1
+        val boundaryGroup = messages[cutIndex].groupId
+        val boundaryDialog = messages[cutIndex].dialogId
+        if (boundaryGroup != 0L) {
+            while (cutIndex + 1 < messages.size &&
+                messages[cutIndex + 1].groupId == boundaryGroup &&
+                messages[cutIndex + 1].dialogId == boundaryDialog
+            ) {
+                cutIndex++
+            }
         }
-        val boundary = messages[limit - 1]
+        if (cutIndex >= messages.size - 1) return false
+
+        val boundary = messages[cutIndex]
         val boundaryDate = boundary.messageOwner.date
         val boundaryUid = boundary.dialogId
         val boundaryMid = boundary.realId
@@ -346,6 +336,9 @@ class FeedStore {
         var removed = false
         for (i in messages.size - 1 downTo 0) {
             val message = messages[i]
+            if (boundaryGroup != 0L && message.groupId == boundaryGroup && message.dialogId == boundaryDialog) {
+                continue
+            }
             if (compareTimeline(
                     message.messageOwner.date, message.dialogId, message.realId,
                     boundaryDate, boundaryUid, boundaryMid
@@ -356,30 +349,8 @@ class FeedStore {
                 removed = true
             }
         }
-        if (!removed) {
-            return false
-        }
-        if (messages.isEmpty()) {
-            oldestCursor.set(0, 0L, 0)
-        } else {
-            var oldestDate = 0
-            var oldestUid = 0L
-            var oldestMid = 0
-            for (i in messages.indices) {
-                val message = messages[i]
-                if (oldestDate == 0 ||
-                    compareTimeline(
-                        message.messageOwner.date, message.dialogId, message.realId,
-                        oldestDate, oldestUid, oldestMid
-                    ) < 0
-                ) {
-                    oldestDate = message.messageOwner.date
-                    oldestUid = message.dialogId
-                    oldestMid = message.realId
-                }
-            }
-            oldestCursor.set(oldestDate, oldestUid, oldestMid)
-        }
+        if (!removed) return false
+        rebuildPagingCursorsFromLoadedRows()
         endReached = false
         updateCount()
         return true
@@ -390,12 +361,8 @@ class FeedStore {
 
         @JvmStatic
         fun compareTimeline(date: Int, uid: Long, mid: Int, otherDate: Int, otherUid: Long, otherMid: Int): Int {
-            if (date != otherDate) {
-                return date.compareTo(otherDate)
-            }
-            if (uid != otherUid) {
-                return uid.compareTo(otherUid)
-            }
+            if (date != otherDate) return date.compareTo(otherDate)
+            if (uid != otherUid) return uid.compareTo(otherUid)
             return mid.compareTo(otherMid)
         }
 

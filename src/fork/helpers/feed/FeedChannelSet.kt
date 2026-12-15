@@ -1,16 +1,23 @@
 package desu.inugram.helpers.feed
 
+import org.telegram.messenger.UserConfig
+import java.util.concurrent.atomic.AtomicIntegerArray
+
 sealed class FeedScope {
     object Global : FeedScope()
 }
 
 object FeedChannelSet {
-    @Volatile
-    var generation: Int = 0
-        private set
+    private val generations = AtomicIntegerArray(UserConfig.MAX_ACCOUNT_COUNT)
 
-    @Synchronized
-    fun invalidate() {
-        generation++
+    fun generation(account: Int): Int =
+        if (account in 0 until UserConfig.MAX_ACCOUNT_COUNT) generations.get(account) else 0
+
+    fun invalidate(account: Int) {
+        if (account in 0 until UserConfig.MAX_ACCOUNT_COUNT) generations.incrementAndGet(account)
+    }
+
+    fun invalidateAll() {
+        for (i in 0 until UserConfig.MAX_ACCOUNT_COUNT) generations.incrementAndGet(i)
     }
 }

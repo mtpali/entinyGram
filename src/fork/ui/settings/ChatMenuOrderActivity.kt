@@ -32,6 +32,7 @@ class ChatMenuOrderActivity : MenuOrderActivity<ChatMenuConfig.Item>() {
         openReorderSection(adapter, toBottom = false) { reordered -> reorderEntinyItems(reordered) }
         for (entry in groupedEntries) items.add(buildRow(entry))
         adapter.reorderSectionEnd()
+        fillDiscoveredSection(items)
         fillResetSection(items, adapter)
     }
 

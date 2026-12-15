@@ -1,34 +1,39 @@
 package desu.inugram.helpers.feed
 
+import androidx.core.content.edit
 import desu.inugram.InuConfig
 import org.telegram.messenger.AccountInstance
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.UserConfig
 
-class FeedConfig private constructor(account: Int) {
+class FeedConfig private constructor(private val account: Int) {
 
     val categories = FeedCategories(account)
+
+    @Volatile
+    private var excludedCache: Set<Long>? = null
+
+    private fun excludedKey() = "feed_excluded_channels:$account"
 
     val includeArchived: Boolean
         get() = InuConfig.FEED_INCLUDE_ARCHIVED.value
 
     val generation: Int
-        get() = FeedChannelSet.generation
+        get() = FeedChannelSet.generation(account)
 
     val excludedSnapshot: Set<Long>
         get() {
-            val result = HashSet<Long>()
-            for (value in InuConfig.FEED_EXCLUDED_CHANNELS.value) {
-                try {
-                    result.add(value.toLong())
-                } catch (ignored: NumberFormatException) {
-                }
+            excludedCache?.let { return it }
+            synchronized(this) {
+                excludedCache?.let { return it }
+                val stored = InuConfig.prefs.getStringSet(excludedKey(), InuConfig.FEED_EXCLUDED_CHANNELS.value)
+                val set = stored?.mapNotNullTo(HashSet(), String::toLongOrNull) ?: emptySet()
+                excludedCache = set
+                return set
             }
-            return result
         }
 
-    fun isExcluded(dialogId: Long): Boolean =
-        InuConfig.FEED_EXCLUDED_CHANNELS.value.contains(dialogId.toString())
+    fun isExcluded(dialogId: Long): Boolean = excludedSnapshot.contains(dialogId)
 
     @Volatile
     var folderFilterId: Int = 0
@@ -38,7 +43,7 @@ class FeedConfig private constructor(account: Int) {
         categories.select("")
         if (folderFilterId == filterId) return
         folderFilterId = filterId
-        FeedChannelSet.invalidate()
+        FeedChannelSet.invalidate(account)
     }
 
     fun selectCategory(id: String) {
@@ -69,9 +74,11 @@ class FeedConfig private constructor(account: Int) {
         fun isHidden(dialogId: Long): Boolean = dialogId in excluded || folderDialogs?.contains(dialogId) == false
     }
 
-    fun snapshot(account: Int): Snapshot {
+    fun snapshot(account: Int, includeAllArchived: Boolean = false): Snapshot {
         val category = categories.selected
-        if (category != null) return Snapshot(generation, includeArchived, emptySet(), category.channels)
+        if (category != null) {
+            return Snapshot(generation, true, emptySet(), category.channels)
+        }
         val controller = MessagesController.getInstance(account)
         val filter = controller.dialogFilters?.firstOrNull { it.id == folderFilterId && !it.isDefault }
         val folderDialogs = filter?.let {
@@ -83,42 +90,48 @@ class FeedConfig private constructor(account: Int) {
             }
             included
         }
-        return Snapshot(generation, includeArchived, excludedSnapshot, folderDialogs)
+        return Snapshot(generation, includeAllArchived || includeArchived, excludedSnapshot, folderDialogs)
     }
 
     fun setExcluded(dialogId: Long, excluded: Boolean) {
-        val updated = HashSet(InuConfig.FEED_EXCLUDED_CHANNELS.value)
-        val changed = if (excluded) updated.add(dialogId.toString()) else updated.remove(dialogId.toString())
-        if (changed) {
-            apply(updated)
-        }
+        val updated = HashSet(excludedSnapshot)
+        val changed = if (excluded) updated.add(dialogId) else updated.remove(dialogId)
+        if (changed) apply(updated)
     }
 
     fun removeExcluded(ids: Set<Long>) {
-        val updated = HashSet(InuConfig.FEED_EXCLUDED_CHANNELS.value)
+        val updated = HashSet(excludedSnapshot)
         var changed = false
-        for (id in ids) {
-            changed = changed or updated.remove(id.toString())
-        }
-        if (changed) {
-            apply(updated)
-        }
+        for (id in ids) changed = changed or updated.remove(id)
+        if (changed) apply(updated)
     }
 
     fun excludeAll(ids: Collection<Long>) {
-        val updated = HashSet(InuConfig.FEED_EXCLUDED_CHANNELS.value)
+        val updated = HashSet(excludedSnapshot)
         var changed = false
-        for (id in ids) {
-            changed = changed or updated.add(id.toString())
-        }
-        if (changed) {
-            apply(updated)
-        }
+        for (id in ids) changed = changed or updated.add(id)
+        if (changed) apply(updated)
     }
 
-    private fun apply(updated: Set<String>) {
-        InuConfig.FEED_EXCLUDED_CHANNELS.value = updated
-        FeedChannelSet.invalidate()
+    fun clearExcluded() {
+        if (excludedSnapshot.isNotEmpty()) apply(emptySet())
+    }
+
+    private fun apply(updated: Set<Long>) {
+        synchronized(this) {
+            excludedCache = HashSet(updated)
+        }
+        InuConfig.prefs.edit { putStringSet(excludedKey(), updated.map(Long::toString).toHashSet()) }
+        FeedChannelSet.invalidate(account)
+    }
+
+    fun resetSlot() {
+        synchronized(this) {
+            excludedCache = null
+        }
+        folderFilterId = 0
+        categories.resetCache()
+        FeedChannelSet.invalidate(account)
     }
 
     companion object {
@@ -126,5 +139,9 @@ class FeedConfig private constructor(account: Int) {
 
         @JvmStatic
         fun getInstance(account: Int): FeedConfig = instances[account]
+
+        internal fun resetSlot(account: Int) {
+            if (account in instances.indices) instances[account].resetSlot()
+        }
     }
 }

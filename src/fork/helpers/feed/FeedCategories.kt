@@ -14,6 +14,7 @@ class FeedCategories(private val account: Int) {
     private var cachedCategories = emptyList<Category>()
     private var cachedSelection = ""
 
+    @Synchronized
     private fun read() {
         val source = InuConfig.FEED_CATEGORIES.value
         val owner = UserConfig.getInstance(account).clientUserId
@@ -42,11 +43,25 @@ class FeedCategories(private val account: Int) {
         }.orEmpty()
     }
 
+    @Synchronized
+    fun resetCache() {
+        cachedSource = null
+        cachedOwner = 0L
+        cachedCategories = emptyList()
+        cachedSelection = ""
+    }
+
     val categories: List<Category>
-        get() { read(); return cachedCategories }
+        @Synchronized get() {
+            read()
+            return cachedCategories
+        }
 
     val selected: Category?
-        get() { read(); return cachedCategories.firstOrNull { it.id == cachedSelection } }
+        @Synchronized get() {
+            read()
+            return cachedCategories.firstOrNull { it.id == cachedSelection }
+        }
 
     fun select(id: String) {
         val entries = categories
@@ -80,6 +95,7 @@ class FeedCategories(private val account: Int) {
         write(ordered, selected?.id.orEmpty())
     }
 
+    @Synchronized
     private fun write(categories: List<Category>, selectedId: String) {
         val owner = UserConfig.getInstance(account).clientUserId
         if (owner == 0L) return
@@ -98,6 +114,7 @@ class FeedCategories(private val account: Int) {
             put("selected", selectedId.takeIf { id -> categories.any { it.id == id && !it.hidden } }.orEmpty())
         })
         InuConfig.FEED_CATEGORIES.value = root.toString()
-        FeedChannelSet.invalidate()
+        cachedSource = null
+        FeedChannelSet.invalidate(account)
     }
 }

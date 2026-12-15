@@ -4,6 +4,7 @@ import android.content.Context
 import org.telegram.SQLite.SQLiteDatabase
 import android.content.Intent
 import android.os.Build
+import android.view.WindowManager
 import desu.inugram.helpers.CrashReporter
 import desu.inugram.helpers.LoginHelper
 import desu.inugram.helpers.ProxyVpnHelper
@@ -23,6 +24,7 @@ import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.BuildConfig
 import org.telegram.messenger.FileLog
+import org.telegram.messenger.FlagSecureReason
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
@@ -49,6 +51,7 @@ import desu.inugram.helpers.archive.ArchiveCache
 import desu.inugram.helpers.archive.ArchiveMediaHelper
 import desu.inugram.helpers.archive.KeptMedia
 import desu.inugram.helpers.chat.BlockedMessagesHelper
+import desu.inugram.helpers.feed.FeedController
 import desu.inugram.helpers.chat.BookmarksHelper
 import desu.inugram.helpers.chat.ReadTimeHelper
 import desu.inugram.helpers.chat.SelfReactionWipeHelper
@@ -57,12 +60,14 @@ import desu.inugram.helpers.chat.UserInfoSaverHelper
 import desu.inugram.helpers.dialogs.DialogEntriesHelper
 import desu.inugram.helpers.dialogs.FolderMembershipHelper
 import desu.inugram.helpers.dialogs.HiddenDialogsHelper
+import desu.inugram.helpers.dialogs.JoinedChannelRepair
 import desu.inugram.helpers.dialogs.PinHelper
 import desu.inugram.helpers.media.StoryAutoSaveHelper
 import desu.inugram.helpers.search.SearchFromHelper
 import desu.inugram.helpers.restrictions.RestrictedFeaturesHelper
 import desu.inugram.helpers.restrictions.RestrictedReferenceSender
 import desu.inugram.helpers.security.GhostHelper
+import desu.inugram.helpers.security.SavedLastSeen
 import desu.inugram.helpers.security.PresenceHelper
 
 
@@ -141,10 +146,12 @@ object InuHooks {
         HiddenDialogsHelper.resetSlot(account)
         FolderMembershipHelper.resetSlot(account)
         BookmarksHelper.resetSlot(account)
+        SavedLastSeen.resetSlot(account)
         PresenceHelper.resetSlot(account)
         ReadTimeHelper.resetSlot(account)
         UserInfoSaverHelper.resetSlot(account)
         BlockedMessagesHelper.resetSlot(account)
+        FeedController.resetSlot(account)
         DialogEntriesHelper.resetSlot(account)
         ArchiveMediaHelper.resetSlot(account)
         TypingSpoofHelper.resetSlot(account)
@@ -180,6 +187,7 @@ object InuHooks {
         HiddenDialogsHelper.load(account)
         FolderMembershipHelper.load(account)
         BookmarksHelper.load(account)
+        SavedLastSeen.load(account)
         PresenceHelper.load(account)
         storage.storageQueue.postRunnable {
             AndroidUtilities.runOnUIThread {
@@ -257,20 +265,14 @@ object InuHooks {
         org.telegram.messenger.LocaleController.getInstance().recreateFormatters()
     }
 
-    private val newMessagesObserver = NotificationCenter.NotificationCenterDelegate { id, acc, args ->
-        if (id != NotificationCenter.didReceiveNewMessages) return@NotificationCenterDelegate
-        @Suppress("UNCHECKED_CAST")
-        val messages = args[1] as? ArrayList<MessageObject> ?: return@NotificationCenterDelegate
-        for (msg in messages) onNewMessage(msg, acc)
-    }
-
     // entiny: re-assert presence on reconnect because stock resets connection-level online state
     private val connectionStateObserver = NotificationCenter.NotificationCenterDelegate { id, acc, _ ->
         if (id != NotificationCenter.didUpdateConnectionState) return@NotificationCenterDelegate
         if (org.telegram.tgnet.ConnectionsManager.getInstance(acc).connectionState
             != org.telegram.tgnet.ConnectionsManager.ConnectionStateConnected
         ) return@NotificationCenterDelegate
-        desu.inugram.helpers.security.GhostHelper.syncPresence(acc)
+        GhostHelper.syncPresence(acc)
+        JoinedChannelRepair.onConnected(acc)
     }
 
     @JvmStatic
@@ -284,14 +286,12 @@ object InuHooks {
             PinHelper.load(account)
             HiddenDialogsHelper.load(account)
         }
-        desu.inugram.helpers.dialogs.JoinedChannelRepair.run(account)
+        JoinedChannelRepair.run(account)
         desu.inugram.helpers.security.GhostHelper.syncPresence(account)
         desu.inugram.helpers.badges.BadgeRegistry.init(account)
         AndroidUtilities.runOnUIThread {
             val nc = NotificationCenter.getInstance(account)
             // entiny: drop stale observers before adding because MessagesController can recreate without clearing them
-            nc.removeObserver(newMessagesObserver, NotificationCenter.didReceiveNewMessages)
-            nc.addObserver(newMessagesObserver, NotificationCenter.didReceiveNewMessages)
             nc.removeObserver(connectionStateObserver, NotificationCenter.didUpdateConnectionState)
             nc.addObserver(connectionStateObserver, NotificationCenter.didUpdateConnectionState)
             nc.addObserver(slotObserver, NotificationCenter.appDidLogout)
@@ -299,10 +299,6 @@ object InuHooks {
             nc.addObserver(slotObserver, NotificationCenter.onDatabaseOpened)
             reloadSlot(account)
         }
-    }
-
-    fun onNewMessage(message: MessageObject, account: Int) {
-        desu.inugram.helpers.dialogs.HiddenDialogsHelper.unhide(account, message.dialogId)
     }
 
     private fun systemAnimatorScale(): Float = try {
@@ -329,6 +325,7 @@ object InuHooks {
     @JvmStatic
     fun onUpdate(update: TLObject?, account: Int) {
         if (update is TL_update.TL_updateUserStatus) {
+            SavedLastSeen.record(account, update.user_id, update.status)
             desu.inugram.helpers.security.PresenceHelper.onStatusUpdate(update, account)
         }
         LoginHelper.onUpdate(update, account)
@@ -387,6 +384,12 @@ object InuHooks {
     @JvmStatic
     fun onFragmentResume(fragment: BaseFragment) {
         LinkedChatsHelper.onFragmentResume(fragment)
+        if (InuConfig.ALLOW_SCREENSHOTS.value && !InuConfig.STREAMER_MODE.value) {
+            val window = fragment.parentActivity?.window
+            if (window != null && window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+                FlagSecureReason.inu_update(window)
+            }
+        }
     }
 
     @JvmStatic
