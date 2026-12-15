@@ -340,10 +340,6 @@ object ProfileHelper {
                 )
                 BulletinFactory.global().createSimpleBulletin(R.raw.info, text).show()
             }
-            ACTION_EDIT_LOCAL_NAME -> {
-                val fragment = LaunchActivity.getLastFragment() ?: return true
-                LocalNameHelper.showEditor(fragment, currentAccount, dialogId)
-            }
             ACTION_SHOW_CONTACT_CHANGES -> {
                 val fragment = LaunchActivity.getLastFragment() ?: return true
                 ContactChangesHelper.showLog(fragment, currentAccount, dialogId)

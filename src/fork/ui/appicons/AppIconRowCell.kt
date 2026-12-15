@@ -7,7 +7,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
-import org.telegram.messenger.LocaleController.formatString
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.BaseFragment
@@ -145,9 +144,6 @@ class AppIconRowCell(context: Context, private val fragment: BaseFragment) : Lin
             if (!fragment.isLastFragment || fragment.parentActivity == null) return@apply
             if (applied) {
                 val layout = AppIconBulletinLayout(context, icon, provider)
-                if (icon == LauncherIcon.DISGUISE) {
-                    layout.textView.text = AndroidUtilities.replaceTags(formatString(R.string.AppIconChangedTo, AppIcons.title(icon)))
-                }
                 Bulletin.make(fragment, layout, Bulletin.DURATION_SHORT).show()
             } else {
                 BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.ErrorOccurred)).show()

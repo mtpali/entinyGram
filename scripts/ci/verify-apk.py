@@ -138,7 +138,7 @@ if package.group(1) != "ua.entaytion.entinygram":
     raise SystemExit("APK package does not match the Firebase Android client")
 if not re.fullmatch(r"13\.4\.6(?:-[a-f0-9]+)?", package.group(3)):
     raise SystemExit("Unexpected Telegram source version")
-if int(package.group(2)) <= 2026120232:
+if int(package.group(2)) <= 2026121338:
     raise SystemExit("Version code must increase beyond the previous VPN963 builds")
 certificate = subprocess.check_output([str(Path(aapt).with_name("apksigner")), "verify", "--print-certs", str(apk)], text=True)
 match = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)", certificate)

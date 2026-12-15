@@ -13,12 +13,8 @@ class ProfileSettingsMenuOrderActivity : MenuOrderActivity<ProfileRow>() {
     override val headerStringRes = R.string.InuProfileSettingsRowsItems
     override val resetStringRes = R.string.InuProfileSettingsRowsReset
 
-    override fun rowVisible(entry: MenuOrderEntry<ProfileRow>): Boolean = when (entry.item) {
-        ProfileMenuConfig.Item.ROUND_VIDEO,
-        ProfileMenuConfig.Item.AUDIO_RECORDER,
-        ProfileMenuConfig.Item.HEADER_SETTINGS -> false
-        else -> true
-    }
+    override fun rowVisible(entry: MenuOrderEntry<ProfileRow>): Boolean =
+        entry.item != ProfileMenuConfig.Item.ROUND_VIDEO
 
     override fun getTitle(): CharSequence = LocaleController.getString(R.string.InuProfileSettingsRowsOrder)
 }
