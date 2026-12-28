@@ -272,7 +272,7 @@ object ArchiveChatHistory {
                 Page(emptyList())
             }
             val originals = page.entries.mapNotNull { it.message }
-            if (db != null) resolveReplies(db, originals)
+            if (db != null) resolveReplies(db, screen.account, originals)
             val peers = loadPeers(storage, screen.account, originals + originals.mapNotNull { it.replyMessage }, page.entries.map { it.fromId } + screen.dialogId)
             AndroidUtilities.runOnUIThread {
                 if (screens[activity] !== screen || !InuHooks.isCurrentSlot(screen.account, screen.generation) ||
@@ -291,8 +291,8 @@ object ArchiveChatHistory {
                         message.realId = message.id
                         message.id = screen.nextId--
                         if (entry.rowId > 0) screen.rowIds[message.id] = entry.rowId
-                    } else if (!entry.mediaPath.isNullOrBlank()) {
-                        ArchiveCache.rememberDeletedMediaPath(screen.account, screen.dialogId, entry.originalMessageId, entry.mediaPath)
+                    } else if (entry.fileKey != null) {
+                        ArchiveCache.rememberFile(screen.account, screen.dialogId, entry.originalMessageId, entry.fileKey)
                     }
                     val obj = localMessageObject(screen.account, message)
                     if (screen.kind == KIND_EDITED) {
@@ -312,17 +312,20 @@ object ArchiveChatHistory {
     private class Page(val entries: List<EditEntry>, val next: PageKey? = null)
 
     private fun deletedPage(db: SQLiteDatabase, screen: Screen, before: PageKey): Page {
-        val rows = ArchiveStore.deletedMessagesInDialog(db, screen.dialogId, before, PAGE_SIZE)
+        val archived = ArchiveDatabase.read(screen.account) { ArchiveStore.deletedMessagesInDialog(it, screen.dialogId, before, PAGE_SIZE) }.orEmpty()
+        val rows = ArchiveStore.withStoredMessages(db, screen.dialogId, archived)
         val next = if (rows.size == PAGE_SIZE) rows.last().let { PageKey(it.timestamp, it.originalMessageId.toLong()) } else null
         return Page(rows, next)
     }
 
     private fun editedPage(db: SQLiteDatabase, screen: Screen, before: PageKey): Page {
-        val ids = if (screen.msgId != 0) listOf(screen.msgId) else ArchiveStore.editMessageIds(db, screen.dialogId, before, PAGE_SIZE)
+        val ids = if (screen.msgId != 0) listOf(screen.msgId) else {
+            ArchiveDatabase.read(screen.account) { ArchiveStore.editMessageIds(it, screen.dialogId, before, PAGE_SIZE) }.orEmpty()
+        }
         if (ids.isEmpty()) return Page(emptyList())
-        val stored = ArchiveStore.loadEditHistory(db, screen.dialogId, ids)
+        val stored = ArchiveDatabase.read(screen.account) { ArchiveStore.loadEditHistory(it, screen.dialogId, ids) }.orEmpty()
         val live = try {
-            ArchiveStore.loadMessagesForArchive(db, screen.dialogId, ids)
+            ArchiveStore.loadMessagesForArchive(db, screen.account, screen.dialogId, ids)
         } catch (e: Throwable) {
             org.telegram.messenger.FileLog.e("Archive originals load failed", e)
             emptyMap()
@@ -391,8 +394,14 @@ object ArchiveChatHistory {
 
     private fun appendWithDiff(shown: List<EditEntry>, versions: MutableList<EditEntry>) {
         var added = emptyList<IntRange>()
-        shown.forEachIndexed { i, entry ->
-            val diff = shown.getOrNull(i + 1)?.let { diffRanges(entry.text, it.text) }
+        var tokens: List<Pair<String, IntRange>>? = null
+        for ((i, entry) in shown.withIndex()) {
+            val next = shown.getOrNull(i + 1)?.text
+            val diff = if (next == null || entry.text == next) null else {
+                val before = tokens ?: tokenize(entry.text)
+                tokens = tokenize(next)
+                diffRanges(before, tokens)
+            }
             versions.add(withDiff(entry, added, diff?.first.orEmpty()))
             added = diff?.second.orEmpty()
         }
@@ -406,11 +415,13 @@ object ArchiveChatHistory {
         return entry.copy(entities = merged)
     }
 
+    private fun tokenize(text: String) = TOKEN.findAll(text).map { it.value to it.range }.toList()
+
     // entiny: word-level LCS, returns char ranges removed from old and added to new
-    private fun diffRanges(old: String, new: String): Pair<List<IntRange>, List<IntRange>> {
-        if (old == new) return emptyList<IntRange>() to emptyList()
-        val before = TOKEN.findAll(old).map { it.value to it.range }.toList()
-        val after = TOKEN.findAll(new).map { it.value to it.range }.toList()
+    private fun diffRanges(
+        before: List<Pair<String, IntRange>>,
+        after: List<Pair<String, IntRange>>,
+    ): Pair<List<IntRange>, List<IntRange>> {
         val common = minOf(before.size, after.size)
         var start = 0
         while (start < common && before[start].first == after[start].first) start++
@@ -495,7 +506,7 @@ object ArchiveChatHistory {
         return message
     }
 
-    internal fun resolveReplies(db: SQLiteDatabase, messages: List<TLRPC.Message>) {
+    internal fun resolveReplies(db: SQLiteDatabase, account: Int, messages: List<TLRPC.Message>) {
         val byDialog = HashMap<Long, HashSet<Int>>()
         for (m in messages) {
             val replyId = m.reply_to?.reply_to_msg_id ?: 0
@@ -506,7 +517,7 @@ object ArchiveChatHistory {
         val found = HashMap<Pair<Long, Int>, TLRPC.Message>()
         for ((did, ids) in byDialog) {
             try {
-                for ((id, m) in ArchiveStore.loadMessagesForArchive(db, did, ids)) found[did to id] = m
+                for ((id, m) in ArchiveStore.loadMessagesForArchive(db, account, did, ids)) found[did to id] = m
             } catch (e: Throwable) {
                 android.util.Log.d(TAG, "archive reply load failed", e)
             }

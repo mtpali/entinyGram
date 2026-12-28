@@ -2749,3 +2749,13 @@ message = "Integrate entinyGram 13.4.6 release 2 with the VPN963 interface, feed
 author = "mtpali build 316823762+mtpali@users.noreply.github.com"
 date = "2026-12-15T10:45:00+03:30"
 message = "Limit folder groups to the main dialog list and let the Release 2 feed host own its tab."
+
+[patches."entiny/release-3.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-28T13:15:00+03:30"
+message = "Integrate compatible native changes from entinyGram/android 9e99476d56879856e3f2d533339d40888ec1083c."
+
+[patches."entiny/private-history.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-28T13:16:00+03:30"
+message = "Reconcile a stale private chat cache with incoming message notifications."

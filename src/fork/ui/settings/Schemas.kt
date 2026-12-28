@@ -148,6 +148,9 @@ object Schemas {
             )
         }
         section(R.string.InuMessageInput) {
+            toggle(InuConfig.PASTE_PHOTO_IN_EDIT, R.string.InuPastePhotoInEdit)
+            toggle(InuConfig.MARKDOWN_LINKS, R.string.InuMarkdownLinks, R.string.InuMarkdownLinksInfo)
+            toggle(InuConfig.CONFIRM_BOT_COMMANDS, R.string.InuConfirmBotCommands)
             toggle(InuConfig.POLL_PREVIEW, R.string.InuPollPreview)
             toggle(InuConfig.CLASSIC_CHANNEL_BUTTON, R.string.InuClassicChannelButton, R.string.InuClassicChannelButtonInfo)
             custom(
@@ -176,6 +179,7 @@ object Schemas {
             link(R.string.InuMessageMenuOrder, R.drawable.entiny_message_menu, slug = "message-menu-order") { MessageMenuOrderActivity() }
         }
         section(R.string.InuChatNavigation) {
+            toggle(InuConfig.CHAT_KEEP_POSITION_ON_REPLY, R.string.InuChatKeepPositionOnReply, R.string.InuChatKeepPositionOnReplyInfo)
             toggle(InuConfig.DISABLE_PULL_TO_NEXT, R.string.InuDisablePullToNext)
             toggle(InuConfig.CHAT_ALWAYS_SHOW_DOWN, R.string.InuChatAlwaysShowDown, R.string.InuChatAlwaysShowDownInfo)
             toggle(InuConfig.PINNED_JUMP_RETURN, R.string.InuPinnedJumpReturn, R.string.InuPinnedJumpReturnInfo)
@@ -260,6 +264,8 @@ object Schemas {
             toggle(InuConfig.DISABLE_BG_PARALLAX, R.string.InuDisableBgParallax)
         }
         section(R.string.InuLinksAndBrowser) {
+            toggle(InuConfig.WARN_LINK_MISMATCH, R.string.InuWarnLinkMismatch)
+            toggle(InuConfig.AUTO_INSTANT_VIEW, R.string.InuAutoInstantView)
             toggle(InuConfig.CONFIRM_INTERNAL_LINKS, R.string.InuConfirmInternalLinks, R.string.InuConfirmInternalLinksInfo)
             toggle(InuConfig.SKIP_LINK_CONFIRM, R.string.InuSkipLinkConfirm, R.string.InuSkipLinkConfirmInfo)
             toggle(InuConfig.DISABLE_BROWSER_SWIPE_COLLAPSE, R.string.InuDisableBrowserSwipeCollapse)
@@ -433,6 +439,7 @@ object Schemas {
             )
         }
         section(R.string.InuChatActions) {
+            toggle(InuConfig.BURN_MESSAGE, R.string.InuBurnMessage, R.string.InuBurnMessageInfo)
             group("delete-for-both", R.string.InuDeleteForBoth) { id ->
                 ExpandableBoolGroup(
                     LocaleController.getString(R.string.InuDeleteForBoth),
@@ -470,6 +477,8 @@ object Schemas {
             link(R.string.InuCameraSound, R.drawable.entiny_camera_sound, slug = "camera-sound-open") { CameraSoundSettingsActivity() }
         }
         section(R.string.InuMediaVideoGif) {
+            toggle(InuConfig.PLAY_VIDEO_FILES, R.string.InuPlayVideoFiles, R.string.InuPlayVideoFilesInfo)
+            toggle(InuConfig.SMART_LONG_CAPTIONS, R.string.InuLongCaptions, R.string.InuLongCaptionsInfo)
             toggle(InuConfig.GIF_SEEKBAR, R.string.InuGifSeekbar, R.string.InuGifSeekbarInfo)
             toggle(InuConfig.ALTERNATIVE_GIF_BEHAVIOR, R.string.InuAlternativeGifBehavior, R.string.InuAlternativeGifBehaviorInfo)
             toggle(InuConfig.PLAY_ORIGINAL_VIDEO, R.string.InuPlayOriginalVideo, R.string.InuPlayOriginalVideoInfo)
@@ -497,11 +506,18 @@ object Schemas {
             toggle(InuConfig.VOICE_ENHANCE, R.string.InuVoiceEnhance, R.string.InuVoiceEnhanceInfo)
         }
         section(R.string.InuMediaSaving) {
+            toggle(InuConfig.STRICT_DOWNLOADS, R.string.InuStrictDownloads)
+            toggle(InuConfig.RENAME_DOCUMENTS, R.string.InuRenameDocuments)
+            toggle(InuConfig.SHARED_MEDIA_RANGE, R.string.InuSharedMediaRange)
+            toggle(InuConfig.TRANSFER_PROGRESS_TEXT, R.string.InuTransferProgressText, R.string.InuTransferProgressTextInfo, onChange = { _, _ -> org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(org.telegram.messenger.NotificationCenter.reloadInterface) })
             toggle(InuConfig.CLEAN_MEDIA_METADATA, R.string.InuCleanMediaMetadata, R.string.InuCleanMediaMetadataInfo)
             toggle(InuConfig.SAVE_SELECTED_FILES, R.string.InuSaveSelectedFiles, R.string.InuSaveSelectedFilesInfo)
             toggle(InuConfig.DISABLE_QUICK_SHARE, R.string.InuDisableQuickShare, R.string.InuDisableQuickShareInfo)
         }
         section(R.string.InuCallsSection) {
+            toggle(InuConfig.ASK_VOICE_CHAT_IDENTITY, R.string.InuAskVoiceChatIdentity)
+            toggle(InuConfig.DISABLE_CALL_DEBUG_UPLOAD, R.string.InuDisableCallDebugUpload, R.string.InuDisableCallDebugUploadInfo)
+            toggle(InuConfig.CALL_INSIGHTS, R.string.InuCallInfo, R.string.InuCallInfoSettingInfo)
             toggle(InuConfig.CALL_CONFIRMATION, R.string.InuCallConfirmation)
             toggle(InuConfig.HD_BLUETOOTH_CALL_AUDIO, R.string.InuHdBluetoothCallAudio, R.string.InuHdBluetoothCallAudioInfo)
             toggle(InuConfig.CALL_ROTATION, R.string.InuCallRotation, R.string.InuCallRotationInfo)
@@ -511,6 +527,8 @@ object Schemas {
 
     val PROFILE = schema("profile-accounts", R.string.InuProfileAndAccounts, R.drawable.entiny_profile_accounts) {
         section(R.string.InuUserProfile) {
+            toggle(InuConfig.MEMBER_MESSAGES_MENU, R.string.InuMemberMessagesMenu)
+            toggle(InuConfig.PROFILE_RESTRICTIONS, R.string.InuShowProfileRestrictions, R.string.InuShowProfileRestrictionsInfo)
             toggle(InuConfig.PHONE_COUNTRY, R.string.InuPhoneCountry)
             toggle(InuConfig.PROFILE_PHOTO_GRADIENT_FADE, R.string.InuProfilePhotoGradientFade)
             toggle(InuConfig.REDUCE_PROFILE_MOTION, R.string.InuReduceProfileMotion)
@@ -718,6 +736,8 @@ object Schemas {
             toggle(InuConfig.UNREAD_CHATS_ALPHABETICAL, R.string.InuUnreadChatsAlphabetical, R.string.InuUnreadChatsAlphabeticalInfo, onChange = { _, _ -> UnreadFirstHelper.refresh() })
         }
         section(R.string.InuChatList) {
+            toggle(InuConfig.CHAT_LIST_SENDER_AVATAR, R.string.InuChatListSenderAvatar, R.string.InuChatListSenderAvatarInfo, onChange = { _, _ -> desu.inugram.helpers.dialogs.DialogPreviewHelper.refresh() })
+            toggle(InuConfig.SEARCH_JOINED_CHANNELS, R.string.InuSearchJoinedChannels)
             toggle(InuConfig.HIDE_DIALOGS_MENU, R.string.InuHideDialogsMenu, onChange = { page, _ -> page.rebuildSoft() })
             custom(
                 "dialogs-title-text", R.string.InuTitleText,

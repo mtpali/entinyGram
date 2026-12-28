@@ -1,6 +1,14 @@
 package desu.inugram.helpers.security
 
 import android.os.SystemClock
+import desu.inugram.InuHooks
+import java.util.WeakHashMap
+import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.MessageObject
+import org.telegram.messenger.NotificationCenter
+import org.telegram.messenger.LocaleController
+import org.telegram.messenger.R
+import org.telegram.ui.Components.BulletinFactory
 import desu.inugram.InuConfig
 import org.telegram.messenger.DialogObject
 import org.telegram.messenger.MessageSuggestionParams
@@ -9,7 +17,6 @@ import org.telegram.messenger.SendMessagesHelper
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
-import java.util.concurrent.ConcurrentHashMap
 
 object GhostScheduleHelper {
     private const val AHEAD = 12
@@ -18,19 +25,116 @@ object GhostScheduleHelper {
     private const val MIN = 10
     private const val QUIET_MS = 5000L
 
-    private val scheduledAt = ConcurrentHashMap<Long, Long>()
+    private data class Ticket(val account: Int, val dialogId: Long)
+    private val scheduledAt = LinkedHashMap<Ticket, Long>()
+
+    private class Plan(val account: Int, val peer: Long, val first: Int) {
+        val generation = InuHooks.slotGeneration(account)
+        var base = first
+        var pending = 0
+        val ids = mutableSetOf<Int>()
+        var observer: NotificationCenter.NotificationCenterDelegate? = null
+        var timeout: Runnable? = null
+        var last: SendMessagesHelper.SendMessageParams? = null
+    }
+
+    private class Part(val plan: Plan, val offset: Int, var pending: Boolean)
+    private val parts = WeakHashMap<TLObject, Part>()
+    private val share = ThreadLocal<Plan>()
+
+    private val waiting = mutableSetOf<Plan>()
+
+    private fun stopWaiting(plan: Plan) {
+        waiting.remove(plan)
+        val observer = plan.observer
+        val timer = plan.timeout
+        plan.observer = null
+        plan.timeout = null
+        plan.last = null
+        if (observer != null) AndroidUtilities.runOnUIThread {
+            val center = NotificationCenter.getInstance(plan.account)
+            center.removeObserver(observer, NotificationCenter.messageSendError)
+            center.removeObserver(observer, NotificationCenter.messagesDeleted)
+            if (timer != null) AndroidUtilities.cancelRunOnUIThread(timer)
+        }
+    }
+
+    private fun failed(plan: Plan) {
+        val text = synchronized(parts) {
+            val last = plan.last ?: return
+            stopWaiting(plan)
+            last.message
+        }
+        if (!text.isNullOrEmpty()) offerRecovery(plan.account, plan.generation, text, 0)
+    }
+
+    private fun offerRecovery(account: Int, generation: Long, text: String, attempt: Int) {
+        if (!InuHooks.isCurrentSlot(account, generation)) return
+        if (org.telegram.messenger.UserConfig.selectedAccount != account ||
+            org.telegram.messenger.ApplicationLoader.mainInterfacePaused || org.telegram.messenger.SharedConfig.appLocked ||
+            org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter) {
+            if (attempt < 60) AndroidUtilities.runOnUIThread({ offerRecovery(account, generation, text, attempt + 1) }, 5000L)
+            return
+        }
+        BulletinFactory.global().createSimpleBulletin(
+            R.raw.info, LocaleController.getString(R.string.InuForwardCommentNotSent), LocaleController.getString(R.string.Copy)
+        ) {
+            if (InuHooks.isCurrentSlot(account, generation) &&
+                org.telegram.messenger.UserConfig.selectedAccount == account) AndroidUtilities.addToClipboard(text)
+        }.show()
+    }
+
+    private fun watch(plan: Plan) {
+        waiting.add(plan)
+        AndroidUtilities.runOnUIThread {
+            synchronized(parts) {
+                if (plan !in waiting || plan.last == null) return@runOnUIThread
+                val center = NotificationCenter.getInstance(plan.account)
+                val observer = NotificationCenter.NotificationCenterDelegate { event, account, args ->
+                    if (account == plan.account) {
+                        val match = synchronized(parts) {
+                            val value = args.firstOrNull()
+                            if (event == NotificationCenter.messageSendError) value is Int && value in plan.ids
+                            else (value as? List<*>)?.any { it is Int && it in plan.ids } == true
+                        }
+                        if (match) failed(plan)
+                    }
+                }
+                plan.observer = observer
+                center.addObserver(observer, NotificationCenter.messageSendError)
+                center.addObserver(observer, NotificationCenter.messagesDeleted)
+                val timer = Runnable { failed(plan) }
+                plan.timeout = timer
+                AndroidUtilities.runOnUIThread(timer, 30 * 60_000L)
+            }
+        }
+    }
+
+    internal fun resetSlot(account: Int) {
+        synchronized(parts) {
+            waiting.filter { it.account == account }.forEach(::stopWaiting)
+            parts.values.removeAll { it.plan.account == account }
+            deferred.values.removeAll { it.plan.account == account }
+        }
+        synchronized(scheduledAt) { scheduledAt.keys.removeAll { it.account == account } }
+    }
 
     private fun suits(account: Int, peer: Long): Boolean {
         if (!InuConfig.GHOST_SCHEDULE_SEND.value || peer == 0L || DialogObject.isEncryptedDialog(peer)) return false
-        if (!GhostHelper.isGhostActiveForDialog(peer)) return false
+        if (!GhostHelper.isGhostActiveForDialog(account, peer)) return false
         // entiny: the server refuses scheduled messages to bots
         if (peer > 0 && MessagesController.getInstance(account).getUser(peer)?.bot == true) return false
         return true
     }
 
-    private fun date(account: Int, peer: Long): Int {
-        scheduledAt[peer] = SystemClock.elapsedRealtime()
-        return ConnectionsManager.getInstance(account).currentTime + AHEAD
+    private fun date(account: Int, peer: Long, date: Int = ConnectionsManager.getInstance(account).currentTime + AHEAD): Int {
+        synchronized(scheduledAt) {
+            val key = Ticket(account, peer)
+            scheduledAt.remove(key)
+            scheduledAt[key] = SystemClock.elapsedRealtime()
+            if (scheduledAt.size > 512) scheduledAt.remove(scheduledAt.keys.first())
+        }
+        return date
     }
 
     @JvmStatic
@@ -56,36 +160,151 @@ object GhostScheduleHelper {
         return if (suits(account, peer)) date(account, peer) else 0
     }
 
-    @JvmStatic
-    fun justScheduled(dialogId: Long): Boolean {
-        val at = scheduledAt[dialogId] ?: return false
-        if (SystemClock.elapsedRealtime() - at < QUIET_MS) return true
-        scheduledAt.remove(dialogId, at)
-        return false
+    class Scope internal constructor(val first: Int, private val restore: () -> Unit) : AutoCloseable {
+        override fun close() = restore()
     }
 
-    // entiny: a message waits for its media upload or a retry, so its time can pass; move it ahead again
     @JvmStatic
-    fun keepAhead(account: Int, request: TLObject?, scheduled: Boolean) {
-        if (!scheduled || request == null || !InuConfig.GHOST_SCHEDULE_SEND.value) return
-        val peer = when (request) {
-            is TLRPC.TL_messages_sendMessage -> request.peer
-            is TLRPC.TL_messages_sendMedia -> request.peer
-            is TLRPC.TL_messages_sendMultiMedia -> request.peer
-            is TLRPC.TL_messages_forwardMessages -> request.to_peer
-            is TLRPC.TL_messages_sendInlineBotResult -> request.peer
-            else -> return
-        }?.let { DialogObject.getPeerDialogId(it) } ?: 0L
-        if (peer == 0L || !GhostHelper.isGhostActiveForDialog(peer)) return
-        val now = ConnectionsManager.getInstance(account).currentTime
-        val min = now + MIN
-        val ahead = now + AHEAD
+    fun beginShare(account: Int, peer: Long, scheduleDate: Int, repeat: Int, stars: Long, mono: Long, suggestion: MessageSuggestionParams?): Scope {
+        val first = forwardDate(account, peer, scheduleDate, repeat, stars, mono, suggestion)
+        return openScope(account, peer, first, scheduleDate == 0)
+    }
+
+    @JvmStatic
+    fun openScope(account: Int, peer: Long, first: Int, automatic: Boolean): Scope {
+        val previous = share.get()
+        share.set(if (automatic && first > 0) Plan(account, peer, first) else null)
+        return Scope(first) { share.set(previous) }
+    }
+
+    @JvmStatic
+    private fun track(account: Int, peer: Long, date: Int, automatic: Boolean, message: TLObject) {
+        if (date <= 0) return
+        val plan = share.get()?.takeIf { it.account == account && it.peer == peer && date - it.first in 0..1 }
+            ?: if (automatic) Plan(account, peer, date) else return
+        synchronized(parts) {
+            if (parts.containsKey(message)) return
+            val pending = date == plan.first
+            if (pending) {
+                plan.pending++
+                if (message is TLRPC.Message && message.id < 0) plan.ids.add(message.id)
+            }
+            parts[message] = Part(plan, date - plan.first, pending)
+        }
+    }
+
+    @JvmStatic
+    fun sendLast(account: Int, params: SendMessagesHelper.SendMessageParams) {
+        val plan = share.get()
+        if (plan != null && plan.account == account && plan.peer == params.peer) {
+            synchronized(parts) {
+                if (plan.pending > 0) {
+                    plan.last = params
+                    watch(plan)
+                    return
+                }
+                params.scheduleDate = plan.base + 1
+                deferred[params] = Part(plan, 1, false)
+            }
+        }
+        SendMessagesHelper.getInstance(account).sendMessage(params)
+    }
+
+    @JvmStatic
+    fun trackParams(account: Int, params: SendMessagesHelper.SendMessageParams, automatic: Boolean, message: TLObject) {
+        if (params.scheduleDate <= 0 || params.scheduleRepeatPeriod != 0 || params.retryMessageObject != null) return
+        synchronized(parts) {
+            val part = deferred.remove(params)
+            if (part != null) parts[message] = part
+            else track(account, params.peer, params.scheduleDate, automatic, message)
+        }
+    }
+
+    private val deferred = WeakHashMap<SendMessagesHelper.SendMessageParams, Part>()
+
+    internal fun prepareRichRequest(account: Int, request: TLObject) {
+        if (!InuConfig.GHOST_SCHEDULE_SEND.value) return
+        fun schedule(peer: TLRPC.InputPeer?, reply: TLRPC.InputReplyTo?, current: Int, repeat: Int, stars: Long): Int {
+            if (repeat != 0 || stars != 0L || reply?.monoforum_peer_id != null || peer == null) return 0
+            val id = DialogObject.getPeerDialogId(peer)
+            val next = if (current == 0 && suits(account, id)) date(account, id) else current
+            track(account, id, next, current == 0, request)
+            return next
+        }
         when (request) {
-            is TLRPC.TL_messages_sendMessage -> if (request.schedule_date != 0 && request.schedule_date < min) request.schedule_date = ahead
-            is TLRPC.TL_messages_sendMedia -> if (request.schedule_date != 0 && request.schedule_date < min) request.schedule_date = ahead
-            is TLRPC.TL_messages_sendMultiMedia -> if (request.schedule_date != 0 && request.schedule_date < min) request.schedule_date = ahead
-            is TLRPC.TL_messages_forwardMessages -> if (request.schedule_date != 0 && request.schedule_date < min) request.schedule_date = ahead
-            is TLRPC.TL_messages_sendInlineBotResult -> if (request.schedule_date != 0 && request.schedule_date < min) request.schedule_date = ahead
+            is TLRPC.TL_messages_sendMessage -> {
+                val next = schedule(request.peer, request.reply_to, request.schedule_date, request.schedule_repeat_period, request.allow_paid_stars)
+                if (next != 0) {
+                    request.schedule_date = next
+                    request.flags = request.flags or 1024
+                }
+            }
+            is TLRPC.TL_messages_sendMedia -> {
+                val next = schedule(request.peer, request.reply_to, request.schedule_date, request.schedule_repeat_period, request.allow_paid_stars)
+                if (next != 0) {
+                    request.schedule_date = next
+                    request.flags = request.flags or 1024
+                }
+            }
+            is TLRPC.TL_messages_sendMultiMedia -> {
+                val next = schedule(request.peer, request.reply_to, request.schedule_date, 0, request.allow_paid_stars)
+                if (next != 0) {
+                    request.schedule_date = next
+                    request.flags = request.flags or 1024
+                }
+            }
+            else -> return
+        }
+        dispatch(account, request, listOf(request))
+    }
+
+    @JvmStatic
+    fun justScheduled(account: Int, dialogId: Long): Boolean = synchronized(scheduledAt) {
+        val now = SystemClock.elapsedRealtime()
+        scheduledAt.entries.any { (key, at) ->
+            key.account == account && key.dialogId == dialogId && now - at in 0L until QUIET_MS
+        }
+    }
+
+    @JvmStatic
+    fun dispatchMessages(account: Int, request: TLObject, messages: List<MessageObject>) {
+        dispatch(account, request, messages.map { it.messageOwner })
+    }
+
+    private fun dispatch(account: Int, request: TLObject, messages: List<TLObject>) {
+        val now = ConnectionsManager.getInstance(account).currentTime
+        synchronized(parts) {
+            val part = parts[messages.firstOrNull() ?: return] ?: return
+            val plan = part.plan
+            if (account != plan.account || !InuHooks.isCurrentSlot(account, plan.generation)) return
+            if (plan.base < now + MIN) plan.base = date(account, plan.peer, now + AHEAD)
+            if (part.offset > 0) plan.base = maxOf(plan.base, now + AHEAD)
+            val target = plan.base + part.offset
+            when (request) {
+                is TLRPC.TL_messages_sendMessage -> request.schedule_date = target
+                is TLRPC.TL_messages_sendMedia -> request.schedule_date = target
+                is TLRPC.TL_messages_sendMultiMedia -> request.schedule_date = target
+                is TLRPC.TL_messages_sendInlineBotResult -> request.schedule_date = target
+                else -> return
+            }
+            for (message in messages) {
+                val item = parts[message] ?: continue
+                if (item.plan !== plan || !item.pending) continue
+                item.pending = false
+                plan.pending--
+                if (message is TLRPC.Message) plan.ids.remove(message.id)
+            }
+            if (plan.pending != 0) return
+            val last = plan.last ?: return
+            stopWaiting(plan)
+            deferred[last] = Part(plan, 1, false)
+            AndroidUtilities.runOnUIThread({
+                if (InuHooks.isCurrentSlot(account, plan.generation)) {
+                    val earliest = ConnectionsManager.getInstance(account).currentTime + AHEAD
+                    last.scheduleDate = maxOf(plan.base, earliest) + 1
+                    SendMessagesHelper.getInstance(account).sendMessage(last)
+                }
+            }, 1L)
         }
     }
 }

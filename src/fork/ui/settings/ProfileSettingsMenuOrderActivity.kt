@@ -1,6 +1,7 @@
 package desu.inugram.ui.settings
 
 import desu.inugram.InuConfig
+import desu.inugram.SearchRegistry
 import desu.inugram.helpers.menu.MenuOrderEntry
 import desu.inugram.helpers.menu.ProfileMenuConfig
 import desu.inugram.helpers.menu.ProfileRow
@@ -17,4 +18,15 @@ class ProfileSettingsMenuOrderActivity : MenuOrderActivity<ProfileRow>() {
         entry.item != ProfileMenuConfig.Item.ROUND_VIDEO
 
     override fun getTitle(): CharSequence = LocaleController.getString(R.string.InuProfileSettingsRowsOrder)
+
+    companion object {
+        @JvmField
+        val PAGE = SearchRegistry.Page(
+            slug = "profile-settings-rows-order",
+            titleRes = R.string.InuProfileSettingsRowsOrder,
+            iconRes = R.drawable.entiny_profile_settings_order,
+            factory = ::ProfileSettingsMenuOrderActivity,
+            parentTitleRes = R.string.InuMenuItemsVisibility,
+        )
+    }
 }

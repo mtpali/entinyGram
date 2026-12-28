@@ -1,13 +1,23 @@
 package desu.inugram.helpers
 
+import desu.inugram.helpers.archive.ArchiveDatabase
 import org.telegram.SQLite.SQLiteCursor
 import org.telegram.SQLite.SQLiteDatabase
 import org.telegram.messenger.MessagesStorage
 
+// Stay below SQLite's legacy 999-variable limit, including fixed parameters.
+// Deduplicate before splitting so an IN query never returns a row twice.
+internal fun <T> Collection<T>.sqlIdBatches(): List<List<T>> =
+    if (size <= 500) listOfNotNull(toList().takeIf { it.isNotEmpty() }) else distinct().chunked(500)
+
 object InuDatabaseHelper {
     @JvmStatic
-    fun migrate(messagesStorage: MessagesStorage) {
-        EntinyDatabase.sync(messagesStorage)
+    fun migrate(messagesStorage: MessagesStorage, account: Int) {
+        try {
+            EntinyDatabase.sync(messagesStorage)
+        } finally {
+            ArchiveDatabase.bind(account, messagesStorage)
+        }
     }
 
     fun loadBookmarks(db: SQLiteDatabase): List<Pair<Long, Int>> =
@@ -21,7 +31,11 @@ object InuDatabaseHelper {
     }
 
     fun removeBookmarks(db: SQLiteDatabase, dialogId: Long, msgIds: List<Int>) {
-        db.exec("DELETE FROM inu_bookmarks WHERE dialog_id = $dialogId AND msg_id IN (${msgIds.joinToString(",")})")
+        if (msgIds.isEmpty()) return
+        for (batch in msgIds.sqlIdBatches()) {
+            val placeholders = batch.joinToString(",") { "?" }
+            db.exec("DELETE FROM inu_bookmarks WHERE dialog_id = ? AND msg_id IN ($placeholders)", dialogId, *batch.toTypedArray())
+        }
     }
 
     fun clearBookmarks(db: SQLiteDatabase) {
@@ -47,10 +61,20 @@ object InuDatabaseHelper {
         db.exec("INSERT INTO inu_contact_changes(user_id, field, old_value, new_value, date) VALUES(?, ?, ?, ?, ?)", userId, field, oldValue, newValue, date)
     }
 
+    fun trimContactPhotos(db: SQLiteDatabase, userId: Long) {
+        db.exec(
+            """UPDATE inu_contact_changes SET old_value = NULL WHERE rowid IN (
+                SELECT rowid FROM inu_contact_changes WHERE user_id = ? AND field = 'photo' AND old_value IS NOT NULL
+                ORDER BY rowid DESC LIMIT -1 OFFSET 10
+            )""",
+            userId,
+        )
+    }
+
     fun loadContactChanges(db: SQLiteDatabase, userId: Long, limit: Int = 200): List<ContactChangeRow> {
         val list = ArrayList<ContactChangeRow>()
         val cursor = db.queryFinalized(
-            "SELECT field, old_value, new_value, date FROM inu_contact_changes WHERE user_id = ? ORDER BY date DESC LIMIT ?",
+            "SELECT field, old_value, new_value, date FROM inu_contact_changes WHERE user_id = ? ORDER BY date DESC, rowid DESC LIMIT ?",
             userId, limit,
         )
         try {
@@ -142,7 +166,10 @@ object InuDatabaseHelper {
         if (userIds == null) {
             db.exec("DELETE FROM inu_presence_logs")
         } else if (userIds.isNotEmpty()) {
-            db.exec("DELETE FROM inu_presence_logs WHERE user_id IN (${userIds.joinToString(",")})")
+            for (batch in userIds.sqlIdBatches()) {
+                val placeholders = batch.joinToString(",") { "?" }
+                db.exec("DELETE FROM inu_presence_logs WHERE user_id IN ($placeholders)", *batch.toTypedArray())
+            }
         }
     }
 
@@ -151,6 +178,8 @@ object InuDatabaseHelper {
     }
 
     fun getTableStat(db: SQLiteDatabase, table: String, textColumn: String?, rowBytes: Long): DialogCacheStat {
+        require(table.matches(Regex("^[a-zA-Z0-9_]+$"))) { "Invalid input" }
+        require(textColumn == null || textColumn.matches(Regex("^[a-zA-Z0-9_]+$"))) { "Invalid input" }
         val sum = if (textColumn != null) "SUM(LENGTH($textColumn))" else "0"
         val cursor = db.queryFinalized("SELECT COUNT(*), $sum FROM $table")
         try {

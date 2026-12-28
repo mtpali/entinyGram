@@ -110,6 +110,12 @@ import org.telegram.ui.LaunchActivity
 
 object ChatHelper {
     @JvmStatic
+    fun keepsPositionAfterReply(message: MessageObject, unreadBelow: Int, threadId: Long): Boolean =
+        InuConfig.CHAT_KEEP_POSITION_ON_REPLY.value && unreadBelow > 0 && message.wasJustSent &&
+            message.isReply && message.replyMsgId.toLong() != threadId
+
+
+    @JvmStatic
     fun shouldUseEditedDate(currentAccount: Int): Boolean = when (InuConfig.EDITED_MESSAGE_DATE_MODE.value) {
         InuConfig.EditedMessageDateModeItem.EDIT_DATE -> true
         InuConfig.EditedMessageDateModeItem.SEND_DATE -> false
@@ -175,6 +181,24 @@ object ChatHelper {
     const val OPTION_SELECT = 538
     const val OPTION_CONVERT_PRICES = 539
     const val OPTION_POLL_PREVIEW = 540
+    private fun burnMessage(activity: ChatActivity, message: MessageObject) {
+        val context = activity.parentActivity ?: return
+        AlertDialog.Builder(context, activity.resourceProvider)
+            .setTitle(LocaleController.getString(R.string.InuBurnMessage))
+            .setMessage(LocaleController.getString(R.string.InuBurnConfirm))
+            .setPositiveButton(LocaleController.getString(R.string.InuBurnDo)) { _, _ ->
+                val account = message.currentAccount
+                val dialogId = message.getDialogId()
+                desu.inugram.helpers.archive.BurnHelper.mark(account, dialogId, message.id)
+                DeletedMessagesHelper.markAsPreview(message)
+                MessagesController.getInstance(account).deleteMessages(arrayListOf(message.id), null, null, dialogId, activity.topicId.toInt(), true, 0)
+                BulletinFactory.of(activity).createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.InuBurnDone)).show()
+            }
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .show()
+    }
+
+    const val OPTION_BURN = 542
     const val OPTION_HIDE_SENDER = 541
 
     @JvmStatic
@@ -425,6 +449,14 @@ object ChatHelper {
             }
         }
 
+        if (InuConfig.BURN_MESSAGE.value && selectedObject.isOut && selectedObject.id > 0 && !selectedObject.scheduled &&
+            selectedObjectGroup == null && !DialogObject.isEncryptedDialog(activity.dialogId) && !DeletedMessagesHelper.isKept(selectedObject)
+        ) {
+            items.add(LocaleController.getString(R.string.InuBurnMessage))
+            options.add(OPTION_BURN)
+            icons.add(R.drawable.msg_delete)
+        }
+
         if (isMenuItemEnabled(MessageMenuConfig.Item.HIDE_MESSAGE)) {
             items.add(LocaleController.getString(R.string.InuHideMessage))
             options.add(OPTION_HIDE_MESSAGE)
@@ -595,7 +627,7 @@ object ChatHelper {
             icons.add(R.drawable.msg_seen)
         }
 
-        if (GhostHelper.shouldSuppressRead(activity.dialogId)) {
+        if (GhostHelper.shouldSuppressRead(activity.dialogId, activity.currentAccount)) {
             items.add(LocaleController.getString(R.string.InuMarkChatAsRead))
             options.add(OPTION_MARK_AS_READ)
             icons.add(R.drawable.msg_markread)
@@ -976,13 +1008,8 @@ object ChatHelper {
                 WebAppHelper.openTlViewer(activity, selectedObject.currentEvent ?: selectedObject.messageOwner)
             }
 
-            OPTION_ADD_FILTER -> {
-                val text = selectedObject.messageText?.toString()?.takeIf { it.isNotBlank() }
-                    ?: selectedObject.caption?.toString().orEmpty()
-                activity.presentFragment(
-                    desu.inugram.ui.settings.RegexFilterEditActivity(null, null, java.util.regex.Pattern.quote(text))
-                )
-            }
+            OPTION_BURN -> burnMessage(activity, selectedObject)
+            OPTION_ADD_FILTER -> FilterFromMessageHelper.show(activity, selectedObject)
 
             OPTION_FORWARD_NO_QUOTE -> forwardWithoutAuthor(activity, selectedObject, selectedObjectGroup)
 

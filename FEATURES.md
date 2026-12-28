@@ -10,8 +10,10 @@ most things are toggleable in `Settings → Telegram Settings`, with sensible op
 
 ## entinyGram additions
 
-- **VPN963 13.4.6** uses the Telegram base from entinyGram `v13.4.6-release.2`. Recent Chats and its sidebar, history and menu shortcuts are removed. The app's plugin installation, development provider, SDK, and execution engine are removed.
+- **VPN963 13.4.6** uses the Telegram base from entinyGram `v13.4.6-release.3`. Recent Chats and its sidebar, history and menu shortcuts are removed. The app's plugin installation, development provider, SDK, and execution engine are removed.
 
+- **Private chats** check for newer messages if the cached history ends before a recent notification or the dialog’s latest message.
+- **Release 3** adds strict download checks, file renaming before upload, link warnings, better feed navigation, read alerts, and a separate deleted-message archive. *Adapted from entinyGram/android, including work by Graveyard9988.*
 - **Release 2** adds feed albums, folder groups, proxy sorting and list transfer, optional media metadata removal, saved last seen, phone country, and the sticker preview. Folder groups apply to the main chat list. The feed tab uses the selected Telegram or custom feed.
 - **Poll preview** asks before casting a temporary vote. The vote can remain if withdrawal fails.
 - **Forward Pro editor** supports a configurable maximum height while keeping forum topic selection.

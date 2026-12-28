@@ -4,6 +4,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
 import android.content.DialogInterface
 import android.os.Bundle
@@ -13,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.collection.LongSparseArray
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import desu.inugram.InuConfig
@@ -21,6 +24,7 @@ import desu.inugram.helpers.chat.BlockedMessagesHelper
 import desu.inugram.helpers.chat.ChatExportHelper
 import desu.inugram.helpers.chat.ChatHelper
 import desu.inugram.helpers.chat.ForumDisplayHelper
+import desu.inugram.helpers.chat.SelfMessageWipeHelper
 import desu.inugram.helpers.security.GhostHelper
 import desu.inugram.ui.profile.DeleteProfilePhotosSheet
 import java.util.WeakHashMap
@@ -48,6 +52,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.Cells.TextDetailCell
 import org.telegram.ui.ChatActivity
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.ItemOptions
@@ -262,14 +267,14 @@ object ProfileHelper {
         }
         // entiny: per-chat overrides work without the global mode, so the entry is always offered
         if (!isSelf && dialogId != 0L) {
-            val ghosted = GhostHelper.isGhostActiveForDialog(dialogId)
+            val ghosted = GhostHelper.isGhostActiveForDialog(currentAccount, dialogId)
             otherItem.addSubItem(
                 ACTION_TOGGLE_GHOST_DIALOG,
                 if (ghosted) R.drawable.inu_ghost_filled else R.drawable.inu_ghost,
                 LocaleController.getString(R.string.InuGhostMode),
             )
 
-            if (GhostHelper.shouldSuppressRead(dialogId)) {
+            if (GhostHelper.shouldSuppressRead(dialogId, currentAccount)) {
                 otherItem.addSubItem(
                     ACTION_MARK_AS_READ,
                     R.drawable.msg_markread,
@@ -297,7 +302,7 @@ object ProfileHelper {
                 R.drawable.entiny_trash,
                 LocaleController.getString(R.string.InuDeleteProfilePhotos),
             )
-        } else {
+        } else if (SelfMessageWipeHelper.canDelete(currentAccount, dialogId)) {
             otherItem.addSubItem(
                 ACTION_DELETE_MY_MESSAGES,
                 R.drawable.msg_delete,
@@ -367,7 +372,7 @@ object ProfileHelper {
             }
             ACTION_DELETE_MY_MESSAGES -> {
                 val fragment = LaunchActivity.getLastFragment() ?: return true
-                desu.inugram.helpers.chat.SelfMessageWipeHelper.confirmAndDelete(fragment, currentAccount, dialogId)
+                SelfMessageWipeHelper.confirmAndDelete(fragment, currentAccount, dialogId)
             }
             ACTION_EXPORT_CHAT -> {
                 val fragment = LaunchActivity.getLastFragment() ?: return true
@@ -437,7 +442,7 @@ object ProfileHelper {
             }.onFailure { FileLog.e(it) }
         }
 
-        Toast.makeText(ApplicationLoader.applicationContext, "Profile cache cleared — close & reopen profile", Toast.LENGTH_LONG).show()
+        Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.InuProfileCacheCleared), Toast.LENGTH_LONG).show()
     }
 
     @JvmStatic
@@ -501,13 +506,7 @@ object ProfileHelper {
                 }
                 WebAppHelper.openTlViewer(fragment, items)
             }.let { opts ->
-                if (userId != 0L) {
-                    val regDate = getRegDate(userId)
-                    if (regDate != null) {
-                        opts.addGap()
-                            .addText(LocaleController.formatString(R.string.InuRegDate, regDate), 13)
-                    }
-                } else if (chat != null && chat.date != 0) {
+                if (userId == 0L && chat != null && chat.date != 0) {
                     val created = creationDate(chat)
                     opts.addGap()
                     if (created != null) {
@@ -594,11 +593,55 @@ object ProfileHelper {
         return "> " + formatShortDate(list.last().date * 1000L)
     }
 
+    private fun hasRegDate(userId: Long, chat: TLRPC.Chat?): Boolean =
+        InuConfig.SHOW_PROFILE_REG_DATE.value && (userId != 0L || chat != null && chat.date != 0)
+
+    // entiny: the date lives behind an icon in the ID row, the row of its own stays only when that row is off
     @JvmStatic
-    fun shouldShowRegDateRow(userId: Long, chat: TLRPC.Chat?): Boolean {
-        if (!InuConfig.SHOW_PROFILE_REG_DATE.value) return false
-        if (userId != 0L) return true
-        return chat != null && chat.date != 0
+    fun shouldShowRegDateRow(userId: Long, chat: TLRPC.Chat?): Boolean =
+        !shouldShowIdRow() && hasRegDate(userId, chat)
+
+    @JvmStatic
+    fun bindRegDateIcon(fragment: BaseFragment, cell: TextDetailCell, color: Int, userId: Long, chatId: Long) {
+        val chat = if (chatId != 0L) fragment.messagesController.getChat(chatId) else null
+        if (!hasRegDate(userId, chat) || getRegDateValue(userId, chat).isEmpty()) return
+        val icon = ContextCompat.getDrawable(cell.context, R.drawable.msg_calendar2)?.mutate() ?: return
+        icon.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
+        cell.setImage(icon, LocaleController.getString(R.string.InuProfileRegDate))
+        cell.setImageClickListener { showRegDate(fragment, userId, chatId) }
+    }
+
+    private fun showRegDate(fragment: BaseFragment, userId: Long, chatId: Long) {
+        val chat = if (chatId != 0L) fragment.messagesController.getChat(chatId) else null
+        val value = getRegDateValue(userId, chat)
+        if (value.isEmpty()) return
+        val title = if (userId != 0L) LocaleController.getString(R.string.InuProfileRegDateApprox)
+        else getRegDateSubtitle(userId, chat, null)
+        BulletinFactory.of(fragment).createSimpleBulletin(
+            title, value.removePrefix("~ "), LocaleController.getString(R.string.Copy),
+        ) { copyRegDate(fragment, value) }.show()
+    }
+
+    private fun copyRegDate(fragment: BaseFragment, value: String) {
+        AndroidUtilities.addToClipboard(value)
+        if (AndroidUtilities.shouldShowClipboardToast()) {
+            BulletinFactory.of(fragment).createCopyBulletin(
+                LocaleController.getString(R.string.InuProfileRegDateCopied)
+            ).show()
+        }
+    }
+
+    @JvmStatic
+    fun getRestrictionsText(user: TLRPC.User?, full: TLRPC.UserFull?): String {
+        if (!InuConfig.PROFILE_RESTRICTIONS.value || user == null || full == null) return ""
+        if (user.self || user.bot || user.deleted || UserObject.isService(user.id)) return ""
+        return listOfNotNull(
+            LocaleController.getString(R.string.InuRestrictionNoVoice).takeIf { full.voice_messages_forbidden },
+            LocaleController.getString(R.string.InuRestrictionNoCalls).takeIf { !full.phone_calls_available },
+            LocaleController.getString(R.string.InuRestrictionPremium).takeIf { full.contact_require_premium },
+            full.send_paid_messages_stars.takeIf { it > 0 }?.let { LocaleController.formatString(R.string.InuRestrictionPaid, it) },
+            LocaleController.getString(R.string.InuRestrictionReadTime).takeIf { full.read_dates_private },
+        ).joinToString("  ·  ")
     }
 
     @JvmStatic
@@ -696,14 +739,8 @@ object ProfileHelper {
 
         ItemOptions.makeOptions(fragment, view)
             .setScrimViewBackground(clipBackground)
-            .add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy)) {
-                AndroidUtilities.addToClipboard(textToCopy)
-                if (AndroidUtilities.shouldShowClipboardToast()) {
-                    BulletinFactory.of(fragment).createCopyBulletin(
-                        LocaleController.getString(R.string.InuProfileRegDateCopied)
-                    ).show()
-                }
-            }.show()
+            .add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy)) { copyRegDate(fragment, textToCopy) }
+            .show()
     }
 
     @JvmStatic

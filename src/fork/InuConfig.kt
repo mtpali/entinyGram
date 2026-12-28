@@ -25,6 +25,38 @@ object InuConfig {
     private val _items = mutableListOf<Item<*>>()
     val items: List<Item<*>> get() = _items
 
+    @JvmField val WARN_LINK_MISMATCH = BoolItem("warn_link_mismatch", false)
+    @JvmField val BURN_MESSAGE = BoolItem("burn_message", false)
+    @JvmField val CHAT_LIST_SENDER_AVATAR = BoolItem("chat_list_sender_avatar", false)
+    @JvmField val TRANSFER_PROGRESS_TEXT = BoolItem("transfer_progress_text", false)
+    @JvmField val PLAY_VIDEO_FILES = BoolItem("play_video_files", false)
+    @JvmField val SMART_LONG_CAPTIONS = BoolItem("smart_long_captions", false)
+    @JvmField val MARKDOWN_LINKS = BoolItem("markdown_links", false)
+    @JvmField val CHAT_KEEP_POSITION_ON_REPLY = BoolItem("chat_keep_position_on_reply", false)
+    @JvmField val CONFIRM_BOT_COMMANDS = BoolItem("confirm_bot_commands", false)
+    @JvmField val MEMBER_MESSAGES_MENU = BoolItem("member_messages_menu", false)
+    @JvmField val CALL_INSIGHTS = BoolItem("call_insights", false)
+    @JvmField val ASK_VOICE_CHAT_IDENTITY = BoolItem("ask_voice_chat_identity", false)
+    @JvmField val DISABLE_CALL_DEBUG_UPLOAD = BoolItem("disable_call_debug_upload", false)
+    @JvmField val AUTO_INSTANT_VIEW = BoolItem("auto_instant_view", false)
+    @JvmField val PROFILE_RESTRICTIONS = BoolItem("profile_restrictions", false)
+    @JvmField val MUTE_CAMERA_SHUTTER = BoolItem("mute_camera_shutter", false)
+    @JvmField val SEARCH_JOINED_CHANNELS = BoolItem("search_joined_channels", false)
+    @JvmField val SKIP_DELETED_BOT_MESSAGES = BoolItem("skip_deleted_bot_messages", false)
+    @JvmField val SHARED_MEDIA_RANGE = BoolItem("shared_media_range", false)
+    @JvmField val ARCHIVE_FILES_SETTLED = BoolItem("archive_files_settled", false, exportable = false)
+    @JvmField val CONTACT_PHOTO_QUALITY = IntItem("contact_photo_quality", 0)
+    @JvmField val SAVE_CONTACT_PHOTOS = BoolItem("save_contact_photos", false)
+    @JvmField val READ_NOTIFICATIONS = BoolItem("read_notifications", false)
+    @JvmField val GROUP_READ_NOTIFICATIONS = BoolItem("group_read_notifications", false)
+    @JvmField val READ_NOTIFICATIONS_PICKED = BoolItem("read_notifications_picked", false)
+    @JvmField val NOTIFY_ON_READ = BoolItem("notify_on_read", false)
+    @JvmField val STRICT_DOWNLOADS = BoolItem("strict_downloads", false)
+    @JvmField val RENAME_DOCUMENTS = BoolItem("rename_documents", false)
+    @JvmField val PASTE_PHOTO_IN_EDIT = BoolItem("paste_photo_in_edit", false)
+    @JvmField val OFFLINE_AFTER_BACKGROUND_SEND = BoolItem("offline_after_background_send", false)
+    @JvmField val GHOST_LOCKS = StringSetItem("ghost_locks")
+
     fun load(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         FontConfig.register() // entiny: ensure config items register before load
@@ -1507,7 +1539,7 @@ val MEMORY_TRIM = BoolItem("memory_trim", true)
     val ARCHIVE_SCOPE_MIGRATED = BoolItem("archive_scope_migrated", false)
 
     @JvmField
-    val ARCHIVE_MEDIA_QUOTA_GB = IntItem("archive_media_quota_gb", desu.inugram.helpers.archive.ArchiveQuota.PAUSE)
+    val ARCHIVE_MEDIA_QUOTA_GB = IntItem("archive_media_quota_gb", desu.inugram.helpers.archive.ArchiveFiles.DEFAULT_LIMIT_GB)
 
     @JvmField
     val ARCHIVE_MEDIA_SPACE_OFFER_SHOWN = BoolItem("archive_media_space_offer_shown", false, exportable = false)

@@ -3,7 +3,7 @@ package desu.inugram.ui.settings
 import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
-import desu.inugram.helpers.archive.ArchiveMediaHelper
+import desu.inugram.helpers.archive.ArchiveFiles
 import java.io.File
 import java.util.PriorityQueue
 import org.telegram.messenger.AndroidUtilities
@@ -19,18 +19,14 @@ import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.NumberTextView
 import org.telegram.ui.Storage.CacheModel
 
-class ArchiveMediaActivity(owner: Long) : BaseFragment() {
-    private val folder = ArchiveMediaHelper.SavedFolder(owner)
+class ArchiveMediaActivity : BaseFragment() {
     private class Item(val file: File, val size: Long, val modified: Long = file.lastModified())
     private val pages = ArrayList<Item>()
     private var next: Item? = null
     private var previousButton: View? = null
     private var nextButton: View? = null
+    private var sortBySize = false
     private var request = 0
-
-    init {
-        folder.account?.let(::setCurrentAccount)
-    }
 
     private var mediaLayout: CachedMediaLayout? = null
     private var model: CacheModel? = null
@@ -44,10 +40,12 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
         val width = AndroidUtilities.dp(42f)
         previousButton = menu.addItemWithWidth(MENU_PREVIOUS, R.drawable.msg_arrowright, width, LocaleController.getString(R.string.Back)).apply { scaleX = -1f }
         nextButton = menu.addItemWithWidth(MENU_NEXT, R.drawable.msg_arrowright, width, LocaleController.getString(R.string.Next))
+        menu.addItemWithWidth(MENU_SORT, R.drawable.msg_list, width, LocaleController.getString(R.string.SortBy))
         actionBar.setActionBarMenuOnItemClick(object : ActionBar.ActionBarMenuOnItemClick() {
             override fun onItemClick(id: Int) {
                 when (id) {
                     -1 -> if (actionBar.isActionModeShowed) clearSelection() else finishFragment()
+                    MENU_SORT -> chooseSort()
                     MENU_DELETE -> confirmDelete()
                     MENU_NEXT -> next?.let { pages.add(it); load() }
                     MENU_PREVIOUS -> if (pages.isNotEmpty()) {
@@ -95,6 +93,26 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
         return fragmentView
     }
 
+    private fun chooseSort() {
+        val options = arrayOf<CharSequence>(
+            LocaleController.getString(R.string.InuArchiveSortNormal),
+            LocaleController.getString(R.string.InuArchiveSortSize),
+        )
+        showDialog(
+            RadioDialogBuilder(parentActivity ?: return)
+                .setTitle(LocaleController.getString(R.string.SortBy))
+                .setItems(options, if (sortBySize) 1 else 0) { _, index ->
+                    val bySize = index == 1
+                    if (bySize != sortBySize) {
+                        sortBySize = bySize
+                        pages.clear()
+                        load()
+                    }
+                }
+                .create(),
+        )
+    }
+
     private fun load() {
         val token = ++request
         val before = pages.lastOrNull()
@@ -103,25 +121,24 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
         previousButton?.visibility = View.GONE
         nextButton?.visibility = View.GONE
         actionBar.setSubtitle(LocaleController.getString(R.string.InuArchiveMediaCounting))
-        folder.read { paths ->
-            val order = compareByDescending<Item> { it.modified }.thenBy { it.file.path }
-            val newest = PriorityQueue(PAGE_SIZE, order.reversed())
+        val normal = compareByDescending<Item> { it.modified }.thenBy { it.file.path }
+        val order = if (sortBySize) compareByDescending<Item> { it.size }.then(normal) else normal
+        ArchiveFiles.post {
+            val page = PriorityQueue(PAGE_SIZE, order.reversed())
             var hasMore = false
             fun consider(file: File, size: Long) {
-                if (!ArchiveMediaHelper.isStaleOrFinal(file)) return
                 val item = Item(file, size)
                 if (before != null && order.compare(item, before) <= 0) return
-                if (newest.size == PAGE_SIZE) {
+                if (page.size == PAGE_SIZE) {
                     hasMore = true
-                    if (order.compare(item, newest.peek()) >= 0) return
-                    newest.poll()
+                    if (order.compare(item, page.peek()) >= 0) return
+                    page.poll()
                 }
-                newest.add(item)
+                page.add(item)
             }
-            ArchiveMediaHelper.forEachCopy(folder.userId, ::consider)
-            ArchiveMediaHelper.forEachTelegramFile(paths, ::consider)
+            ArchiveFiles.forEachFile(::consider)
             val result = CacheModel(true)
-            for (item in newest.sortedWith(order)) {
+            for (item in page.sortedWith(order)) {
                 val type = typeOf(item.file)
                 result.add(type, CacheModel.FileInfo(item.file).also {
                     it.type = type
@@ -129,9 +146,9 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
                 })
             }
             AndroidUtilities.runOnUIThread {
-                if (isFinished || request != token || !folder.isCurrent()) return@runOnUIThread
+                if (isFinished || request != token) return@runOnUIThread
                 model = result
-                next = if (hasMore) newest.peek() else null
+                next = if (hasMore) page.peek() else null
                 mediaLayout?.setCacheModel(result)
                 previousButton?.visibility = if (before != null) View.VISIBLE else View.GONE
                 nextButton?.visibility = if (hasMore) View.VISIBLE else View.GONE
@@ -167,8 +184,8 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
                 .setPositiveButton(LocaleController.getString(R.string.Delete)) { _, _ ->
                     val selected = current.selectedFiles.map { it.file }
                     clearSelection()
-                    folder.deleteSelected(selected) { success ->
-                        if (!isFinished && folder.isCurrent()) {
+                    ArchiveFiles.delete(selected) { success ->
+                        if (!isFinished) {
                             if (!success) org.telegram.ui.Components.BulletinFactory.of(this)
                                 .createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.ErrorOccurred)).show()
                             load()
@@ -187,6 +204,7 @@ class ArchiveMediaActivity(owner: Long) : BaseFragment() {
         private const val MENU_DELETE = 1
         private const val MENU_PREVIOUS = 2
         private const val MENU_NEXT = 3
+        private const val MENU_SORT = 4
         private const val PAGE_SIZE = 500
 
         private val PHOTO = setOf("jpg", "jpeg", "png", "webp", "heic", "bmp")

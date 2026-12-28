@@ -80,7 +80,6 @@ object ChatActionsHelper {
     const val ACTION_SEL_SELECT_ALL = 1509
     const val ACTION_NO_QUOTE_FORWARD = 1510
     const val ACTION_SEL_SHOT = 1511
-    private const val SELECT_ALL_LIMIT = 100
     private const val SELECTION_RENDER_DEBOUNCE_MS = 32L
 
     private const val SUBMENU_HEADER_CELLS = 2
@@ -89,13 +88,25 @@ object ChatActionsHelper {
         val visible = InuConfig.CHAT_MENU_ITEMS.value
             .filter { it.enabled && it.item.isEntinyMenuItem && it.item.isFeatureOn }
             .filter { isEntinyItemAvailable(it.item, activity) }
-        if (visible.isEmpty() || InuConfig.CHAT_MENU_ITEMS.value.none { it.enabled && it.item == ChatMenuConfig.Item.ENTINY_MENU }) return
+        val pickRead = InuConfig.READ_NOTIFICATIONS_PICKED.value && activity.currentEncryptedChat == null &&
+            ReadNotifications.canPick(activity.currentAccount, activity.dialogId)
+        if ((!pickRead && visible.isEmpty()) || InuConfig.CHAT_MENU_ITEMS.value.none { it.enabled && it.item == ChatMenuConfig.Item.ENTINY_MENU }) return
         val popup = headerItem.getPopupLayout()
         val submenu = ItemOptions.swipeback(popup, activity.resourceProvider)
         submenu.add(R.drawable.ic_ab_back, LocaleController.getString(R.string.Back)) {
             popup.swipeBack?.closeForeground()
         }
         submenu.addGap()
+        if (pickRead) {
+            val account = activity.currentAccount
+            val dialog = activity.dialogId
+            val selected = ReadNotifications.picked(account, dialog)
+            val label = LocaleController.getString(R.string.InuNotifyOnRead)
+            submenu.add(R.drawable.input_notify_on, if (selected) "✓ $label" else label) {
+                ReadNotifications.toggle(account, dialog)
+                headerItem.closeSubMenu()
+            }
+        }
         for (entry in visible) {
             val item = entry.item
             submenu.add(item.iconRes, LocaleController.getString(item.labelRes)) {
@@ -124,7 +135,7 @@ object ChatActionsHelper {
                 activity.dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId
             ChatMenuConfig.Item.TYPING_SPOOF -> notEncrypted &&
                 TypingSpoofHelper.canSpoofTyping(activity.currentAccount, activity.dialogId)
-            ChatMenuConfig.Item.CHAT_MARK_READ -> notEncrypted && GhostHelper.shouldSuppressRead(activity.dialogId)
+            ChatMenuConfig.Item.CHAT_MARK_READ -> notEncrypted && GhostHelper.shouldSuppressRead(activity.dialogId, activity.currentAccount)
             ChatMenuConfig.Item.REGEX_CHAT_FILTERS,
             ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES -> activity.currentEncryptedChat == null
             else -> true
@@ -248,7 +259,7 @@ object ChatActionsHelper {
             ChatMenuConfig.Item.CHAT_PROXY.id, R.drawable.outline_shield_check,
             LocaleController.getString(R.string.ProxySettings),
         )
-        if (notEncrypted && !ChatObject.isChannelAndNotMegaGroup(activity.currentChat) && dialogId != UserConfig.getInstance(activity.currentAccount).clientUserId) {
+        if (notEncrypted && SelfMessageWipeHelper.canDelete(activity.currentAccount, dialogId)) {
             headerItem.lazilyAddSubItem(
                 ChatMenuConfig.Item.CHAT_DELETE_MY_MESSAGES.id, R.drawable.msg_delete,
                 LocaleController.getString(R.string.InuDeleteMyMessages),
@@ -395,7 +406,7 @@ object ChatActionsHelper {
             }
 
             ACTION_SELECT_RANGE -> fillSelectionGaps(activity)
-            ACTION_NO_QUOTE_FORWARD -> forwardSelectionNoQuote(activity)
+            ACTION_NO_QUOTE_FORWARD -> forwardSelectionNoQuote(activity, true)
             ACTION_SEL_SELECT_ALL -> selectAllLoaded(activity)
             ACTION_SEL_SAVE, ACTION_SEL_FORWARD_NO_QUOTE, ACTION_SEL_GALLERY, ACTION_SEL_DOWNLOADS, ACTION_SEL_SHOT ->
                 return selectionMenus[activity]?.let { handleSelectionClick(it, id) } ?: false
@@ -618,7 +629,7 @@ object ChatActionsHelper {
             activity.selectedMessagesIds,
             activity,
             { activity.clearSelectionMode() },
-            { forwardSelectionNoQuote(activity) },
+            { forwardSelectionNoQuote(activity, true) },
         )
         addSelectionItems(menu)
         menu.overflow.addSubItem(ACTION_SEL_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
@@ -637,19 +648,23 @@ object ChatActionsHelper {
         actionModeViews: ArrayList<View>,
         forward: Utilities.Callback<View>,
     ): SelectionMenu {
-        val overflow = ActionBarMenuItem(
+        val overflow = object : ActionBarMenuItem(
             layout.context,
             null,
             fragment.getThemedColor(Theme.key_actionBarActionModeDefaultSelector),
             fragment.getThemedColor(Theme.key_actionBarActionModeDefaultIcon),
             false,
             fragment.resourceProvider,
-        )
+        ) {
+            override fun toggleSubMenu(topView: View?, fromView: View?) {
+                setSubItemShown(ACTION_SELECT_RANGE, layout.inu_canSelectRange())
+                super.toggleSubMenu(topView, fromView)
+            }
+        }
         overflow.setIcon(R.drawable.ic_ab_other)
         overflow.contentDescription = LocaleController.getString(R.string.AccDescrMoreOptions)
         overflow.isDuplicateParentStateEnabled = false
         overflow.visibility = View.GONE
-        overflow.setOnClickListener { overflow.toggleSubMenu() }
         actionModeLayout.addView(
             overflow,
             LinearLayout.LayoutParams(AndroidUtilities.dp(54f), ViewGroup.LayoutParams.MATCH_PARENT),
@@ -668,21 +683,22 @@ object ChatActionsHelper {
                 val before = fragment.parentLayout?.lastFragment
                 forward.run(overflow)
                 val after = fragment.parentLayout?.lastFragment
-                // entiny: SharedMediaLayout clears flags on entry, so set hide-author only when the picker actually opened
                 if (after !== before && after is DialogsActivity) {
                     ChatHelper.prepareForward(true)
                 }
             },
         )
         overflow.setDelegate { id ->
-            if (id == ACTION_SEL_SELECT_ALL) {
-                layout.inu_selectAllLoaded()
+            if (id == ACTION_SEL_SELECT_ALL || id == ACTION_SELECT_RANGE) {
+                layout.inu_selectAllLoaded(id == ACTION_SELECT_RANGE)
                 true
             } else {
                 handleSelectionClick(menu, id)
             }
         }
         addSelectionItems(menu)
+        overflow.addSubItem(ACTION_SELECT_RANGE, R.drawable.msg_select, LocaleController.getString(R.string.InuSelectRange))
+        overflow.setOnClickListener { overflow.toggleSubMenu() }
         overflow.addSubItem(ACTION_SEL_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
         return menu
     }
@@ -855,9 +871,11 @@ object ChatActionsHelper {
         menu.clearSelection.run()
     }
 
+    // entiny: the Java call sites are the bottom bar, so the Forward Pro entry matches the bar the tap came from
     @JvmStatic
-    fun forwardSelectionNoQuote(activity: ChatActivity) {
-        activity.openForward(true, true)
+    @JvmOverloads
+    fun forwardSelectionNoQuote(activity: ChatActivity, fromActionBar: Boolean = false) {
+        activity.openForward(fromActionBar, true)
     }
 
     private fun translateSelection(activity: ChatActivity) {
@@ -1158,14 +1176,11 @@ object ChatActionsHelper {
     private fun selectAllLoaded(activity: ChatActivity) {
         val dialogId = activity.dialogId
         val picked = ArrayList<MessageObject>()
-        var count = activity.selectedMessagesIds[0].size() + activity.selectedMessagesIds[1].size()
         for (msg in activity.messages) {
-            if (count >= SELECT_ALL_LIMIT) break
             if (msg.isDateObject || msg.id <= 0 || msg.messageOwner is TLRPC.TL_messageService) continue
             val arr = activity.selectedMessagesIds[if (msg.dialogId == dialogId) 0 else 1]
             if (arr.indexOfKey(msg.id) >= 0) continue
             picked.add(msg)
-            count++
         }
         if (picked.isEmpty()) return
         for (i in picked.indices) {

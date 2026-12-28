@@ -1,6 +1,6 @@
 # Telegram personal fork
 
-Based on [entinyGram/android v13.4.6-release.2](https://github.com/entinyGram/android/releases/tag/v13.4.6-release.2), commit `c402281edf7d5c59329e2190fee13c56d9e9ee97`. Telegram Android is pinned by `upstream-commit`.
+Based on [entinyGram/android v13.4.6-release.3](https://github.com/entinyGram/android/releases/tag/v13.4.6-release.3), commit `9e99476d56879856e3f2d533339d40888ec1083c`. Telegram Android is pinned by `upstream-commit`.
 
 The app is named **Telegram**. Its default black-and-white launcher icon comes from [mtpali/NagramXF](https://github.com/mtpali/NagramXF), commit `3c9bd86df5200008b00b998b51d262f7c6b8a64d`. The blue stock Telegram icon remains selectable. The old entinyGram launcher and notification icons are removed. Source attribution and the original icon project's license are in `src/res/launcher/nagramxf/`.
 
@@ -16,9 +16,17 @@ Recent Chats is removed, including history writes, drawer and chat menu entries,
 
 ## Release 2 integration
 
-Branch `vpn963-v13.4.6-release.2` starts from build 38. The native Telegram pin is unchanged. The new feed host replaces the previous feed integration and album fix. Existing feed preferences, the wide post setting, and the per-account prepared texts are retained. Each account initially uses the previous excluded-channel list until it saves its own selection. The custom Forward Pro implementation retains forum topic routing.
+Branch `vpn963-v13.4.6-release.3` starts from build 38. The native Telegram pin is unchanged. The new feed host replaces the previous feed integration and album fix. Existing feed preferences, the wide post setting, and the per-account prepared texts are retained. Each account initially uses the previous excluded-channel list until it saves its own selection. The custom Forward Pro implementation retains forum topic routing.
 
 The fork keeps its Bun setup and two-ABI release workflow. The upstream external engine downloads, plugin runtime, SDK, Recent Chats history and layout picker remain excluded. The retired table name appears only in the database cleanup list.
+
+## Release 3 integration
+
+Branch `vpn963-v13.4.6-release.3` starts from `4923c2bc0ff63049a6774d92834c00d7ffc31bac` (build 41). The Telegram pin stays unchanged. The native overlay comes from a three-way comparison of the materialized Release 2, Release 3 and VPN963 trees. Release 3 code and resources are adapted from [entinyGram/android](https://github.com/entinyGram/android/tree/9e99476d56879856e3f2d533339d40888ec1083c), including contributions by Graveyard9988.
+
+The integration retains VPN963 forwarding with topic selection, the translator and its settings, chat headers, the input layout, tabs, proxy tools, streamer protection, Persian calendar, app identity and API 26 minimum. The corresponding upstream replacements and optional external engines are excluded. There is no new all-files access request.
+
+On ordinary private chat opens, a cached page that appears complete but trails a recent notification or dialog top triggers one forward history request. Only message IDs, peer IDs and monotonic timestamps are retained in a bounded per-account memory cache. Test with text and voice, switching accounts, delayed sync and a disconnected network. Also check that preview, explicit jumps, filters, groups and secret chats retain their own behavior. This is a mitigation for a cache race. Device reproduction is still needed.
 
 ## Build and downloads
 
@@ -29,7 +37,7 @@ The **Build Telegram APKs** workflow builds two signed APKs:
 | `Telegram-13.4.6-armv7.apk` | `armeabi-v7a` | 32-bit ARM |
 | `Telegram-13.4.6-armv8.apk` | `arm64-v8a` | 64-bit ARM |
 
-Both require Android 8.0 or newer. Pushes to `main` and the development branch run the workflow; it can also be run manually. Successful builds are published as GitHub preview releases, with SHA-256 checksums and per-ABI build metadata. Version codes start at `2026121500` plus the workflow run number.
+Both require Android 8.0 or newer. Pushes to `main` and the development branch run the workflow; it can also be run manually. Successful builds are published as GitHub preview releases, with SHA-256 checksums and per-ABI build metadata. Version codes start at `2026122800` plus the workflow run number.
 
 The package ID remains `ua.entaytion.entinygram`, so account/data identity is retained. APKs are signed with the development keystore already provided in the Telegram source. For long-term public distribution, configure a private signing key and keep it consistent across builds. Android will accept an update only when its signing certificate matches the installed app.
 

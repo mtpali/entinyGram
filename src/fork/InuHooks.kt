@@ -7,7 +7,6 @@ import android.os.Build
 import android.view.WindowManager
 import desu.inugram.helpers.CrashReporter
 import desu.inugram.helpers.LoginHelper
-import desu.inugram.helpers.ProxyVpnHelper
 import desu.inugram.helpers.SafeModeHelper
 import desu.inugram.helpers.ShortcutHelper
 import desu.inugram.helpers.SplashScreenHelper
@@ -48,8 +47,8 @@ import org.telegram.ui.LauncherIconController
 import java.util.concurrent.atomic.AtomicLongArray
 import android.widget.Toast
 import desu.inugram.helpers.archive.ArchiveCache
-import desu.inugram.helpers.archive.ArchiveMediaHelper
-import desu.inugram.helpers.archive.KeptMedia
+import desu.inugram.helpers.archive.ArchiveFiles
+import desu.inugram.helpers.archive.BurnHelper
 import desu.inugram.helpers.chat.BlockedMessagesHelper
 import desu.inugram.helpers.feed.FeedController
 import desu.inugram.helpers.chat.BookmarksHelper
@@ -141,7 +140,6 @@ object InuHooks {
             generations.incrementAndGet(account)
             ArchiveCache.invalidateSlot(account)
         }
-        KeptMedia.invalidateSlot(account)
         PinHelper.resetSlot(account)
         HiddenDialogsHelper.resetSlot(account)
         FolderMembershipHelper.resetSlot(account)
@@ -153,7 +151,7 @@ object InuHooks {
         BlockedMessagesHelper.resetSlot(account)
         FeedController.resetSlot(account)
         DialogEntriesHelper.resetSlot(account)
-        ArchiveMediaHelper.resetSlot(account)
+        ArchiveFiles.resetSlot(account)
         TypingSpoofHelper.resetSlot(account)
         GhostHelper.resetSlot(account)
         SearchFromHelper.resetSlot(account)
@@ -166,7 +164,10 @@ object InuHooks {
 
     private val slotObserver = NotificationCenter.NotificationCenterDelegate { id, account, _ ->
         when (id) {
-            NotificationCenter.appDidLogout -> invalidateSlot(account)
+            NotificationCenter.appDidLogout -> {
+                invalidateSlot(account)
+                BurnHelper.clearAccount(account)
+            }
             NotificationCenter.onDatabaseReset -> {
                 invalidateSlot(account)
                 reloadSlot(account)
@@ -213,12 +214,13 @@ object InuHooks {
 
     @JvmStatic
     fun preInit(context: Context) {
+        desu.inugram.helpers.FullWipeHelper.runIfRequested(context)
         CrashReporter.install()
         InuConfig.load(context)
         AndroidUtilities.inu_applyTabletMode(InuConfig.TABLET_MODE.value)
         SafeModeHelper.init(context)
-        CrashReporter.collectNativeExit(context)
         desu.inugram.helpers.proxy.CensorshipHelper.init()
+        CrashReporter.collectNativeExit(context)
     }
 
     /**
@@ -239,7 +241,7 @@ object InuHooks {
         }
         Utilities.globalQueue.postRunnable {
             CloudSettingsHelper.syncAutoSyncListener()
-            ProxyVpnHelper.init(context)
+            desu.inugram.helpers.ProxyVpnHelper.init(context)
             if (InuConfig.STRIP_TRACKING_PARAMS_ON_OPEN.value || InuConfig.STRIP_TRACKING_PARAMS_ON_PASTE.value) {
                 UrlCleanerHelper.preload()
             }
@@ -361,6 +363,7 @@ object InuHooks {
     @JvmStatic
     fun onAuthSuccess(account: Int) {
         invalidateSlot(account)
+        BurnHelper.clearAccount(account)
         PasscodeHelper.removeForAccount(account)
         desu.inugram.helpers.accounts.BotAccountHelper.ensurePolling()
     }
@@ -376,7 +379,6 @@ object InuHooks {
         CrashReporter.maybeShowReportSheet(launchActivity)
         desu.inugram.helpers.accounts.BotAccountHelper.ensurePolling()
         desu.inugram.helpers.LogsHelper.trimIfNeeded()
-        ProxyVpnHelper.reconcile()
         DrawerHelper.refreshUpdateState()
         desu.inugram.helpers.security.GhostHelper.syncPresence(org.telegram.messenger.UserConfig.selectedAccount)
     }
@@ -384,6 +386,7 @@ object InuHooks {
     @JvmStatic
     fun onFragmentResume(fragment: BaseFragment) {
         LinkedChatsHelper.onFragmentResume(fragment)
+        desu.inugram.helpers.ProxyVpnHelper.reconcile()
         if (InuConfig.ALLOW_SCREENSHOTS.value && !InuConfig.STREAMER_MODE.value) {
             val window = fragment.parentActivity?.window
             if (window != null && window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {

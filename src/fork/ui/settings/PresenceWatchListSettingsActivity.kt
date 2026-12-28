@@ -1,6 +1,7 @@
 package desu.inugram.ui.settings
 
 import android.view.View
+import desu.inugram.SearchRegistry
 import desu.inugram.helpers.DialogPicker
 import desu.inugram.helpers.InuDatabaseHelper
 import desu.inugram.helpers.InuUtils
@@ -199,10 +200,13 @@ class PresenceWatchListSettingsActivity : SettingsPageActivity() {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.InuPresenceLogEmpty)).show()
                     return@runOnUIThread
                 }
-                val format = SimpleDateFormat("dd MMM, HH:mm:ss", Locale.getDefault())
-                val lines = logs.map { (_, statusType, timestamp) ->
-                    "${format.format(Date(timestamp * 1000L))} — $statusType"
-                }.toTypedArray<CharSequence>()
+                val format = logTimeFormat()
+                val date = Date()
+                val lines = Array<CharSequence>(logs.size) { i ->
+                    val (_, statusType, timestamp) = logs[i]
+                    date.time = timestamp * 1000L
+                    "${format.format(date)} — $statusType"
+                }
                 AlertDialog.Builder(context, resourceProvider)
                     .setTitle(userName(userId))
                     .setItems(lines) { _, _ -> }
@@ -220,5 +224,31 @@ class PresenceWatchListSettingsActivity : SettingsPageActivity() {
         private val BUTTON_ADD = InuUtils.generateId()
         private val BUTTON_CLEAR_ALL_LOGS = InuUtils.generateId()
         private const val USER_BASE = 26000
+
+        @JvmField
+        val PAGE = SearchRegistry.Page(
+            slug = "presence-watch-list",
+            titleRes = R.string.InuPresenceWatchList,
+            iconRes = R.drawable.entiny_profile_accounts,
+            factory = ::PresenceWatchListSettingsActivity,
+            parentTitleRes = R.string.InuRootPrivacy,
+            autoCollect = false,
+            entries = listOf(
+                SearchRegistry.Entry("presence-watch-add", R.string.InuPresenceWatchAdd, BUTTON_ADD),
+                SearchRegistry.Entry("presence-clear-logs", R.string.InuPresenceClearAllLogs, BUTTON_CLEAR_ALL_LOGS),
+            ),
+        )
+        private var cachedLogFormatLocale: Locale? = null
+        private var cachedLogFormat: SimpleDateFormat? = null
+
+        private fun logTimeFormat(): SimpleDateFormat {
+            val locale = Locale.getDefault()
+            val cached = cachedLogFormat
+            if (cached != null && cachedLogFormatLocale == locale) return cached
+            return SimpleDateFormat("dd MMM, HH:mm:ss", locale).also {
+                cachedLogFormatLocale = locale
+                cachedLogFormat = it
+            }
+        }
     }
 }

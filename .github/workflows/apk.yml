@@ -2,7 +2,7 @@ name: Build Telegram APKs
 
 on:
   push:
-    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0, vpn963-v13.4.6, vpn963-v13.4.6-release.2]
+    branches: [main, telegram-name-and-icons, vpn963-slim-settings, vpn963-v13.0.2, vpn963-v13.4.0, vpn963-v13.4.6, vpn963-v13.4.6-release.2, vpn963-v13.4.6-release.3]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BASE_BUILD_CODE: 2026121500
+  BASE_BUILD_CODE: 2026122800
 
 jobs:
   configuration:
@@ -127,6 +127,7 @@ jobs:
             ./gradlew "${gradle_args[@]}" "$@"
           }
           set -o pipefail
+          run_gradle :InuCore:test --tests desu.inugram.core.chat.IncomingHistoryTest
           run_gradle :TMessagesProj:compileReleaseKotlin :TMessagesProj:compileReleaseJavaWithJavac :TMessagesProj_App:compileReleaseJavaWithJavac
           run_gradle :TMessagesProj_App:assembleRelease
       - name: Check APK and stage output
@@ -169,8 +170,9 @@ jobs:
           set -euo pipefail
           tag="telegram-preview-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
           cat > release-notes.md <<'NOTES'
-          Telegram 13.4.6 personal build, based on entinyGram v13.4.6-release.2.
+          Telegram 13.4.6 personal build, based on entinyGram v13.4.6-release.3.
 
+          - Check for a newer private message when opening stale cached history.
           - Telegram app name, VPN963 settings and NagramXF default icon.
           - Recent Chats, plugin runtime, installation, SDK and market are removed from this fork.
           - Blue stock Telegram icon retained; old entinyGram icon removed.
