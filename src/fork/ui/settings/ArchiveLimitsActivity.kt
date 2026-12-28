@@ -52,7 +52,7 @@ class ArchiveLimitsActivity : SettingsPageActivity() {
         val limit = ArchiveFiles.limitLabel(InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value)
         items.add(UItem.asButton(BUTTON_FILES, LocaleController.getString(R.string.InuCacheMediaCategory), usageLabel(current)))
         items.add(UItem.asButton(BUTTON_QUOTA, LocaleController.getString(R.string.InuArchiveQuota), limit))
-        if (current?.paused == true) {
+        if (current?.paused == true && InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value > 0) {
             items.add(UItem.asButton(BUTTON_TRIM, LocaleController.formatString(R.string.InuArchiveTrim, limit)).red())
             items.add(UItem.asShadow(LocaleController.formatString(R.string.InuArchiveQuotaPauseInfo, limit)))
         } else {
@@ -87,7 +87,7 @@ class ArchiveLimitsActivity : SettingsPageActivity() {
 
     private fun showQuotas() {
         val values = ArchiveFiles.limitOptions()
-        val current = ArchiveFiles.normalizeLimit(InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value)
+        val current = InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value
         val labels = values.map { RadioDialogBuilder.Item(ArchiveFiles.limitLabel(it)) }
         showDialog(RadioDialogBuilder(context ?: return, getResourceProvider())
             .setTitle(LocaleController.getString(R.string.InuArchiveQuota))

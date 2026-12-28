@@ -285,7 +285,7 @@ object SettingsBackupHelper {
 
     private fun isValidInuValue(key: String, value: Any): Boolean = when (key) {
         InuConfig.DELETED_MESSAGES_TTL.key -> value is Int && value >= 0
-        InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key -> value is Int && value >= -1
+        InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key -> value is Int && value >= ArchiveFiles.PAUSE
         else -> true
     }
 
@@ -365,7 +365,7 @@ object SettingsBackupHelper {
         val curQuota = (inuSnap[InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key] as? Number)?.toInt()
             ?: InuConfig.ARCHIVE_MEDIA_QUOTA_GB.default
         val incQuota = inuPuts[InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key] as? Int
-        val quotaStricter = incQuota != null && isStricterLimit(ArchiveFiles.normalizeLimit(curQuota), ArchiveFiles.normalizeLimit(incQuota))
+        val quotaStricter = incQuota != null && isStricterLimit(curQuota, incQuota)
 
         if (!ttlStricter && !quotaStricter) return null
         return StricterArchiveLimits(

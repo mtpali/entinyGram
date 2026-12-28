@@ -46,8 +46,9 @@ object ArchiveFiles {
     internal const val LEGACY = 2
 
     private const val GIB = 1024L * 1024 * 1024
-    const val DEFAULT_LIMIT_GB = 5
-    private val LIMITS_GB = intArrayOf(1, 2, 5, 10)
+    const val PAUSE = -1
+    private const val PAUSE_BYTES = 5 * GIB
+    private val LIMITS_GB = intArrayOf(PAUSE, 0, 1, 2, 5, 10)
 
     internal const val STARTUP_DELAY_MS = 20_000L
     private const val SWEEP_DELAY_MS = 2_000L
@@ -446,12 +447,17 @@ object ArchiveFiles {
 
     fun limitOptions(): IntArray = LIMITS_GB
 
-    // entiny: older versions stored -1 for a pause and 0 for no limit
-    fun normalizeLimit(gb: Int): Int = if (gb > 0) gb else DEFAULT_LIMIT_GB
+    fun limitLabel(gb: Int): String = when {
+        gb < 0 -> LocaleController.getString(R.string.InuArchiveQuotaPause) + " · " + AndroidUtilities.formatFileSize(PAUSE_BYTES)
+        gb == 0 -> LocaleController.getString(R.string.InuArchiveQuotaOff)
+        else -> AndroidUtilities.formatFileSize(gb * GIB)
+    }
 
-    fun limitLabel(gb: Int): String = AndroidUtilities.formatFileSize(normalizeLimit(gb) * GIB)
-
-    private fun limitBytes(): Long = normalizeLimit(InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value) * GIB
+    private fun limitBytes(gb: Int): Long = when {
+        gb < 0 -> PAUSE_BYTES
+        gb == 0 -> Long.MAX_VALUE
+        else -> gb * GIB
+    }
 
     private fun usedBytes(): Long {
         if (used < 0) {
@@ -468,11 +474,13 @@ object ArchiveFiles {
 
     // entiny: an archive that is over the limit already takes nothing new, only the user may have it cut down
     private fun admit(size: Long): Boolean {
-        val limit = limitBytes()
+        val gb = InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value
+        if (gb == 0) return true
+        val limit = limitBytes(gb)
         val current = usedBytes()
         if (current <= limit && size <= limit) {
             val waiting = reserved.values.sum()
-            evict(current + waiting + size - limit)
+            if (gb > 0) evict(current + waiting + size - limit)
             if (usedBytes() + waiting + size <= limit) return true
         }
         reportRefusal()
@@ -497,13 +505,14 @@ object ArchiveFiles {
     }
 
     internal fun isOverLimit(gb: Int, onResult: (Boolean) -> Unit) = post {
-        val over = runCatching { ArchiveDatabase.exists() && usedBytes() > normalizeLimit(gb) * GIB }.onFailure { FileLog.e(it) }.getOrDefault(false)
+        val over = runCatching { gb > 0 && ArchiveDatabase.exists() && usedBytes() > limitBytes(gb) }.onFailure { FileLog.e(it) }.getOrDefault(false)
         AndroidUtilities.runOnUIThread { onResult(over) }
     }
 
     // entiny: called only after the user agreed to the limit
     internal fun applyLimit(done: () -> Unit) = post {
-        if (ArchiveDatabase.exists()) evict(usedBytes() - limitBytes())
+        val gb = InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value
+        if (gb > 0 && ArchiveDatabase.exists()) evict(usedBytes() - limitBytes(gb))
         AndroidUtilities.runOnUIThread(done)
     }
 
@@ -735,7 +744,7 @@ object ArchiveFiles {
                 orphanBytes += size
             }
         }
-        val paused = runCatching { ArchiveDatabase.exists() && usedBytes() > limitBytes() }.onFailure { FileLog.e(it) }.getOrDefault(false)
+        val paused = runCatching { ArchiveDatabase.exists() && usedBytes() > limitBytes(InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value) }.onFailure { FileLog.e(it) }.getOrDefault(false)
         return Usage(count, bytes, paused, !complete, scannedAt, orphans, orphanBytes)
     }
 

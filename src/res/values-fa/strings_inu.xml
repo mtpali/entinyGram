@@ -53,7 +53,8 @@
     <string name="InuArchiveLimitMobile">محدودیت حجم با داده تلفن همراه</string>
     <string name="InuArchiveLimitWifi">محدودیت حجم با وای‌فای</string>
     <string name="InuArchiveQuota">محدودیت حجم بایگانی</string>
-    <string name="InuArchiveQuotaInfo">یک محدودیت برای همهٔ حساب‌ها. با رسیدن به آن، قدیمی‌ترین پیوست‌ها برای باز شدن جا برای همیشه حذف می‌شوند. پیام‌ها و تاریخچهٔ ویرایش در بایگانی می‌مانند.</string>
+    <string name="InuArchiveQuotaOff">بدون محدودیت</string>
+    <string name="InuArchiveQuotaInfo">سقف حجم بین همهٔ حساب‌ها مشترک است. در حالت توقف، پس از ۵ گیگابایت پیوست جدید ذخیره نمی‌شود. در حالت بدون محدودیت سقف حجم وجود ندارد. با انتخاب سقف عددی، برای باز کردن جا قدیمی‌ترین پیوست‌ها برای همیشه حذف می‌شوند. متن پیام‌ها و تاریخچهٔ ویرایش باقی می‌مانند.</string>
     <string name="InuArchiveMediaDeleteSelected">فایل‌های انتخاب‌شده حذف شوند؟ این فایل‌ها از بایگانی هم حذف می‌شوند.</string>
     <string name="InuArchiveMediaPublic">دانلود در گروه‌ها و کانال‌های عمومی</string>
     <string name="InuArchiveMediaPublicInfo">به‌طور پیش‌فرض خاموش: گفتگوهای عمومی بیشترین داده را مصرف می‌کنند. فایل‌هایی که روی دستگاه هستند در هر حال ذخیره می‌شوند</string>

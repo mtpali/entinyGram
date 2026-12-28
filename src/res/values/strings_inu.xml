@@ -54,7 +54,8 @@
     <string name="InuArchiveLimitMobile">Size limit on mobile data</string>
     <string name="InuArchiveLimitWifi">Size limit on Wi-Fi</string>
     <string name="InuArchiveQuota">Archive size limit</string>
-    <string name="InuArchiveQuotaInfo">One limit for all accounts. When it is reached, the oldest attachments are permanently deleted to make room. Messages and edit history stay in the archive.</string>
+    <string name="InuArchiveQuotaOff">Unlimited</string>
+    <string name="InuArchiveQuotaInfo">The limit applies to all accounts. Pause stops saving new attachments at 5 GB. Unlimited keeps them without a size cap. A numeric limit permanently deletes the oldest attachments to make room. Messages and edit history are kept.</string>
     <string name="InuArchiveMediaDeleteSelected">Delete the selected files? They will be removed from the archive too.</string>
     <string name="InuArchiveMediaPublic">Download in public groups and channels</string>
     <string name="InuArchiveMediaPublicInfo">Off by default: public chats use the most traffic. Files already on the device are saved anyway</string>
