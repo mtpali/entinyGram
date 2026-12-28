@@ -167,6 +167,6 @@ print(json.dumps({
     "recentChatsRemoved": True,
     "pluginsRemoved": True,
     "certificateSha256": expected_certificate,
-    "upstreamTag": "v13.4.6-release.2",
+    "upstreamTag": "v13.4.6-release.3",
     "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
 }, indent=2))
