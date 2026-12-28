@@ -2759,3 +2759,8 @@ message = "Integrate compatible native changes from entinyGram/android 9e99476d5
 author = "Oleksii Kulinich entaytion@gmail.com"
 date = "2026-12-28T13:16:00+03:30"
 message = "Reconcile a stale private chat cache with incoming message notifications."
+
+[patches."entiny/caption-entities.patch"]
+author = "Oleksii Kulinich entaytion@gmail.com"
+date = "2026-12-28T13:16:30+03:30"
+message = "Keep split caption formatting and confirm rich post conversion when forwarding."

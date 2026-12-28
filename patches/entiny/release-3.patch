@@ -3975,7 +3975,7 @@ index 74d8b2ec7228fac26ee341dfb4c06cb74a22ca95..fd9ef8048b3a408209cafdad3a7696c4
  
      public void updateButtonState(boolean ifSame, boolean animated) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index e17efe1ab73cac506970f6a3e46ff7b6ded7fdd3..d817a98fc23dcc40964fbb8c78e3c5b72b4df238 100644
+index e17efe1ab73cac506970f6a3e46ff7b6ded7fdd3..6da88e17e3a1becceec5a3e42f869bdf95e17e5c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 @@ -445,8 +445,8 @@ public class ChatActivity extends BaseFragment implements
@@ -4633,6 +4633,15 @@ index e17efe1ab73cac506970f6a3e46ff7b6ded7fdd3..d817a98fc23dcc40964fbb8c78e3c5b7
                                  prevSetUnreadCount = newUnreadMessageCount;
                                  sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_PAGE_DOWN,  newUnreadMessageCount, true);
                              }
+@@ -29073,7 +29046,7 @@ public class ChatActivity extends BaseFragment implements
+     private final BotForumHelper.BotDraftAnimationsPool botDraftAnimationsPool = new BotForumHelper.BotDraftAnimationsPool();
+     private final ChatActivityDraftMessageMeasureController botDraftHeightController = new ChatActivityDraftMessageMeasureController();
+ 
+-    private void replaceMessageObjects(ArrayList<MessageObject> messageObjects, int loadIndex, boolean remove) {
++    public void replaceMessageObjects(ArrayList<MessageObject> messageObjects, int loadIndex, boolean remove) {
+         replaceMessageObjects(messageObjects, loadIndex, remove, false);
+     }
+ 
 @@ -29123,9 +29096,7 @@ public class ChatActivity extends BaseFragment implements
              desu.inugram.helpers.translate.TranslateHelper.carryTranslation(old, messageObject);
  
@@ -7070,28 +7079,6 @@ index 202f3dbe6ab9b4bacd9ca17067b861708de6d0db..20ffdf6fe33cc31b50b0f3055b3e1400
      @Override
      public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
          // created by this view: keep it from now on
-diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
-index cf1bb20283c64af91ad6107133915320368e950c..04eba108211687043dbd4eed6b0dc387b554c3cd 100644
---- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
-+++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
-@@ -998,7 +998,7 @@ final class RoundVideoOverlayRenderer {
-         int atlasHeight = logoAtlasHeight + textSize;
- 
-         RLottieNative lottie = RLottieNative.createFromRawJson(
--                AndroidUtilities.readRes(R.raw.plane_logo_plain)
-+                AndroidUtilities.readRes(R.raw.inu_round_logo)
-         );
-         if (lottie == null) throw new IllegalStateException("Unable to load watermark animation");
-         Bitmap frameBitmap = Bitmap.createBitmap(logoSize, logoSize, Bitmap.Config.ARGB_8888);
-@@ -1011,7 +1011,7 @@ final class RoundVideoOverlayRenderer {
-             canvas.drawBitmap(frameBitmap, frameSize * x - logoOffset, frameSize * y - logoOffset, null);
-         }
- 
--        Bitmap text = AndroidUtilities.getBitmapFromRaw(R.raw.round_blur_overlay_text);
-+        Bitmap text = AndroidUtilities.getBitmapFromRaw(R.raw.inu_round_overlay_text);
-         if (text != null) {
-             Bitmap scaled = Bitmap.createScaledBitmap(text, textSize, textSize, true);
-             Bitmap alpha = scaled.extractAlpha();
 diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java
 index 33e90530346d660de4b7f41b04c60f25143212c8..0b17bd1f2244b9c17c1c5f0286a48c666efd6e9e 100644
 --- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java

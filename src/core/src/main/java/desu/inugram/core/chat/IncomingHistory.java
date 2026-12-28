@@ -25,6 +25,11 @@ public final class IncomingHistory {
         if (hints.size() > 128) hints.remove(hints.keySet().iterator().next());
     }
 
+    public synchronized boolean hasRecent(long dialog, long now) {
+        Hint hint = hints.get(dialog);
+        return hint != null && now - hint.time < TTL_MS;
+    }
+
     public synchronized boolean behind(long dialog, int newest, int dialogTop, long now) {
         if (dialog <= 0 || newest <= 0) return false;
         Hint hint = hints.get(dialog);

@@ -1,5 +1,5 @@
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index a6740e8644cb2db4a4cbc557df8bd289b0de44cc..960550c18ba25a5bbc1afd66bb850adf7acfaa74 100644
+index a6740e8644cb2db4a4cbc557df8bd289b0de44cc..31b1823023b52d690b780b36a63001092de28472 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
 @@ -9968,7 +9968,7 @@ public class MessagesController extends BaseController implements NotificationCe
@@ -11,6 +11,18 @@ index a6740e8644cb2db4a4cbc557df8bd289b0de44cc..960550c18ba25a5bbc1afd66bb850adf
                      }
                  });
                  getConnectionsManager().bindRequestToGuid(reqId, classGuid);
+@@ -10176,7 +10176,10 @@ public class MessagesController extends BaseController implements NotificationCe
+         } else if (mode == ChatActivity.MODE_SAVED) {
+             reload = resCount == 0 && (!isInitialLoading || (SystemClock.elapsedRealtime() - lastSavedServerQueryTime.get(threadMessageId, 0L)) > 60 * 1000 || isCache);
+         } else {
+-            reload = (resCount == 0 || nonMemberChannelForward || nonMemberChannelLatest) && (!isInitialLoading || nonMemberChannelLatest || (SystemClock.elapsedRealtime() - lastServerQueryTime.get(dialogId, 0L)) > 60 * 1000 || (isCache && isTopic));
++            final boolean inu_notifiedEmpty = isCache && resCount == 0 && mode == ChatActivity.MODE_DEFAULT &&
++                    load_type == LOAD_FROM_UNREAD && threadMessageId == 0 && !isTopic && DialogObject.isUserDialog(dialogId) &&
++                    getNotificationsController().inu_incomingHistory.hasRecent(dialogId, SystemClock.elapsedRealtime());
++            reload = (resCount == 0 || nonMemberChannelForward || nonMemberChannelLatest) && (!isInitialLoading || inu_notifiedEmpty || nonMemberChannelLatest || (SystemClock.elapsedRealtime() - lastServerQueryTime.get(dialogId, 0L)) > 60 * 1000 || (isCache && isTopic));
+         }
+         if (!DialogObject.isEncryptedDialog(dialogId) && isCache && reload) {
+             if (mode == ChatActivity.MODE_SCHEDULED) {
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
 index a010268e54f66b5cfd074748f4986a5193240b43..4eecfe897cfe4261e3c6cd64e1aa0dd0a60f8be6 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
@@ -45,7 +57,7 @@ index a010268e54f66b5cfd074748f4986a5193240b43..4eecfe897cfe4261e3c6cd64e1aa0dd0
  
      public int getTotalUnreadCount() {
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index d817a98fc23dcc40964fbb8c78e3c5b72b4df238..3a8d62f5cd57e9b0fc60708fec097ac3c2bfaba6 100644
+index 6da88e17e3a1becceec5a3e42f869bdf95e17e5c..20ecc62eae29fa967d7d0ddabd0263c375d87247 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 @@ -940,6 +940,7 @@ public class ChatActivity extends BaseFragment implements

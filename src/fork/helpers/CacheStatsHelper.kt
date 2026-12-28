@@ -6,8 +6,6 @@ import desu.inugram.helpers.archive.ArchiveStore
 import desu.inugram.InuConfig
 import desu.inugram.helpers.archive.ArchiveCache
 import desu.inugram.helpers.archive.ArchiveFiles
-import desu.inugram.helpers.pillstack.ExchangeRates
-import desu.inugram.helpers.pillstack.GoldPrice
 import desu.inugram.helpers.security.PresenceHelper
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader

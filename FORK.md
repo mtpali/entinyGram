@@ -16,7 +16,7 @@ Recent Chats is removed, including history writes, drawer and chat menu entries,
 
 ## Release 2 integration
 
-Branch `vpn963-v13.4.6-release.3` starts from build 38. The native Telegram pin is unchanged. The new feed host replaces the previous feed integration and album fix. Existing feed preferences, the wide post setting, and the per-account prepared texts are retained. Each account initially uses the previous excluded-channel list until it saves its own selection. The custom Forward Pro implementation retains forum topic routing.
+Branch `vpn963-v13.4.6-release.2` starts from build 38. The native Telegram pin is unchanged. The new feed host replaces the previous feed integration and album fix. Existing feed preferences, the wide post setting, and the per-account prepared texts are retained. Each account initially uses the previous excluded-channel list until it saves its own selection. The custom Forward Pro implementation retains forum topic routing.
 
 The fork keeps its Bun setup and two-ABI release workflow. The upstream external engine downloads, plugin runtime, SDK, Recent Chats history and layout picker remain excluded. The retired table name appears only in the database cleanup list.
 
@@ -26,7 +26,7 @@ Branch `vpn963-v13.4.6-release.3` starts from `4923c2bc0ff63049a6774d92834c00d7f
 
 The integration retains VPN963 forwarding with topic selection, the translator and its settings, chat headers, the input layout, tabs, proxy tools, streamer protection, Persian calendar, app identity and API 26 minimum. The corresponding upstream replacements and optional external engines are excluded. There is no new all-files access request.
 
-On ordinary private chat opens, a cached page that appears complete but trails a recent notification or dialog top triggers one forward history request. Only message IDs, peer IDs and monotonic timestamps are retained in a bounded per-account memory cache. Test with text and voice, switching accounts, delayed sync and a disconnected network. Also check that preview, explicit jumps, filters, groups and secret chats retain their own behavior. This is a mitigation for a cache race. Device reproduction is still needed.
+On ordinary private chat opens, a cached page that appears complete but trails a recent notification or dialog top triggers one forward history request. Only message IDs, peer IDs and monotonic timestamps are retained in a bounded per-account memory cache. An empty private history with a recent message notification also bypasses the normal one-minute query throttle. Test with text and voice, switching accounts, delayed sync and a disconnected network. Also check that preview, explicit jumps, filters, groups and secret chats retain their own behavior. This is a mitigation for a cache race. Device reproduction is still needed.
 
 ## Build and downloads
 

@@ -17,7 +17,6 @@ import desu.inugram.helpers.dialogs.FolderHelper
 import desu.inugram.helpers.dialogs.MainTabsHelper
 import desu.inugram.helpers.feed.FeedConfig
 import desu.inugram.helpers.feed.FeedController
-import desu.inugram.helpers.feed.FeedHelper
 import desu.inugram.helpers.feed.FeedMessageUtils
 import desu.inugram.ui.settings.FeedExcludedChannelsSettingsActivity
 import me.vkryl.android.animator.BoolAnimator
@@ -263,7 +262,7 @@ class FeedActivity @JvmOverloads constructor(
     private fun setupChatTitle() {
         val avatarContainer = chat?.avatarContainer ?: return
         avatarContainer.setTitle(LocaleController.getString(R.string.InuFeed))
-        FeedHelper.applyFeedAvatar(avatarContainer, currentAccount)
+        avatarContainer.setFeedAvatar()
         avatarContainer.setOnClickListener { showFolderPicker(avatarContainer) }
         updateFeedSubtitle()
     }

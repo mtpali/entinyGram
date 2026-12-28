@@ -18,6 +18,8 @@ class IncomingHistoryTest {
     @Test fun hintsAreTemporaryAndScopedToOneAccountAndPeer() {
         val history = IncomingHistory()
         history.note(7, 43, 0)
+        assertTrue(history.hasRecent(7, 10))
+        assertFalse(history.hasRecent(7, 900000))
         assertFalse(history.behind(8, 41, 41, 10))
         assertFalse(IncomingHistory().behind(7, 41, 41, 10))
         assertFalse(history.behind(7, 41, 41, 900000))

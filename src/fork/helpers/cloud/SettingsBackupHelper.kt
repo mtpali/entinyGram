@@ -365,7 +365,7 @@ object SettingsBackupHelper {
         val curQuota = (inuSnap[InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key] as? Number)?.toInt()
             ?: InuConfig.ARCHIVE_MEDIA_QUOTA_GB.default
         val incQuota = inuPuts[InuConfig.ARCHIVE_MEDIA_QUOTA_GB.key] as? Int
-        val quotaStricter = incQuota != null && isStricterLimit(curQuota, incQuota)
+        val quotaStricter = incQuota != null && isStricterLimit(ArchiveFiles.normalizeLimit(curQuota), ArchiveFiles.normalizeLimit(incQuota))
 
         if (!ttlStricter && !quotaStricter) return null
         return StricterArchiveLimits(

@@ -5,7 +5,7 @@ import org.telegram.messenger.MessagesStorage
 
 // entiny: bump VERSION after any change; new columns go last, nullable or with a constant default; a changed index takes a new name and the old one goes to REMOVED_INDEXES
 object EntinyDatabase {
-    private const val VERSION = "34"
+    private const val VERSION = "35"
 
     private val TABLES = mapOf(
         "inu_kv" to listOf("key TEXT PRIMARY KEY", "value TEXT"),
@@ -89,7 +89,7 @@ object EntinyDatabase {
                 refetchMisplacedMessages(db, "uid, topic_id", "messages_topics", "messages_holes_topics", "media_topics", "media_holes_topics")
             }
             // entiny: an older app version writes its own number back, so a new id marks the rows it may have added
-            if ((previous?.toIntOrNull() ?: 0) < 34) InuDatabaseHelper.writeKv(db, "archive_source", java.util.UUID.randomUUID().toString())
+            if ((previous?.toIntOrNull() ?: 0) < 35) InuDatabaseHelper.writeKv(db, "archive_source", java.util.UUID.randomUUID().toString())
             InuDatabaseHelper.writeKv(db, "version", VERSION)
         }
     }
