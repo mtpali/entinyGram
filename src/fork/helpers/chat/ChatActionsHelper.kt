@@ -2,6 +2,8 @@ package desu.inugram.helpers.chat
 
 import desu.inugram.helpers.archive.ArchiveChatHistory
 import desu.inugram.helpers.archive.ArchiveCache
+import desu.inugram.helpers.archive.ArchiveExclusionHelper
+import desu.inugram.helpers.archive.ArchiveScope
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -35,11 +37,13 @@ import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MediaController
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
+import org.telegram.messenger.MessagesStorage
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.messenger.UserObject
 import org.telegram.messenger.Utilities
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.*
 import org.telegram.ui.ActionBar.ActionBarMenu
 import org.telegram.ui.ActionBar.ActionBarMenuItem
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem
@@ -136,6 +140,10 @@ object ChatActionsHelper {
             ChatMenuConfig.Item.TYPING_SPOOF -> notEncrypted &&
                 TypingSpoofHelper.canSpoofTyping(activity.currentAccount, activity.dialogId)
             ChatMenuConfig.Item.CHAT_MARK_READ -> notEncrypted && GhostHelper.shouldSuppressRead(activity.dialogId, activity.currentAccount)
+            ChatMenuConfig.Item.DELETE_EXCLUSION ->
+                ArchiveExclusionHelper.canToggle(activity.currentAccount, activity.dialogId, ArchiveScope.Kind.DELETED)
+            ChatMenuConfig.Item.EDIT_EXCLUSION ->
+                ArchiveExclusionHelper.canToggle(activity.currentAccount, activity.dialogId, ArchiveScope.Kind.EDITED)
             ChatMenuConfig.Item.REGEX_CHAT_FILTERS,
             ChatMenuConfig.Item.SHOW_HIDDEN_MESSAGES -> activity.currentEncryptedChat == null
             else -> true
@@ -172,7 +180,7 @@ object ChatActionsHelper {
     @JvmStatic
     fun hideNotifyBell(): Boolean = InuConfig.NOTIFY_BELL_IN_MENU.value
 
-    private fun canPostToChannel(chat: TLRPC.Chat?): Boolean =
+    private fun canPostToChannel(chat: TLGen_Chat?): Boolean =
         chat != null && ChatObject.isChannel(chat) && !chat.megagroup &&
             (chat.creator || chat.admin_rights?.post_messages == true)
 
@@ -346,6 +354,10 @@ object ChatActionsHelper {
             ChatMenuConfig.Item.GO_TO_MESSAGE.id -> showGoToMessageDialog(activity)
             ChatMenuConfig.Item.DELETED_MESSAGES.id -> ArchiveChatHistory.open(activity, activity.dialogId, ArchiveChatHistory.KIND_DELETED)
             ChatMenuConfig.Item.EDITED_MESSAGES.id -> ArchiveChatHistory.open(activity, activity.dialogId, ArchiveChatHistory.KIND_EDITED)
+            ChatMenuConfig.Item.DELETE_EXCLUSION.id ->
+                ArchiveExclusionHelper.showDialog(activity, activity.currentAccount, activity.dialogId, ArchiveScope.Kind.DELETED)
+            ChatMenuConfig.Item.EDIT_EXCLUSION.id ->
+                ArchiveExclusionHelper.showDialog(activity, activity.currentAccount, activity.dialogId, ArchiveScope.Kind.EDITED)
             ChatMenuConfig.Item.STATISTICS.id -> {
                 val chat = activity.currentChat
                 if (chat != null) activity.presentFragment(StatisticActivity.create(chat, false))
@@ -460,7 +472,7 @@ object ChatActionsHelper {
         activity.presentFragment(ChatActivity(Bundle().apply { putLong("chat_id", linkedId) }))
     }
 
-    private fun canViewAdminLog(chat: TLRPC.Chat?): Boolean {
+    private fun canViewAdminLog(chat: TLGen_Chat?): Boolean {
         if (chat == null) return false
         if (!ChatObject.isChannel(chat) && !chat.gigagroup) return false
         return chat.creator || chat.admin_rights != null
@@ -955,7 +967,14 @@ object ChatActionsHelper {
         return true
     }
 
-    private fun saveToGallery(fragment: BaseFragment, messages: List<MessageObject>) {
+    @JvmStatic
+    fun saveViewerAlbum(fragment: BaseFragment, messages: List<MessageObject>, onSaved: MessagesStorage.IntCallback): Boolean {
+        if (!messages.all { it.isPhoto || it.isVideo }) return false
+        saveToGallery(fragment, messages, onSaved)
+        return true
+    }
+
+    private fun saveToGallery(fragment: BaseFragment, messages: List<MessageObject>, onSaved: MessagesStorage.IntCallback? = null) {
         val parent = fragment.parentActivity ?: return
         val media = messages.filter { it.isPhoto || it.isVideo }
         val failed = media.filterNot { ChatActivity.inu_saveMessageToGallery(fragment.currentAccount, parent, it) }
@@ -963,8 +982,10 @@ object ChatActionsHelper {
         val uncachedPhotos = failed.filter { !it.isVideo && !it.isLivePhoto && it.messageOwner?.media is TLRPC.TL_messageMediaPhoto }
         val saved = media.size - failed.size
         val videos = media.count { it.isVideo }
-        val showBulletin = { count: Int ->
-            if (count > 0 && fragment.parentActivity != null) {
+        val showBulletin: (Int) -> Unit = { count ->
+            if (onSaved != null) {
+                onSaved.run(count)
+            } else if (count > 0 && fragment.parentActivity != null) {
                 val type = when {
                     videos == 0 -> BulletinFactory.FileType.PHOTOS
                     videos == media.size -> BulletinFactory.FileType.VIDEOS
@@ -1040,7 +1061,7 @@ object ChatActionsHelper {
         if (UserObject.isReplyUser(activity.dialogId) || activity.dialogId == UserObject.VERIFY) return false
         return allowPin &&
             msg.id > 0 &&
-            (msg.messageOwner.action == null || msg.messageOwner.action is TLRPC.TL_messageActionEmpty) &&
+            (msg.messageOwner.action == null || msg.messageOwner.action is TLGen_MessageAction_messageActionEmpty) &&
             !msg.isExpiredStory &&
             msg.type != MessageObject.TYPE_STORY_MENTION
     }
@@ -1258,12 +1279,12 @@ object ChatActionsHelper {
 
     private fun restrictPeer(activity: ChatActivity, peerId: Long) {
         val chat = activity.currentChat ?: return
-        val req = TLRPC.TL_channels_getParticipant()
+        val req = TLMethod_channels_getParticipant()
         req.channel = MessagesController.getInputChannel(chat)
         req.participant = activity.messagesController.getInputPeer(peerId)
         activity.connectionsManager.sendRequest(req) { response, _ ->
             AndroidUtilities.runOnUIThread {
-                val participant = (response as? TLRPC.TL_channels_channelParticipant)?.participant
+                val participant = (response as? TLGen_channels_ChannelParticipant)?.participant
                 openRightsEditor(activity, peerId, participant?.banned_rights, participant?.rank)
             }
         }

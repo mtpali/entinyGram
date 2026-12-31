@@ -1,0 +1,616 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/GramWallet.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/GramWallet.java
+index f7729ccb1061c6a624ff17807c207a5da37c42e0..a12f81400bcee60200a2903cf669de9d2956a350 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/GramWallet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/GramWallet.java
+@@ -1,5 +1,6 @@
+ package org.telegram.ui.Wallet;
+ 
++import desu.inugram.helpers.wallet.WalletKeyHelper;
+ import static org.telegram.messenger.LocaleController.getString;
+ import static org.telegram.messenger.PasskeysController.ktxCallback;
+ import static org.telegram.ui.web.BotWebViewContainer.obj;
+@@ -97,6 +98,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+         public String msg_hash;
+         public SecretPhrase secretPhrase;
+         public byte[] publicKey;
++        public boolean inu_rotateOnly;
+ 
+         public void disableBackup() {
+             final SecretPhrase owned = secretPhrase;
+@@ -119,6 +121,10 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+                         }
+                         updateState(state);
+                         onWalletChanged();
++                        if (inu_rotateOnly) {
++                            WalletKeyHelper.onKeyReplaced();
++                            return;
++                        }
+                         AndroidUtilities.runOnUIThread(() -> {
+                             final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+                             if (lastFragment == null) return;
+@@ -156,7 +162,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+     }
+ 
+     public static void ensureLocalWalletBalances(int currentAccount, Runnable whenDone) {
+-        if (!MessagesController.getInstance(currentAccount).config.walletAvailable.get()) {
++        if (!MessagesController.getInstance(currentAccount).config.inu_walletAvailableUnfiltered.get()) {
+             whenDone.run();
+             return;
+         }
+@@ -1256,6 +1262,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+         public TLMethod_wallet_sendTransfer transfer;
+         public SecretPhrase newSecretPhrase;
+         public byte[] newPublicKey;
++        public boolean inu_rotateOnly;
+ 
+         @Override public void close() {
+             if (newSecretPhrase != null) newSecretPhrase.close();
+@@ -1384,6 +1391,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+                 pending.msg_hash = sentTransfer.msg_hash;
+                 pending.publicKey = prepared.newPublicKey;
+                 pending.secretPhrase = replacement;
++                pending.inu_rotateOnly = prepared.inu_rotateOnly;
+ //                pending.publicKey = publicKey;
+ //                pending.secretPhrase = currentPhrase;
+                 if (sentTransfer.transaction != null) {
+@@ -1484,6 +1492,11 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+                     whenDone.run(error);
+                 };
+                 log("enable backup: got secret phrase");
++                if (WalletKeyHelper.isPrivateKey(phrase)) {
++                    WalletKeyHelper.rememberKeyWallet(getAddress(), phrase);
++                    finish.run(WalletKeyHelper.BACKUP_UNAVAILABLE);
++                    return;
++                }
+                 final byte[] public_key;
+                 try {
+                     public_key = WalletEngine2.secretPhraseToPublicKey(phrase);
+@@ -2631,6 +2644,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+             return;
+         }
+         final SecretPhrase owned = phrase.copy();
++        final boolean inu_keyWallet = WalletKeyHelper.isPrivateKey(owned);
+         log("import wallet: requesting proof challenge");
+         PasswordRequest.<TLGen_WalletState>open(currentAccount, (password, send) -> {
+             proveChallenge(owned, true, (proof, err2) -> {
+@@ -2658,6 +2672,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
+                 return;
+             }
+             updateState(state);
++            if (inu_keyWallet) WalletKeyHelper.rememberKeyWallet(getAddress(), anchor_public_key);
+             // Import completes only after local persistence; propagate storage/authentication failures.
+             new GramWalletStorage(getContext(), currentAccount, getAddress())
+                 .init(UserConfig.getInstance(currentAccount).getClientUserId(), public_key, owned, whenDone);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
+index 644524b15d5e20b6b6f52a8c5ba46a3b4d570433..3003a462472fadd26b578ab1cc5f959470bf3079 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/NavBottomSheet.java
+@@ -180,6 +180,11 @@ public class NavBottomSheet extends BottomSheet {
+         }
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(NavBottomSheet.class) && viewPager.getCurrentPosition() <= 0;
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (goBack()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/ProfileWalletCardDialog.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/ProfileWalletCardDialog.java
+index 851c864cf2576b2731b9771b8d5d2cd686f48bec..9d697124f79b928400d5106a608d1516be54f73d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/ProfileWalletCardDialog.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/ProfileWalletCardDialog.java
+@@ -12,6 +12,7 @@ import android.graphics.Canvas;
+ import android.graphics.Color;
+ import android.graphics.Paint;
+ import android.graphics.RectF;
++import android.net.Uri;
+ import android.os.Bundle;
+ import android.text.SpannableStringBuilder;
+ import android.text.Spanned;
+@@ -73,6 +74,7 @@ public class ProfileWalletCardDialog extends Dialog {
+     private final WalletCardComponent card;
+     private final WalletGiftStickers stickers;
+     private final ProfileActivity.Button2 sendPill;
++    private final ProfileActivity.Button2 inu_explorerPill;
+     private final TextView publicNote;
+     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+     private final RectF blurBounds = new RectF();
+@@ -113,10 +115,12 @@ public class ProfileWalletCardDialog extends Dialog {
+                 final int safeWidth = Math.max(1, width - insets.left - insets.right);
+                 sendPill.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(24)), MeasureSpec.AT_MOST),
+                         MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
++                inu_explorerPill.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(24)), MeasureSpec.AT_MOST),
++                        MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
+                 publicNote.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(48)), MeasureSpec.AT_MOST),
+                         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                 int cardWidth = Math.min(dp(420), Math.max(1, safeWidth - dp(24)));
+-                final int maxHeight = Math.max(1, height - safeTop() - insets.bottom - dp(showButton() ? 120 : 48) - noteHeight());
++                final int maxHeight = Math.max(1, height - safeTop() - insets.bottom - dp(showButton() ? 120 : 48) - noteHeight() - inu_getExplorerHeight());
+                 card.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
+                         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                 if (card.getMeasuredHeight() > maxHeight) {
+@@ -141,12 +145,15 @@ public class ProfileWalletCardDialog extends Dialog {
+                 final int buttonTop = getHeight() - insets.bottom - dp(16) - (showButton() ? sendPill.getMeasuredHeight() : 0);
+                 sendPill.layout(centerX - sendPill.getMeasuredWidth() / 2, buttonTop,
+                         centerX + (sendPill.getMeasuredWidth() + 1) / 2, buttonTop + sendPill.getMeasuredHeight());
++                final int explorerTop = buttonTop - inu_getExplorerHeight();
++                inu_explorerPill.layout(centerX - inu_explorerPill.getMeasuredWidth() / 2, explorerTop,
++                        centerX + (inu_explorerPill.getMeasuredWidth() + 1) / 2, explorerTop + inu_explorerPill.getMeasuredHeight());
+                 final int noteTop = safeTop() + dp(36);
+                 publicNote.layout(centerX - publicNote.getMeasuredWidth() / 2, noteTop,
+                         centerX + (publicNote.getMeasuredWidth() + 1) / 2, noteTop + publicNote.getMeasuredHeight());
+                 updateNoteColor();
+                 final int minTop = safeTop() + dp(24) + noteHeight();
+-                final int maxTop = Math.max(minTop, buttonTop - dp(24) - card.getMeasuredHeight());
++                final int maxTop = Math.max(minTop, explorerTop - dp(24) - card.getMeasuredHeight());
+                 final int cardTop = Math.max(minTop, Math.min(maxTop,
+                         (getHeight() - card.getMeasuredHeight()) / 2));
+                 final int cardLeft = centerX - card.getMeasuredWidth() / 2;
+@@ -272,6 +279,29 @@ public class ProfileWalletCardDialog extends Dialog {
+         sendPill.setVisibility(showButton() ? View.VISIBLE : View.GONE);
+         root.addView(sendPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+ 
++        inu_explorerPill = new ProfileActivity.Button2(getContext());
++        BlurredBackgroundDrawable explorerBackground = buttonBlurFactory.create(inu_explorerPill,
++                new BlurredBackgroundColorProviderThemed(fragment.getResourceProvider(), Theme.key_windowBackgroundWhite));
++        explorerBackground.setPadding(dp(8));
++        explorerBackground.setRadius(dp(22));
++        inu_explorerPill.setBackground(explorerBackground);
++        ScaleStateListAnimator.apply(inu_explorerPill, .02f, 1.2f);
++        ButtonWithCounterView explorer = new ButtonWithCounterView(getContext(), false, fragment.getResourceProvider());
++        explorer.setUseWrapContent(true);
++        explorer.setPadding(dp(16), 0, dp(16), 0);
++        explorer.setRoundRadius(19);
++        explorer.setText(getString(R.string.WalletViewInExplorer), false);
++        explorer.setStateListAnimator(null);
++        inu_explorerPill.addView(explorer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
++        inu_explorerPill.setContentDescription(getString(R.string.WalletViewInExplorer));
++        inu_explorerPill.setOnClickListener(v -> {
++            if (dismissing) return;
++            WalletActivity.inu_openInExplorer(getContext(), fragment.getCurrentAccount(), Uri.encode(profileCard.address));
++        });
++        inu_explorerPill.setAlpha(0);
++        inu_explorerPill.setVisibility(TextUtils.isEmpty(profileCard.address) ? View.GONE : View.VISIBLE);
++        root.addView(inu_explorerPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
++
+         publicNote = new TextView(getContext());
+         publicNote.setTextSize(14);
+         publicNote.setTypeface(AndroidUtilities.bold());
+@@ -322,6 +352,10 @@ public class ProfileWalletCardDialog extends Dialog {
+         return publicNote.getVisibility() == View.VISIBLE ? dp(12) + publicNote.getMeasuredHeight() : 0;
+     }
+ 
++    private int inu_getExplorerHeight() {
++        return inu_explorerPill.getVisibility() == View.VISIBLE ? inu_explorerPill.getMeasuredHeight() : 0;
++    }
++
+     private boolean showButton() {
+         return showSendMoney || showHowItWorks || isSelf;
+     }
+@@ -379,6 +413,10 @@ public class ProfileWalletCardDialog extends Dialog {
+         sendPill.setTranslationY(dp(16) * (1 - settle));
+         sendPill.setScaleX(AndroidUtilities.lerp(.8f, 1f, settle));
+         sendPill.setScaleY(AndroidUtilities.lerp(.8f, 1f, settle));
++        inu_explorerPill.setAlpha(settle);
++        inu_explorerPill.setTranslationY(dp(16) * (1 - settle));
++        inu_explorerPill.setScaleX(AndroidUtilities.lerp(.8f, 1f, settle));
++        inu_explorerPill.setScaleY(AndroidUtilities.lerp(.8f, 1f, settle));
+         root.invalidate();
+     }
+ 
+@@ -487,6 +525,7 @@ public class ProfileWalletCardDialog extends Dialog {
+         // Freeze the ramp; the closing animation fades the current tilt out with settle.
+         if (gyroscopeAnimator != null) gyroscopeAnimator.cancel();
+         sendPill.setEnabled(false);
++        inu_explorerPill.setEnabled(false);
+         if (!root.isAttachedToWindow() || progress == 0) finishDismiss();
+         else animateTo(0);
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletActivity.java
+index aa2cc3d5dcc52533cb4b1f92176b2f4517f8b119..b7b7b84e80479759451fefaf1976ab1e61f74283 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletActivity.java
+@@ -493,6 +493,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
+                 o.dismiss();
+                 presentFragment(new WalletTonConnectSessionsFragment());
+             })
++            .addIf(!TextUtils.isEmpty(wallet.getAddress()), R.drawable.msg_search, getString(R.string.WalletViewInExplorer), () -> {
++                o.dismiss();
++                inu_openInExplorer(getContext(), currentAccount, Uri.encode(wallet.getAddress()));
++            })
+             .addGap()
+             .add(R.drawable.wallet_help, LocaleController.getString(R.string.WalletWhatIsWallet), () -> {
+                 o.dismiss();
+@@ -3720,16 +3724,17 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
+         if (TextUtils.isEmpty(hash)) {
+             return;
+         }
++        inu_openInExplorer(context, currentAccount, "transaction/" + Uri.encode(hash));
++    }
++
++    public static void inu_openInExplorer(Context context, int currentAccount, String path) {
+         String baseUrl = MessagesController.getInstance(currentAccount).config.tonBlockchainExplorerUrl.get();
+         if (TextUtils.isEmpty(baseUrl)) {
+             baseUrl = "https://tonviewer.com/";
+         } else if (!baseUrl.endsWith("/")) {
+             baseUrl += "/";
+         }
+-        Browser.openUrlInSystemBrowser(
+-                context,
+-                baseUrl + "transaction/" + Uri.encode(hash)
+-        );
++        Browser.openUrlInSystemBrowser(context, baseUrl + path);
+     }
+ 
+     private static CharSequence formatTransactionAmount(long nanotons, boolean recolorIcon) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletEngine2.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletEngine2.java
+index af5b79c7c079f68d71ef830281ff82e47c0bbfa2..33a450d620ffb803e219b06af8cb8ff9bb9bb053 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletEngine2.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletEngine2.java
+@@ -1,5 +1,6 @@
+ package org.telegram.ui.Wallet;
+ 
++import desu.inugram.helpers.wallet.WalletKeyHelper;
+ import androidx.annotation.Keep;
+ import androidx.annotation.Nullable;
+ import android.util.Base64;
+@@ -26,6 +27,7 @@ import org.telegram.ui.Wallet.GramWallet.SecretPhrase;
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.BuildVars;
++import org.telegram.messenger.DispatchQueue;
+ import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.MessagesController;
+ import org.telegram.messenger.Utilities;
+@@ -100,6 +102,11 @@ public class WalletEngine2 implements AutoCloseable {
+         if (secretPhrase == null || secretPhrase.isEmpty()) {
+             throw new IllegalArgumentException("Recovery phrase is required");
+         }
++        if (WalletKeyHelper.isPrivateKey(secretPhrase)) {
++            try (SecretPhrase anchor = secretPhrase.firstWords(1)) {
++                return secretPhraseToPublicKey(anchor);
++            }
++        }
+         int count = secretPhrase.wordCount();
+         if (count != 12 && count != 24) {
+             throw new IllegalArgumentException("Recovery phrase must contain 12 or 24 words");
+@@ -109,6 +116,59 @@ public class WalletEngine2 implements AutoCloseable {
+         }
+     }
+ 
++    private static class InuRecovery {
++        static final DispatchQueue queue = new DispatchQueue("InuWalletRecovery");
++    }
++
++    public static Runnable inu_recoverWalletSecret(int currentAccount, String address, SecretPhrase words, Utilities.Callback2<SecretPhrase, String> onResult) {
++        final byte[] publicKey;
++        try {
++            publicKey = secretPhraseToPublicKey(words);
++        } catch (RuntimeException e) {
++            AndroidUtilities.runOnUIThread(() -> onResult.run(null, "INU_RECOVER_INVALID"));
++            return null;
++        }
++        final byte[] phrase = words.copyBytes();
++        final AtomicBoolean cancelled = new AtomicBoolean();
++        InuRecovery.queue.postRunnable(() -> {
++            if (cancelled.get()) {
++                Arrays.fill(phrase, (byte) 0);
++                return;
++            }
++            final HttpTransport transport = new HttpTransport(currentAccount);
++            long handle = 0;
++            SecretPhrase secret = null;
++            String error = null;
++            try {
++                handle = nativeCreate(currentAccount, address, publicKey, transport,
++                    ApplicationLoader.applicationContext.getCacheDir().getAbsolutePath() + "/inu-wallet-recovery");
++                final byte[] bytes = nativeInuRecoverWalletSecret(handle, phrase);
++                if (bytes == null) throw new IllegalStateException("INU_RECOVER_NOT_FOUND");
++                try {
++                    secret = new SecretPhrase(bytes);
++                } finally {
++                    Arrays.fill(bytes, (byte) 0);
++                }
++            } catch (RuntimeException e) {
++                error = errorMessage(e);
++            } finally {
++                Arrays.fill(phrase, (byte) 0);
++                if (handle != 0) nativeClose(handle);
++                transport.close();
++            }
++            final SecretPhrase result = secret;
++            final String failure = error;
++            AndroidUtilities.runOnUIThread(() -> {
++                try {
++                    onResult.run(result, failure);
++                } finally {
++                    if (result != null) result.close();
++                }
++            });
++        });
++        return () -> cancelled.set(true);
++    }
++
+     /**
+      * Derives the friendly non-bounceable Wallet rev00 mainnet address in workchain 0.
+      * Accepts a valid 12- or 24-word TG Wallet Rotation mnemonic; both halves of a
+@@ -1377,6 +1437,7 @@ public class WalletEngine2 implements AutoCloseable {
+         });
+     }
+ 
++    private static native byte[] nativeInuRecoverWalletSecret(long handle, byte[] phrase);
+     private static native long nativeCreate(int currentAccount, String address, byte[] publicKey, HttpTransport transport, String journalDirectory);
+     private static native TL_wallet.walletTransaction nativeEmulateSend(long handle, String address, long amount, byte[] comment, boolean comment_encrypted);
+     private static native byte[] nativeDecryptComment(long handle, byte[] phrase, String sender, String body);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletGiftStickers.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletGiftStickers.java
+index 3d6d22738fa7aa84b21e93f661ccc0ba3a6f1453..e501fde6a1324337b33f9948cfc51fbe04961305 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletGiftStickers.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletGiftStickers.java
+@@ -10,7 +10,7 @@ import android.content.SharedPreferences;
+ import android.graphics.*;
+ import android.os.SystemClock;
+ import android.text.TextUtils;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.VelocityTracker;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletImportFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletImportFragment.java
+index 3d7de83665018ed22fb90e3ab99ce3a6ca6a77d3..24f4742d30249ece8524fcb67821a6bcd963ff0c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletImportFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletImportFragment.java
+@@ -1,5 +1,8 @@
+ package org.telegram.ui.Wallet;
+ 
++import desu.inugram.helpers.wallet.WalletKeyHelper;
++import desu.inugram.helpers.wallet.WalletKeyInput;
++import desu.inugram.ui.ExpandableFrameLayout;
+ import android.graphics.PorterDuff;
+ import org.telegram.ui.Wallet.GramWallet.SecretPhrase;
+ import org.telegram.messenger.LocaleController;
+@@ -63,6 +66,8 @@ public class WalletImportFragment extends BaseFragment {
+     private int keyboardInset;
+     private boolean wipe;
+     private byte[] matchPublicKey;
++    private WalletKeyInput inu_keyInput;
++    private ExpandableFrameLayout inu_importFrame;
+ 
+     public WalletImportFragment setWipe(boolean wipe) {
+         this.wipe = wipe;
+@@ -150,7 +155,8 @@ public class WalletImportFragment extends BaseFragment {
+         }
+         root.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 8));
+ 
+-        tabs = new WalletActivity.TabsView(context, new CharSequence[] { LocaleController.formatPluralString("WalletPhraseWords", 12), LocaleController.formatPluralString("WalletPhraseWords", 24) }, tab -> {
++        tabs = new WalletActivity.TabsView(context, new CharSequence[] { LocaleController.formatPluralString("WalletPhraseWords", 12), LocaleController.formatPluralString("WalletPhraseWords", 24), LocaleController.getString(R.string.InuWalletPrivateKey) }, tab -> {
++            if (inu_setKeyMode(tab == 2)) return;
+             setCount(tab == 0 ? 12 : 24);
+         }, resourceProvider);
+         tabs.shadowed = true;
+@@ -165,12 +171,18 @@ public class WalletImportFragment extends BaseFragment {
+         cellsContainer.setClipChildren(false);
+         root.addView(cellsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 16, 0, 0));
+ 
++        inu_keyInput = new WalletKeyInput(context, currentAccount, resourceProvider, this::updateImportButton);
++        inu_keyInput.getView().setVisibility(View.GONE);
++        root.addView(inu_keyInput.getView(), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 16, 0, 0));
++
+         importButton = new ButtonWithCounterView(context, resourceProvider);
+         importButton.setRound();
+         importButton.setText(LocaleController.getString(R.string.WalletImportButton));
+         importButton.setEnabled(false);
+         importButton.setOnClickListener(v -> onImportPressed());
+-        root.addView(importButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 24, 0, 0));
++        inu_importFrame = new ExpandableFrameLayout(context);
++        inu_importFrame.addView(importButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 0, 24, 0, 0));
++        root.addView(inu_importFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+ 
+         buildCells(context);
+         updateImportButton();
+@@ -178,6 +190,19 @@ public class WalletImportFragment extends BaseFragment {
+         return fragmentView;
+     }
+ 
++    private boolean inu_setKeyMode(boolean keyMode) {
++        cellsContainer.setVisibility(keyMode ? View.GONE : View.VISIBLE);
++        inu_keyInput.getView().setVisibility(keyMode ? View.VISIBLE : View.GONE);
++        inu_importFrame.setExpanded(!keyMode || inu_keyInput.getHasAddress(), false);
++        updateImportButton();
++        if (keyMode) {
++            subtitleView.setText(LocaleController.getString(R.string.InuWalletPrivateKeyInfo));
++        } else {
++            subtitleView.setText(matchPublicKey != null ? LocaleController.formatSpannable(R.string.WalletImportCurrentPhraseInfo, currentCount) : LocaleController.formatSpannable(R.string.WalletImportPhraseInfo, currentCount));
++        }
++        return keyMode;
++    }
++
+     private void setCount(int count) {
+         if (currentCount == count) {
+             return;
+@@ -242,6 +267,11 @@ public class WalletImportFragment extends BaseFragment {
+     }
+ 
+     private void updateImportButton() {
++        if (inu_keyInput != null && inu_keyInput.getView().getVisibility() == View.VISIBLE) {
++            inu_importFrame.setExpanded(inu_keyInput.getHasAddress(), true);
++            importButton.setEnabled(inu_keyInput.isResolved());
++            return;
++        }
+         boolean allFilled = true;
+         for (WalletWordCell cell : cells) {
+             if (cell.isEmpty()) {
+@@ -259,7 +289,8 @@ public class WalletImportFragment extends BaseFragment {
+         for (WalletWordCell cell : cells) {
+             words.add(cell.getWord().toLowerCase().trim());
+         }
+-        try (SecretPhrase phrase = SecretPhrase.fromWords(words)) {
++        try (SecretPhrase phrase = inu_keyInput.getView().getVisibility() == View.VISIBLE ? inu_keyInput.copySecret() : SecretPhrase.fromWords(words)) {
++            if (phrase == null) return;
+ 
+             importButton.setLoading(true);
+ 
+@@ -328,6 +359,7 @@ public class WalletImportFragment extends BaseFragment {
+             final BaseFragment previousFragment = getParentLayout() != null && getParentLayout().getFragmentStack().size() > 1
+                     ? getParentLayout().getFragmentStack().get(getParentLayout().getFragmentStack().size() - 2)
+                     : null;
++            final boolean inu_offerReplace = WalletKeyHelper.isUnrotatedKey(phrase);
+             wallet.importWallet(phrase, error -> {
+                 importButton.setLoading(false);
+                 if ("WRONG_CONTRACT".equalsIgnoreCase(error) || "INVALID_PHRASE".equalsIgnoreCase(error)) {
+@@ -351,11 +383,18 @@ public class WalletImportFragment extends BaseFragment {
+                                 .show();
+                     }
+                     finishFragment();
++                    if (inu_offerReplace) WalletKeyHelper.offerKeyReplacement();
+                 }, 300);
+             });
+         }
+     }
+ 
++    @Override
++    public void onFragmentDestroy() {
++        if (inu_keyInput != null) inu_keyInput.destroy();
++        super.onFragmentDestroy();
++    }
++
+     public static CharSequence formatAddressTwoLines(String address) {
+         if (address == null)
+             return null;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletKeysBackupFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletKeysBackupFragment.java
+index d875852b14457a0af9e6fe1b1f89ccfed8caa440..90bbe448d4508ff2df261613bd4b7441d8df382a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletKeysBackupFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletKeysBackupFragment.java
+@@ -1,5 +1,6 @@
+ package org.telegram.ui.Wallet;
+ 
++import desu.inugram.helpers.wallet.WalletKeyHelper;
+ import static org.telegram.messenger.AndroidUtilities.dp;
+ import static org.telegram.messenger.AndroidUtilities.getAccountInProduction;
+ import static org.telegram.messenger.LocaleController.getString;
+@@ -117,6 +118,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+     private final int BTN_ENABLE_BACKUP = 2;
+     private final int BTN_DISABLE_BACKUP = 3;
+     private final int BTN_DELETE = 4;
++    private final int BTN_INU_REPLACE_KEY = 5;
+ 
+     @Override
+     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+@@ -125,10 +127,11 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+         if (wallet.canExportPhrase() || wallet.cantAccessWallet()) {
+             items.add(UItem.asHeader(LocaleController.getString(R.string.WalletRecoveryPhraseLearnTitle)));
+             items.add(UItem.asButton(BTN_RECOVERY_PHRASE, LocaleController.getString(R.string.WalletRecoveryPhraseLearnButton)).accent());
++            if (WalletKeyHelper.isUnrotatedKeyWallet(wallet)) items.add(UItem.asButton(BTN_INU_REPLACE_KEY, LocaleController.getString(R.string.InuWalletReplaceKey)).accent());
+             items.add(UItem.asShadow(LocaleController.getString(R.string.WalletRecoveryPhraseTransferInfo)));
+         }
+ 
+-        if (wallet.isBackupEnabled() || wallet.canEnableBackup()) {
++        if (wallet.isBackupEnabled() || wallet.canEnableBackup() && !WalletKeyHelper.isKeyWallet(wallet)) {
+             items.add(UItem.asHeader(LocaleController.getString(R.string.WalletEncryptedBackup)));
+             if (wallet.isBackupEnabled()) {
+                 items.add(UItem.asButton(BTN_DISABLE_BACKUP, LocaleController.getString(R.string.WalletDisableBackup)).red());
+@@ -221,6 +224,8 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+ 
+     public static void showRecoveryPhraseAlert(Context context, ArrayList<String> words, Theme.ResourcesProvider resourcesProvider, Utilities.Callback<Utilities.Callback<String>> onImport, Runnable onDelete) {
+         if (words == null) return;
++        final String inu_key = WalletKeyHelper.extractKey(words);
++        if (inu_key != null) words = new ArrayList<>(words.subList(1, words.size()));
+ 
+         BottomSheet.Builder b = new BottomSheet.Builder(context, false, resourcesProvider);
+ 
+@@ -272,6 +277,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+         columns.addView(gap, LayoutHelper.createLinear(10, 0));
+         columns.addView(rightColumn, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f, Gravity.TOP));
+ 
++        if (inu_key != null) listWrap.addView(WalletKeyHelper.createKeyView(context, resourcesProvider, inu_key), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, words.isEmpty() ? 0 : 20));
+         listWrap.addView(columns, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+         contentLayout.addView(listWrap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 40, 32, 40, 28));
+ 
+@@ -389,6 +395,10 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+ 
+     @Override
+     protected void onClick(UItem item, View view, int position, float x, float y) {
++        if (item.id == BTN_INU_REPLACE_KEY) {
++            WalletKeyHelper.startKeyReplacement(this);
++            return;
++        }
+         if (item.id == BTN_RECOVERY_PHRASE) {
+             final GramWallet wallet = GramWallet.getInstance(currentAccount);
+             if (wallet.cantAccessWallet()) {
+@@ -562,6 +572,11 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+         } else if (item.id == BTN_ENABLE_BACKUP) {
+             final GramWallet wallet = GramWallet.getInstance(currentAccount);
+             wallet.enableBackup(error -> {
++                if (WalletKeyHelper.BACKUP_UNAVAILABLE.equals(error)) {
++                    BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.InuWalletPrivateKeyBackupUnavailable)).show();
++                    listView.adapter.update(true);
++                    return;
++                }
+                 if (error != null) {
+                     BulletinFactory.of(this).showForError(error);
+                     return;
+@@ -586,7 +601,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
+                         new AlertDialog.Builder(getContext(), getResourceProvider())
+                             .setTitle(LocaleController.getString(R.string.WalletReplaceWalletTitle))
+                             .setPositiveButton(LocaleController.getString(R.string.WalletCreateNew), (di2, w2) -> {
+-                                if (!saveLocally) {
++                                if (!saveLocally && wallet.storage != null) {
+                                     wallet.storage.wipe();
+                                 }
+                                 BaseFragment previousFragment = getParentLayout() != null && getParentLayout().getFragmentStack().size() > 1
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletSecretPhraseFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletSecretPhraseFragment.java
+index e0dc33c9fd5bee6d5ea6bcd3489b31bf7ff94efd..186b1ecf78c8b560289e2cf855f72d5d3f2d0c88 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletSecretPhraseFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Wallet/WalletSecretPhraseFragment.java
+@@ -1,5 +1,6 @@
+ package org.telegram.ui.Wallet;
+ 
++import desu.inugram.helpers.wallet.WalletKeyHelper;
+ import org.telegram.ui.Wallet.GramWallet.SecretPhrase;
+ import org.telegram.messenger.LocaleController;
+ 
+@@ -41,6 +42,7 @@ public class WalletSecretPhraseFragment extends BaseFragment {
+     private ButtonWithCounterView continueButton;
+     private Runnable onTested;
+     private boolean current;
++    private String inu_key;
+ 
+     public WalletSecretPhraseFragment onTested(Runnable onTested) {
+         this.onTested = onTested;
+@@ -51,6 +53,8 @@ public class WalletSecretPhraseFragment extends BaseFragment {
+         words.clear();
+         if (secretPhrase != null && !secretPhrase.isEmpty()) {
+             words.addAll(secretPhrase.toWordsForDisplay());
++            inu_key = WalletKeyHelper.extractKey(words);
++            if (inu_key != null) words.remove(0);
+         }
+         updateWords();
+         return this;
+@@ -113,6 +117,8 @@ public class WalletSecretPhraseFragment extends BaseFragment {
+         subtitleView.setText(current ? LocaleController.getString(R.string.WalletCurrentSecretPhraseInfo) : LocaleController.getString(R.string.WalletNewSecretPhraseInfo));
+         root.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 8));
+ 
++        if (inu_key != null) root.addView(WalletKeyHelper.createKeyView(context, resourceProvider, inu_key), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 24, 4, 0));
++
+         columns = new LinearLayout(context);
+         columns.setOrientation(LinearLayout.HORIZONTAL);
+         columns.setGravity(Gravity.CENTER_HORIZONTAL);
+@@ -141,11 +147,16 @@ public class WalletSecretPhraseFragment extends BaseFragment {
+         columns.addView(new View(context), LayoutHelper.createLinear(10, 0));
+         columns.addView(WalletKeysBackupFragment.makeWordColumn(context, resourceProvider, words, leftCount, words.size()), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f, Gravity.TOP));
+         if (continueButton != null) {
+-            continueButton.setEnabled(words.size() == 12 || words.size() == 24);
++            continueButton.setEnabled(words.size() == 12 || words.size() == 24 || inu_key != null && words.isEmpty());
+         }
+     }
+ 
+     protected void onContinuePressed() {
++        if (inu_key != null && words.isEmpty()) {
++            finishFragment();
++            if (onTested != null) onTested.run();
++            return;
++        }
+         if (words.size() != 12 && words.size() != 24) {
+             return;
+         }

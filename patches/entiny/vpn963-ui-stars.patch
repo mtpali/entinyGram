@@ -1,0 +1,435 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/BotStarsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/BotStarsActivity.java
+index 95483f587b1f0fb535a0b6f3df4f2397350ac333..fd17e7c9b0d48bf11f32e581f7b8551b0c5296ec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/BotStarsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/BotStarsActivity.java
+@@ -126,6 +126,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+     private StarsIntroActivity.StarsTransactionsLayout transactionsLayout;
+     private FrameLayout tonTransactionsLayout;
+     private FrameLayout transactionTabs;
++    private ViewPagerFixed.TabsView inu_transactionTabsView;
+     private ViewPagerFixed transactionPager;
+     private boolean destroyed;
+ 
+@@ -185,6 +186,9 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+             scrollCoordinator.setGeometry(new SiblingRecyclerPagerLayout.Geometry() {
+                 @Override
+                 public float tabsPinnedTop(SiblingRecyclerPagerLayout parent) {
++                    if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++                        return Math.max(0, mSystemInsets.top + ActionBar.getCurrentActionBarHeight() - dp(7));
++                    }
+                     // the glass of the tabs (inset by 9.66dp) 7dp under the header's buttons
+                 return Math.max(0, BaseFragmentSimpleGlass.getPillGlassTop(mSystemInsets.top) - dp(9.66f));
+                 }
+@@ -197,6 +201,9 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+                 @Override
+                 public void onTabsPinnedChanged(boolean pinned) {
+                     if (tabsPinnedAnimator != null) tabsPinnedAnimator.setValue(pinned, true);
++                    if (inu_transactionTabsView != null && inu_transactionTabsView.inu_pill != null) {
++                        inu_transactionTabsView.inu_pill.setDocked(pinned);
++                    }
+                 }
+             });
+             transactionsBoundary = scrollCoordinator.createBoundarySpacer(context);
+@@ -239,6 +246,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+         } else if (transactionsLayout != null) {
+             transactionPager = transactionsLayout.getViewPager();
+             transactionTabs = transactionsLayout.getTabsContainer();
++            inu_transactionTabsView = transactionsLayout.tabsView;
+         }
+ 
+         balanceLayout = new LinearLayout(context) {
+@@ -498,7 +506,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+         });
+         transactionTabs = new FrameLayout(context);
+         transactionTabs.setPadding(dp(4), dp(4), dp(4), dp(4));
+-        transactionTabs.addView(pager.createTabsView(true, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE),
++        transactionTabs.addView(inu_transactionTabsView = pager.createTabsView(true, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE),
+                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP));
+         tonTransactionsLayout.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+     }
+@@ -624,8 +632,9 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+                 ? ((TonTransactionsPage) page).recycler : transactionsLayout.getPageListView(page));
+         FrameLayout tabs = transactionTabs;
+         scrollCoordinator.setTabs(tabs, LayoutHelper.WRAP_CONTENT);
++        final int inu_tabsMargin = desu.inugram.helpers.theme.NonIslandHelper.headers() ? 0 : -4;
+         tabs.setLayoutParams(LayoutHelper.createFrame(
+-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, -4, 0, -4, 0));
++                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, inu_tabsMargin, 0, inu_tabsMargin, 0));
+     }
+ 
+     private void configureGlass(FrameLayout root) {
+@@ -636,7 +645,9 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+                 ? root.indexOfChild(transactionTabs) : root.indexOfChild(simpleActionBar);
+         root.addView(listTopOverlay, overlayIndex,
+                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
++        if (!desu.inugram.helpers.theme.NonIslandHelper.applyClassicHeaderBackground(listTopOverlay, null, resourceProvider, getBaseSimpleGlass())) {
+         listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
++        }
+         tabsPinnedAnimator = new BoolAnimator(0, (id, factor, fraction, callee) ->
+                 updateTopOverlayTranslation(), CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+         tabsPinnedAnimator.setValue(scrollCoordinator != null && scrollCoordinator.areTabsPinned(), false);
+@@ -651,9 +662,15 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+             getBaseSimpleGlass().setCapture((canvas, bounds) ->
+                     scrollCoordinator.captureScrollingContent(canvas, bounds, capture));
+             FrameLayout tabs = transactionTabs;
++            if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++                tabs.setPadding(0, 0, 0, 0);
++                desu.inugram.ui.TabsPillDrawer.attach(inu_transactionTabsView, getBaseSimpleGlass().frostedFactory, resourceProvider);
++                inu_transactionTabsView.inu_pill.setDocked(scrollCoordinator.areTabsPinned());
++            } else {
+             tabs.setBackground(getBaseSimpleGlass().factory.create(tabs)
+                     .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
+                     .setPadding(dp(9.66f)).setRadius(dp(18)));
++            }
+         }
+     }
+ 
+@@ -670,7 +687,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+         }
+         if (listTopOverlay != null) {
+             int height = mSystemInsets.top + ActionBar.getCurrentActionBarHeight()
+-                    + (scrollCoordinator != null ? dp(44) : 0);
++                    + (scrollCoordinator != null && !desu.inugram.helpers.theme.NonIslandHelper.headers() ? dp(44) : 0);
+             ViewGroup.LayoutParams params = listTopOverlay.getLayoutParams();
+             if (params.height != height) {
+                 params.height = height;
+@@ -683,7 +700,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
+     private void updateTopOverlayTranslation() {
+         if (listTopOverlay == null) return;
+         float pinnedFactor = tabsPinnedAnimator == null ? 0f : tabsPinnedAnimator.getFloatValue();
+-        listTopOverlay.setTranslationY(scrollCoordinator == null ? 0f : -(1f - pinnedFactor) * dp(44));
++        listTopOverlay.setTranslationY(scrollCoordinator == null || desu.inugram.helpers.theme.NonIslandHelper.headers() ? 0f : -(1f - pinnedFactor) * dp(44));
+     }
+ 
+     @Override
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
+index 8a89f6aa7d54e0a548768da6ff4b660a4f1328b6..f07e8de57152d86d4c5b15cb27826b43ac06aebe 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
+@@ -16,7 +16,7 @@ import android.graphics.RectF;
+ import android.graphics.Shader;
+ import android.os.Build;
+ import android.os.SystemClock;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.VelocityTracker;
+ import android.view.View;
+@@ -28,6 +28,8 @@ import android.view.animation.LinearInterpolator;
+ import androidx.annotation.NonNull;
+ import androidx.annotation.RequiresApi;
+ 
++import desu.inugram.helpers.profile.ProfileHelper;
++
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.LiteMode;
+ import org.telegram.messenger.MessagesController;
+@@ -552,7 +554,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+                 } else {
+                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.documentId);
+                 }
+-                g.animatedFloat = new AnimatedFloat(this, 0, 320, null);
++                g.animatedFloat = new AnimatedFloat(this, 0, ProfileHelper.reduceMotion() ? 160 : 320, null);
+                 g.animatedFloat.force(0.0f);
+                 if (isAttachedToWindow()) {
+                     g.emojiDrawable.addView(this);
+@@ -651,7 +653,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+         for (int i = 0; i < gifts.size(); ++i) {
+             final Gift gift = gifts.get(i);
+             final float enter = gift.animatedFloat.set(1.0f);
+-            float scale = lerp(0.5f, 1.0f, enter);
++            float scale = ProfileHelper.reduceMotion() ? 1f : lerp(0.5f, 1.0f, enter);
+             final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * (closedAlpha);
+ 
+             float gx, gy;
+@@ -691,7 +693,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+             }
+ 
+             final float collapseProgressWithEnter;
+-            if (isOpening || enter >= 1f) {
++            if (ProfileHelper.reduceMotion() || isOpening || enter >= 1f) {
+                 collapseProgressWithEnter = collapseProgress;
+             } else {
+                 collapseProgressWithEnter = Math.min(enter, collapseProgress);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+index 94868771677012d55bf01c7e29a74d59449e27d8..f01d8f528484b9252feaa014a3932215ac4b04a1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java
+@@ -69,7 +69,7 @@ import android.text.style.ForegroundColorSpan;
+ import android.text.style.RelativeSizeSpan;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -514,7 +514,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+ 
+             @Override
+             protected boolean canScroll(MotionEvent e) {
+-                return currentPage == null || currentPage.is(PAGE_INFO);
++                return (currentPage == null || currentPage.is(PAGE_INFO)) && recyclerListView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING;
+             }
+         };
+         viewPager.setAdapter(new ViewPagerFixed.Adapter() {
+@@ -2512,12 +2512,20 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+ 
+             public ImageView imageView;
+             public TextView textView;
+-            /** The one-line label's size; two tighter lines are a point smaller. */
+             public float textSize = 12;
++            private final boolean inu_material = false;
++            private final View inu_backgroundView;
+ 
+             public Button(Context context) {
+                 super(context);
+ 
++                inu_backgroundView = inu_material ? new View(context) : this;
++                if (inu_material) {
++                    addView(inu_backgroundView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.TOP));
++                }
++                final int inu_radius = inu_material ? 26 : 16;
++                inu_backgroundView.setBackground(Theme.createRadSelectorDrawable(0, 0x10FFFFFF, inu_radius, inu_radius));
++
+                 imageView = new ImageView(context);
+                 imageView.setScaleType(ImageView.ScaleType.CENTER);
+                 imageView.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+@@ -2553,9 +2561,10 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                 if (available <= 0 || TextUtils.isEmpty(text)) return;
+                 final LayoutParams lp = (LayoutParams) textView.getLayoutParams();
+                 final TextPaint paint = new TextPaint(textView.getPaint());
+-                paint.setTextSize(dp(textSize));
++                final float inu_textSize = inu_material ? textSize + 1 : textSize;
++                paint.setTextSize(dp(inu_textSize));
+                 final float width = paint.measureText(text, 0, text.length());
+-                float size = textSize;
++                float size = inu_textSize;
+                 int lines = 1;
+                 if (width > available) {
+                     paint.setTextSize(dp(textSize - 1));
+@@ -2571,7 +2580,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                         size = textSize - 1;
+                         lines = 2;
+                     } else {
+-                        size = Math.max(8, textSize * available / width);
++                        size = Math.max(8, inu_textSize * available / width);
+                     }
+                 }
+                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+@@ -2579,8 +2588,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                 textView.setSingleLine(lines == 1);
+                 textView.setLineSpacing(0, lines == 2 ? 0.85f : 1f);
+                 textView.setIncludeFontPadding(lines != 2);
+-                lp.topMargin = dp(lines == 2 ? 29 : 35);
+-                ((LayoutParams) imageView.getLayoutParams()).topMargin = dp(lines == 2 ? 4 : 8);
++                lp.topMargin = dp(inu_material ? 56 : lines == 2 ? 29 : 35);
++                ((LayoutParams) imageView.getLayoutParams()).topMargin = dp(inu_material ? 14 : lines == 2 ? 4 : 8);
+             }
+         }
+ 
+@@ -2654,8 +2663,14 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                     if (!currentPage.is(PAGE_INFO)) return false;
+                     return super.dispatchTouchEvent(ev);
+                 }
++
++                @Override
++                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++                }
+             };
+             buttonsLayout.setOrientation(LinearLayout.HORIZONTAL);
++            buttonsLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+             buttons = new Button[3];
+             for (int i = 0; i < buttons.length; ++i) {
+                 buttons[i] = new Button(context);
+@@ -2673,13 +2688,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                         buttons[i].setOnClickListener(onShareClick);
+                         break;
+                 }
+-                buttons[i].setBackground(Theme.createRadSelectorDrawable(0, 0x10FFFFFF, 16, 16));
+                 ScaleStateListAnimator.apply(buttons[i], .075f, 1.5f);
+                 buttonsLayout.addView(buttons[i], LayoutHelper.createLinear(0, 56, 1, Gravity.FILL, 0, 0, i != buttons.length - 1 ? 11 : 0, 0));
+             }
+             colorButton = new Button(context);
+             colorButton.set(R.drawable.filled_card_color, getString(R.string.WalletGiftApplyColor), false);
+-            colorButton.setBackground(Theme.createRadSelectorDrawable(0, 0x10FFFFFF, 16, 16));
+             ScaleStateListAnimator.apply(colorButton, .075f, 1.5f);
+             colorButton.setVisibility(View.GONE);
+             buttonsLayout.addView(colorButton, 1, LayoutHelper.createLinear(0, 56, 1, Gravity.FILL, 0, 0, 11, 0));
+@@ -3570,8 +3583,8 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                     final Button btn = i < buttons.length ? buttons[i] : colorButton;
+                     final float bcx = btn.getX() + btn.getWidth() / 2.0f;
+                     final int color = backgroundColors[Utilities.clamp(Math.round(bcx / getWidth() * (backgroundColors.length - 1)), backgroundColors.length - 1, 0)];
+-                    if (Theme.setSelectorDrawableColor(btn.getBackground(), color, false)) {
+-                        btn.invalidate();
++                    if (Theme.setSelectorDrawableColor(btn.inu_backgroundView.getBackground(), color, false)) {
++                        btn.inu_backgroundView.invalidate();
+                     }
+                 }
+ 
+@@ -8807,13 +8820,13 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+                 return inputSavedStarGiftSlug;
+             }
+             return stargift;
+-        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLGen_MessageAction_messageActionStarGift && (messageObject.messageOwner.action.flags & 4096) != 0) {
++        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLGen_MessageAction_messageActionStarGift && (messageObject.messageOwner.action.flags & 4096) != 0 && ((TLGen_MessageAction_messageActionStarGift) messageObject.messageOwner.action).peer instanceof TLGen_Peer_peerChannel && !((TLGen_MessageAction_messageActionStarGift) messageObject.messageOwner.action).prepaid_upgrade) {
+             final TLGen_MessageAction_messageActionStarGift action = (TLGen_MessageAction_messageActionStarGift) messageObject.messageOwner.action;
+             final TLGen_InputSavedStarGift_inputSavedStarGiftChat stargift = new TLGen_InputSavedStarGift_inputSavedStarGiftChat();
+             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(action.peer != null ? DialogObject.getPeerDialogId(action.peer) : messageObject.getDialogId());
+             stargift.saved_id = action.saved_id;
+             return stargift;
+-        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLGen_MessageAction_messageActionStarGiftUnique && (messageObject.messageOwner.action.flags & 128) != 0) {
++        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLGen_MessageAction_messageActionStarGiftUnique && (messageObject.messageOwner.action.flags & 128) != 0 && ((TLGen_MessageAction_messageActionStarGiftUnique) messageObject.messageOwner.action).peer instanceof TLGen_Peer_peerChannel && !((TLGen_MessageAction_messageActionStarGiftUnique) messageObject.messageOwner.action).prepaid_upgrade) {
+             final TLGen_MessageAction_messageActionStarGiftUnique action = (TLGen_MessageAction_messageActionStarGiftUnique) messageObject.messageOwner.action;
+             final TLGen_InputSavedStarGift_inputSavedStarGiftChat stargift = new TLGen_InputSavedStarGift_inputSavedStarGiftChat();
+             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(action.peer != null ? DialogObject.getPeerDialogId(action.peer) : messageObject.getDialogId());
+@@ -9210,6 +9223,16 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
+         });
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        if (!inu_canPredictiveBack(StarGiftSheet.class)) return false;
++        if (currentPage.is(PAGE_CRAFTING) && topView != null && topView.craftTopView != null) {
++            if (topView.craftTopView.crafting) return false;
++            if (topView.craftTopView.crafted) return true;
++        }
++        return onlyWearInfo || currentPage.to <= 0 || button.isLoading() || isLearnMore;
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (currentPage.is(PAGE_CRAFTING) && topView != null && topView.craftTopView != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarReactionsOverlay.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarReactionsOverlay.java
+index 774eb00690794c5053cecd167f09eb033c41546f..b8548a42133ef9d7c138304a0bb6527327e95aa1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarReactionsOverlay.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarReactionsOverlay.java
+@@ -10,7 +10,7 @@ import android.graphics.Canvas;
+ import android.graphics.Paint;
+ import android.graphics.RectF;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsIntroActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsIntroActivity.java
+index f17ce2e398a07c08bc603e0e32896c27b19b784a..85b959265dc2f48dd19e6473f856879f760be920 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsIntroActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsIntroActivity.java
+@@ -317,6 +317,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+         scrollCoordinator.setGeometry(new SiblingRecyclerPagerLayout.Geometry() {
+             @Override
+             public float tabsPinnedTop(SiblingRecyclerPagerLayout parent) {
++                if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++                    return Math.max(0, contentInsetTop + ActionBar.getCurrentActionBarHeight() - dp(7));
++                }
+                 // the glass of the tabs (inset by 9.66dp) 7dp under the header's buttons
+                 return Math.max(0, BaseFragmentSimpleGlass.getPillGlassTop(contentInsetTop) - dp(9.66f));
+             }
+@@ -331,6 +334,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+                 if (tabsPinnedAnimator != null) {
+                     tabsPinnedAnimator.setValue(pinned, true);
+                 }
++                if (transactionsLayout != null && transactionsLayout.tabsView.inu_pill != null) {
++                    transactionsLayout.tabsView.inu_pill.setDocked(pinned);
++                }
+                 if (contentView != null) {
+                     contentView.invalidate();
+                 }
+@@ -563,8 +569,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+         scrollCoordinator.setPager(transactionsLayout, transactionsLayout.viewPager,
+                 page -> ((StarsTransactionsLayout.Page) page).listView);
+         scrollCoordinator.setTabs(transactionsLayout.tabsContainer, ViewGroup.LayoutParams.WRAP_CONTENT);
++        final int inu_tabsMargin = desu.inugram.helpers.theme.NonIslandHelper.headers() ? 0 : -4;
+         transactionsLayout.tabsContainer.setLayoutParams(LayoutHelper.createFrame(
+-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, -4, 0, -4, 0));
++                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, inu_tabsMargin, 0, inu_tabsMargin, 0));
+         applyScrollInsets();
+     }
+ 
+@@ -589,15 +596,28 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+         FrameLayout tabs = transactionsLayout.tabsContainer;
+         listTopOverlay = new View(getContext());
+         listTopOverlay.setAlpha(0f);
++        if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++            simpleActionBar.setTitlesAlpha(0f);
++            simpleActionBar.setTitle(getString(R.string.TelegramStars));
++            captureRoot.addView(listTopOverlay, captureRoot.indexOfChild(simpleActionBar),
++                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
++        } else {
+         scrollCoordinator.addView(listTopOverlay, scrollCoordinator.indexOfChild(tabs),
+                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
++        }
++        if (!desu.inugram.helpers.theme.NonIslandHelper.applyClassicHeaderBackground(listTopOverlay, null, resourceProvider, getBaseSimpleGlass(), desu.inugram.helpers.theme.NonIslandHelper.headers(), null, tabs)) {
+         listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
++        }
+         actionBarShownAnimator = new BoolAnimator(0, (id, factor, fraction, callee) ->
+                 updateListTopOverlayTranslation(), CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+         tabsPinnedAnimator = new BoolAnimator(1, (id, factor, fraction, callee) ->
+                 updateListTopOverlayTranslation(), CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+-        headerVisibleAnimator = new BoolAnimator(2, (id, factor, fraction, callee) ->
+-                listTopOverlay.setAlpha(factor), CubicBezierInterpolator.EASE_OUT_QUINT, 380);
++        headerVisibleAnimator = new BoolAnimator(2, (id, factor, fraction, callee) -> {
++            listTopOverlay.setAlpha(factor);
++            if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++                simpleActionBar.setTitlesAlpha(factor);
++            }
++        }, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+         actionBarShownAnimator.setValue(listView.canScrollVertically(-1) || simpleActionBar.isActionModeShowed(), false);
+         tabsPinnedAnimator.setValue(scrollCoordinator.areTabsPinned(), false);
+         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+@@ -608,6 +628,12 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+             }
+         });
+         updateListTopOverlaySize();
++        if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++            tabs.setPadding(0, 0, 0, 0);
++            desu.inugram.ui.TabsPillDrawer.attach(transactionsLayout.tabsView, getBaseSimpleGlass().frostedFactory, resourceProvider);
++            transactionsLayout.tabsView.inu_pill.setDocked(scrollCoordinator.areTabsPinned());
++            return;
++        }
+         tabs.setBackground(getBaseSimpleGlass().factory.create(tabs)
+                 .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
+                 .setPadding(dp(9.66f))
+@@ -618,7 +644,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+         if (listTopOverlay == null) {
+             return;
+         }
+-        int height = contentInsetTop + ActionBar.getCurrentActionBarHeight() + dp(44);
++        int height = contentInsetTop + ActionBar.getCurrentActionBarHeight() + (desu.inugram.helpers.theme.NonIslandHelper.headers() ? 0 : dp(44));
+         ViewGroup.LayoutParams params = listTopOverlay.getLayoutParams();
+         if (params.height != height) {
+             params.height = height;
+@@ -628,7 +654,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+     }
+ 
+     private void updateListTopOverlayTranslation() {
+-        if (listTopOverlay == null) {
++        if (listTopOverlay == null || desu.inugram.helpers.theme.NonIslandHelper.headers()) {
+             return;
+         }
+         float actionBarFactor = actionBarShownAnimator == null ? 0f : actionBarShownAnimator.getFloatValue();
+@@ -1342,7 +1368,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
+         private final boolean ton;
+         private final ViewPagerFixed viewPager;
+         private final PageAdapter adapter;
+-        private final ViewPagerFixed.TabsView tabsView;
++        public final ViewPagerFixed.TabsView tabsView;
+         private final FrameLayout tabsContainer;
+         private final SiblingRecyclerPagerLayout scrollCoordinator;
+         private final long bot_id;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsReactionsSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsReactionsSheet.java
+index 8c2f88fa3279d0a24516f0f9ad0774031a9b5e39..79157bbfe115d697316ffa6912e7698fd34d0a1e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsReactionsSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsReactionsSheet.java
+@@ -34,7 +34,7 @@ import android.transition.ChangeBounds;
+ import android.transition.TransitionManager;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;

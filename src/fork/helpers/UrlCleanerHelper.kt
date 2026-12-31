@@ -49,6 +49,7 @@ import java.time.OffsetDateTime
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
+import org.telegram.tlgen.*
 
 object UrlCleanerHelper {
     private const val FILE = "adguard_url_tracking.txt"
@@ -95,6 +96,7 @@ object UrlCleanerHelper {
     /** stock persists `Message.params` while a message is unsent, so a send retried after a restart still resolves */
     private const val REDIRECTS_PARAM = "inu_redirects"
     private val resolvedRedirects = LruCache<String, String>(128)
+    private val shownToOriginal = LruCache<String, String>(256)
 
     /** callbacks of the redirects being resolved, mutated on the ui thread */
     private val resolving = ConcurrentHashMap<String, MutableList<(String?) -> Unit>>()
@@ -118,15 +120,26 @@ object UrlCleanerHelper {
 
     private fun overrideFile() = File(ApplicationLoader.applicationContext.filesDir, FILE)
 
+    private fun readBundledHeader(): String {
+        val buf = CharArray(2048)
+        return ApplicationLoader.applicationContext.assets.open(FILE).bufferedReader().use { reader ->
+            val n = reader.read(buf)
+            if (n > 0) String(buf, 0, n) else ""
+        }
+    }
+
     private fun readSource(): String {
-        val bundled = ApplicationLoader.applicationContext.assets.open(FILE).bufferedReader().use { it.readText() }
         val file = overrideFile()
-        val override = file.takeIf { it.exists() }?.readText() ?: return bundled
-        val bundledTime = parseTimestamp(bundled) ?: return override
-        val overrideTime = parseTimestamp(override)
-        if (overrideTime != null && !bundledTime.isAfter(overrideTime)) return override
-        file.delete()
-        return bundled
+        if (file.exists()) {
+            val override = file.readText()
+            val bundledTime = parseTimestamp(readBundledHeader())
+            val overrideTime = parseTimestamp(override)
+            if (bundledTime == null || (overrideTime != null && !bundledTime.isAfter(overrideTime))) {
+                return override
+            }
+            file.delete()
+        }
+        return ApplicationLoader.applicationContext.assets.open(FILE).bufferedReader().use { it.readText() }
     }
 
     private fun parseTimeUpdated(text: String): String? =
@@ -166,16 +179,13 @@ object UrlCleanerHelper {
         getCleaner()
         val currentTime = lastUpdated
 
-        val conn = (URL(FILTER_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
-        val downloaded = try {
-            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        val response = Http.request(
+            FILTER_URL,
+            connectTimeout = 15_000,
+            readTimeout = 30_000,
+        )
+        if (response.code !in 200..299) throw java.io.IOException("HTTP ${response.code}")
+        val downloaded = response.body
 
         if (parseTimeUpdated(downloaded)?.let { it == currentTime } == true) return false
 
@@ -457,7 +467,9 @@ object UrlCleanerHelper {
         val result = SpannableStringBuilder(replaceUrls(text, transform, collectPending))
         replaceSpanUrls(result, transform, collectPending)
         val markers = ranges.map { (url, s, e) ->
-            PendingRedirectSpan(url, transformPastedUrl(url)).also { result.setSpan(it, s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            val shown = transformPastedUrl(url)
+            shownToOriginal.put(shown, url)
+            PendingRedirectSpan(url, shown).also { result.setSpan(it, s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
         val editable = editText.text ?: return emptyList()
         val s = start.coerceIn(0, editable.length)
@@ -524,6 +536,7 @@ object UrlCleanerHelper {
     @JvmStatic
     fun markPendingRedirects(params: SendMessagesHelper.SendMessageParams) {
         if (params.retryMessageObject != null || DialogObject.isEncryptedDialog(params.peer)) return
+        if (resolving.isEmpty() && resolvedRedirects.size() == 0) return
         val text = params.message?.takeIf { it.isNotEmpty() } ?: params.caption ?: return
         val urls = HashSet<String>()
         AndroidUtilities.WEB_URL?.matcher(text)?.let { matcher ->
@@ -531,8 +544,15 @@ object UrlCleanerHelper {
         }
         params.entities?.forEach { if (it is TLRPC.TL_messageEntityTextUrl) urls.add(it.url) }
         if (urls.isEmpty()) return
-        val candidates = resolving.keys + resolvedRedirects.snapshot().keys
-        val pending = candidates.mapNotNull { url -> transformPastedUrl(url).takeIf { it in urls }?.let { it to url } }
+        val pending = ArrayList<Pair<String, String>>()
+        for (shown in urls) {
+            val original = shownToOriginal.get(shown)
+                ?: shown.takeIf { resolving.containsKey(it) || resolvedRedirects.get(it) != null }
+                ?: continue
+            if (resolving.containsKey(original) || resolvedRedirects.get(original) != null) {
+                pending.add(shown to original)
+            }
+        }
         if (pending.isEmpty()) return
         val encoded = pending.joinToString(" ") { (shown, url) -> Uri.encode(shown) + " " + Uri.encode(url) }
         params.params = HashMap(params.params.orEmpty()).apply { put(REDIRECTS_PARAM, encoded) }
@@ -620,7 +640,7 @@ object UrlCleanerHelper {
             val replaced = when (req) {
                 is TLRPC.TL_messages_sendMessage -> replace(req.message, req.entities, controller.getMaxMessageLength())?.also { req.message = it }
                 is TLRPC.TL_messages_sendMedia -> replace(req.message, req.entities, controller.captionMaxLengthLimit)?.also { req.message = it }
-                is TLRPC.TL_messages_sendMultiMedia -> req.multi_media.find { it.random_id == owner.random_id }?.let { single ->
+                is TLMethod_messages_sendMultiMedia -> req.multi_media.find { it.random_id == owner.random_id }?.let { single ->
                     replace(single.message, single.entities, controller.captionMaxLengthLimit)?.also { single.message = it }
                 }
                 else -> null
@@ -691,6 +711,7 @@ object UrlCleanerHelper {
 
     @JvmStatic
     fun drawPendingRedirects(editText: EditText, canvas: Canvas) {
+        if (resolving.isEmpty()) return
         val text = editText.text ?: return
         val layout = editText.layout ?: return
         val spans = text.getSpans(0, text.length, PendingRedirectSpan::class.java)

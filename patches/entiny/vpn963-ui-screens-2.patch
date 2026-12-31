@@ -1,0 +1,614 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+index 5abcc1d83f90820bd1ce8a7c34fedf424c7d543b..90a9c3406ba94e3e4993d6cd0be62fcfa317b879 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java
+@@ -1099,9 +1099,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             chatListRow = rowCount++;
+             chatListInfoRow = rowCount++;
+ 
+-            appIconHeaderRow = rowCount++;
++            appIconHeaderRow = -1;
+             appIconSelectorRow = rowCount++;
+-            appIconShadowRow = rowCount++;
++            appIconShadowRow = -1;
+ 
+             swipeGestureHeaderRow = rowCount++;
+             swipeGestureRow = rowCount++;
+@@ -1274,6 +1274,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+         getNotificationCenter().addWeakObserver(this, NotificationCenter.themeUploadedToServer);
+         getNotificationCenter().addWeakObserver(this, NotificationCenter.themeUploadError);
+         getNotificationCenter().addWeakObserver(this, NotificationCenter.webBrowserSettingsUpdate);
++        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.showBulletin);
+         if (currentType == THEME_TYPE_BASIC) {
+             Theme.loadRemoteThemes(currentAccount, true);
+             Theme.checkCurrentRemoteTheme(true);
+@@ -1298,6 +1299,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+         getNotificationCenter().removeObserver(this, NotificationCenter.themeUploadedToServer);
+         getNotificationCenter().removeObserver(this, NotificationCenter.themeUploadError);
+         getNotificationCenter().removeObserver(this, NotificationCenter.webBrowserSettingsUpdate);
++        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.showBulletin);
+         Theme.saveAutoNightThemeConfig();
+     }
+ 
+@@ -1318,6 +1320,14 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             if (listAdapter != null && themeAccentListRow != -1) {
+                 listAdapter.notifyItemChanged(themeAccentListRow, new Object());
+             }
++        } else if (id == NotificationCenter.showBulletin) {
++            if (args.length > 0 && Integer.valueOf(org.telegram.ui.Components.Bulletin.TYPE_APP_ICON).equals(args[0]) && listAdapter != null) {
++                if (appIconSelectorRow != -1) {
++                    listAdapter.notifyItemChanged(appIconSelectorRow);
++                } else if (appIconShadowRow != -1) {
++                    listAdapter.notifyItemChanged(appIconShadowRow);
++                }
++            }
+         } else if (id == NotificationCenter.themeListUpdated) {
+             updateRows(true);
+         } else if (id == NotificationCenter.themeUploadedToServer) {
+@@ -1538,7 +1548,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+         listView.setOnItemClickListener((view, position, x, y) -> {
+             if (position == enableAnimationsRow) {
+                 SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+-                boolean animations = preferences.getBoolean("view_animations", true);
++                boolean animations = preferences.getBoolean("view_animations", false);
+                 SharedPreferences.Editor editor = preferences.edit();
+                 editor.putBoolean("view_animations", !animations);
+                 SharedConfig.setAnimationsEnabled(!animations);
+@@ -2513,7 +2523,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+             int type = holder.getItemViewType();
+             return type == 0 || type == TYPE_TEXT_SETTING || type == TYPE_THEME_TYPE || type == TYPE_TEXT_CHECK ||
+                     type == TYPE_NIGHT_THEME || type == TYPE_THEME_LIST || type == TYPE_THEME_ACCENT_LIST ||
+-                    type == TYPE_TEXT_PREFERENCE || type == 18 || type == TYPE_APP_ICON || type == TYPE_CHOOSE_COLOR;
++                    type == TYPE_TEXT_PREFERENCE || type == 18 || type == TYPE_CHOOSE_COLOR;
+         }
+ 
+         private void showOptionsForTheme(Theme.ThemeInfo themeInfo) {
+@@ -2898,7 +2908,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+                     view = new RadioButtonCell(mContext);
+                     break;
+                 case TYPE_APP_ICON:
+-                    view = new AppIconsSelectorCell(mContext, ThemeActivity.this, currentAccount);
++                    view = new desu.inugram.ui.appicons.AppIconRowCell(mContext, ThemeActivity.this);
++                    view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                     break;
+                 case TYPE_CHOOSE_COLOR:
+                     view = new PeerColorActivity.ChangeNameColorCell(currentAccount, 0, mContext, getResourceProvider());
+@@ -2972,6 +2983,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+                         cell.setText(getString("ChatListSwipeGestureInfo", R.string.ChatListSwipeGestureInfo));
+                     } else if (position == liteModeInfoRow) {
+                         cell.setText(getString("LiteModeInfo", R.string.LiteModeInfo));
++                    } else if (position == appIconShadowRow) {
++                        cell.setText(desu.inugram.InuHooks.getCurrentAppIconLicense());
+                     } else {
+                         cell.setFixedSize(12);
+                         cell.setText("");
+@@ -3046,7 +3059,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+                         textCheckCell.setTextAndCheck(getString("AutoNightLocation", R.string.AutoNightLocation), Theme.autoNightScheduleByLocation, true);
+                     } else if (position == enableAnimationsRow) {
+                         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+-                        textCheckCell.setTextAndCheck(getString("EnableAnimations", R.string.EnableAnimations), preferences.getBoolean("view_animations", true), true);
++                        textCheckCell.setTextAndCheck(getString("EnableAnimations", R.string.EnableAnimations), preferences.getBoolean("view_animations", false), true);
+                     } else if (position == sendByEnterRow) {
+                         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+                         textCheckCell.setTextAndCheck(getString("SendByEnter", R.string.SendByEnter), preferences.getBoolean("send_by_enter", false), true);
+@@ -3186,11 +3199,11 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
+                     position == contactsReimportRow || position == contactsSortRow ||
+                     position == bluetoothScoRow || position == searchEngineRow) {
+                 return TYPE_TEXT_SETTING;
+-            } else if (position == automaticBrightnessInfoRow || position == scheduleLocationInfoRow || position == swipeGestureInfoRow || position == stickersInfoRow || position == liteModeInfoRow) {
++            } else if (position == automaticBrightnessInfoRow || position == scheduleLocationInfoRow || position == swipeGestureInfoRow || position == stickersInfoRow || position == liteModeInfoRow || position == appIconShadowRow) {
+                 return TYPE_TEXT_INFO_PRIVACY;
+             } else if (position == themeInfoRow || position == nightTypeInfoRow || position == scheduleFromToInfoRow ||
+                     position == settings2Row || position == newThemeInfoRow || position == chatListInfoRow || position == bubbleRadiusInfoRow ||
+-                    position == saveToGallerySectionRow || position == appIconShadowRow || position == lastShadowRow || position == stickersSectionRow ||
++                    position == saveToGallerySectionRow || position == lastShadowRow || position == stickersSectionRow ||
+                     position == mediaSoundSectionRow || position == otherSectionRow) {
+                 return TYPE_SHADOW;
+             } else if (position == nightDisabledRow || position == nightScheduledRow || position == nightAutomaticRow || position == nightSystemDefaultRow) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ThemeSetUrlActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ThemeSetUrlActivity.java
+index 60030c58db5f493af8cb1adf1b633e9ab5ce5201..185302f22542097debd45b4c74bdb72520128495 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ThemeSetUrlActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ThemeSetUrlActivity.java
+@@ -411,7 +411,7 @@ public class ThemeSetUrlActivity extends BaseFragment implements NotificationCen
+     public void onResume() {
+         super.onResume();
+         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+-        boolean animations = preferences.getBoolean("view_animations", true);
++        boolean animations = preferences.getBoolean("view_animations", false);
+         if (!animations && creatingNewTheme) {
+             linkField.requestFocus();
+             AndroidUtilities.showKeyboard(linkField);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
+index eac3596de309341af20158e4ebc8555906e689f3..078042a63480821846926da7e79a8783bebe8de1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/TopicsFragment.java
+@@ -31,7 +31,7 @@ import android.text.style.DynamicDrawableSpan;
+ import android.text.style.ImageSpan;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -140,11 +140,14 @@ import org.telegram.ui.Components.chat.ViewPositionWatcher;
+ import org.telegram.ui.Components.voip.VoIPHelper;
+ import org.telegram.ui.Delegates.ChatActivityMemberRequestsDelegate;
+ 
++import desu.inugram.helpers.chat.ForumTopicsVisibility;
++
+ import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Iterator;
+ import java.util.concurrent.CountDownLatch;
++import desu.inugram.helpers.dialogs.MainTabsHelper;
+ 
+ public class TopicsFragment extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, ChatActivityInterface, RightSlidingDialogContainer.BaseFragmentWithFullscreen, MainTabsActivity.TabFragmentDelegate {
+ 
+@@ -202,6 +205,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+     private static final int show_id = 13;
+     private static final int boost_group_id = 14;
+     private static final int report = 15;
++    private static final int inu_manage_hidden_topics_id = 16;
++    private static final int inu_hide_local_id = 17;
++    private ActionBarMenuSubItem inu_hiddenTopicsItem;
+ 
+     private boolean removeFragmentOnTransitionEnd;
+     private boolean finishDialogRightSlidingPreviewOnTransitionEnd;
+@@ -401,8 +407,8 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+ 
+     @Override
+     public View createView(Context context) {
+-        additionNavigationBarHeight = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+-        additionFloatingButtonOffset = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
++        additionNavigationBarHeight = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs && !MainTabsHelper.isHidden() ? dp(MainTabsHelper.getMainTabsHeightWithMargins()) : 0;
++        additionFloatingButtonOffset = parentDialogsActivity != null && parentDialogsActivity.hasMainTabs && !MainTabsHelper.isHidden() ? dp(MainTabsHelper.getMainTabsHeight() + MainTabsHelper.getMainTabsMargin()) : 0;
+ 
+         fragmentView = contentView = new SizeNotifierFrameLayout(context) {
+             {
+@@ -623,6 +629,14 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                         chatActivity.setSwitchFromTopics(true);
+                         presentFragment(chatActivity);
+                         break;
++                    case inu_manage_hidden_topics_id:
++                        ForumTopicsVisibility.showHidden(TopicsFragment.this, chatId);
++                        break;
++                    case inu_hide_local_id:
++                        HashSet<Integer> hiddenIds = new HashSet<>(selectedTopics);
++                        clearSelectedTopics();
++                        ForumTopicsVisibility.hide(currentAccount, chatId, hiddenIds);
++                        break;
+                     case add_member_id:
+                         TLGen_ChatFull chatFull = getMessagesController().getChatFull(chatId);
+                         if (TopicsFragment.this.chatFull != null && TopicsFragment.this.chatFull.participants != null) {
+@@ -689,12 +703,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                         break;
+                     case delete_chat_id:
+                         TLGen_Chat chatLocal = getMessagesController().getChat(chatId);
+-                        AlertsCreator.createClearOrDeleteDialogAlert(TopicsFragment.this, false, chatLocal, null, false, true, false, false, (param) -> {
++                        AlertsCreator.createClearOrDeleteDialogAlert(TopicsFragment.this, false, chatLocal, null, false, true, false, false, (param) -> desu.inugram.helpers.security.BiometricHelper.gate(getParentActivity(), param && desu.inugram.InuConfig.BIOMETRIC_CONFIRM_DELETE_CHAT.getValue(), () -> {
+                             getNotificationCenter().removeObserver(TopicsFragment.this, NotificationCenter.closeChats);
+                             getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
+                             finishFragment();
+                             getNotificationCenter().postNotificationName(NotificationCenter.needDeleteDialog, -chatLocal.id, null, chatLocal, param);
+-                        });
++                        }));
+                         break;
+                     case delete_id:
+                         deleteTopics(selectedTopics, () -> {
+@@ -834,6 +848,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         other = menu.addItem(0, R.drawable.ic_ab_other, themeDelegate);
+         other.setContentDescription(getString(R.string.AccDescrMoreOptions));
+         other.addSubItem(toggle_id, R.drawable.msg_discussion, getString(R.string.TopicViewAsMessages));
++        if (inu_canHideTopics()) {
++            inu_hiddenTopicsItem = other.addSubItem(inu_manage_hidden_topics_id, R.drawable.msg_archive_show, getString(R.string.InuHiddenForumTopics));
++            inu_hiddenTopicsItem.setVisibility(ForumTopicsVisibility.hidden(currentAccount, chatId).isEmpty() ? View.GONE : View.VISIBLE);
++        }
+         addMemberSubMenu = other.addSubItem(add_member_id, R.drawable.msg_addcontact, getString(R.string.AddMember));
+         boostGroupSubmenu = other.addSubItem(boost_group_id, 0, new RLottieDrawable(R.raw.boosts, AndroidUtilities.dp(24), AndroidUtilities.dp(24)), getString(R.string.BoostingBoostGroupMenu), true, false);
+         createTopicSubmenu = other.addSubItem(create_topic_id, R.drawable.msg_topic_create, getString(R.string.CreateTopic));
+@@ -891,9 +909,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                 return recyclerListView.getViewOffset();
+             }
+         };
+-        if (false) {
+-            pullForegroundDrawable.showHidden();
+-        } else {
++        {
+             pullForegroundDrawable.doNotShow();
+         }
+         pullViewState = hiddenShown ? ARCHIVE_ITEM_STATE_HIDDEN : ARCHIVE_ITEM_STATE_PINNED;
+@@ -1218,6 +1234,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         });
+         scrollHelper = new RecyclerAnimationScrollHelper(recyclerListView, layoutManager);
+         recyclerListView.setAdapter(adapter);
++        
+         recyclerListView.setClipToPadding(false);
+         recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+ 
+@@ -1300,6 +1317,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         }
+         topicsEmptyView.showProgress(loadingTopics, fragmentBeginToShow);
+         topicsEmptyView.title.setText(getString(R.string.NoTopics));
++        if (inu_hiddenTopicsItem != null) {
++            topicsEmptyView.button.setText(getString(R.string.InuHiddenForumTopics), false);
++            topicsEmptyView.button.setOnClickListener(v -> ForumTopicsVisibility.showHidden(this, chatId));
++        }
+         updateTopicsEmptyViewText();
+ 
+         emptyViewContainer.addView(flickerLoadingView);
+@@ -1487,6 +1508,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         if (topicsEmptyView == null || topicsEmptyView.subtitle == null) {
+             return;
+         }
++        if (inu_hiddenTopicsItem != null) {
++            boolean hasHiddenTopics = inu_hiddenTopicsItem.getVisibility() == View.VISIBLE;
++            topicsEmptyView.button.setVisibility(hasHiddenTopics ? View.VISIBLE : View.GONE);
++            topicsEmptyView.subtitle.setVisibility(hasHiddenTopics ? View.GONE : View.VISIBLE);
++            if (hasHiddenTopics) return;
++        }
+         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder("d");
+         ColoredImageSpan coloredImageSpan = new ColoredImageSpan(R.drawable.ic_ab_other);
+         coloredImageSpan.setSize(AndroidUtilities.dp(16));
+@@ -2352,6 +2379,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         }
+     }
+ 
++    private boolean inu_canHideTopics() {
++        return chatId > 0 && !openedForSelect && !openedForForward && !openedForQuote && !openedForReply &&
++                !openedForBotShare && !getMessagesController().isMonoForum(-chatId);
++    }
++
+     public void sendReorder() {
+         ArrayList<Integer> newOrder = new ArrayList<>();
+         for (int i = 0; i < forumTopics.size(); ++i) {
+@@ -2360,6 +2392,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                 newOrder.add(topic.id);
+             }
+         }
++        if (inu_canHideTopics()) ForumTopicsVisibility.includeHiddenPins(currentAccount, chatId, newOrder);
+         getMessagesController().getTopicsController().reorderPinnedTopics(chatId, newOrder);
+         ignoreDiffUtil = true;
+     }
+@@ -2394,6 +2427,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         readItem = otherItem.addSubItem(read_id, R.drawable.msg_markread, getString(R.string.MarkAsRead));
+         closeTopic = otherItem.addSubItem(close_topic_id, R.drawable.msg_topic_close, getString(R.string.CloseTopic));
+         restartTopic = otherItem.addSubItem(restart_topic_id, R.drawable.msg_topic_restart, getString(R.string.RestartTopic));
++        if (inu_canHideTopics()) otherItem.addSubItem(inu_hide_local_id, R.drawable.msg_archive_hide, getString(R.string.InuHideForumTopicsLocally));
+     }
+ 
+     private DialogCell slidingView;
+@@ -2427,6 +2461,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                 return makeMovementFlags(0, 0);
+             }
+             TLRPC.TL_forumTopic topic = forumTopics.get(position).topic;
++            if (topic.id == 1 && desu.inugram.InuConfig.DISABLE_SWIPE_TO_HIDE_GENERAL_TOPIC.getValue()) {
++                return makeMovementFlags(0, 0);
++            }
+             if (selectedTopics.isEmpty() && viewHolder.itemView instanceof TopicDialogCell && topic.id == 1) {
+                 TopicDialogCell dialogCell = (TopicDialogCell) viewHolder.itemView;
+                 swipeFolderBack = false;
+@@ -2678,6 +2715,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.chatSwitchedForum);
+         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.closeChats);
+         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.openedChatChanged);
++        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.dialogDeleted);
+ 
+         updateTopicsList(false, false);
+         SelectAnimatedEmojiDialog.preload(currentAccount);
+@@ -2710,6 +2748,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.notificationsSettingsUpdated);
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.chatSwitchedForum);
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.closeChats);
++        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.dialogDeleted);
+         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.openedChatChanged);
+ 
+         TLGen_Chat chatLocal = getMessagesController().getChat(chatId);
+@@ -2736,6 +2775,8 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         ArrayList<TLRPC.TL_forumTopic> topics = topicsController.getTopics(chatId);
+ 
+         if (topics != null) {
++            final java.util.Set<Integer> hidden = inu_canHideTopics() ? ForumTopicsVisibility.hidden(currentAccount, chatId) : java.util.Collections.emptySet();
++            if (inu_hiddenTopicsItem != null) inu_hiddenTopicsItem.setVisibility(hidden.isEmpty() ? View.GONE : View.VISIBLE);
+             int oldCount = forumTopics.size();
+             ArrayList<Item> oldItems = new ArrayList<>(forumTopics);
+             forumTopics.clear();
+@@ -2743,6 +2784,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                 forumTopics.add(new Item(VIEW_TYPE_TOPIC_CREATE, null));
+             }
+             for (int i = 0; i < topics.size(); i++) {
++                if (!hidden.isEmpty() && hidden.contains(topics.get(i).id)) continue;
+                 if (excludeTopics != null && excludeTopics.contains(topics.get(i).id)) {
+                     continue;
+                 }
+@@ -2842,8 +2884,17 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+             updateChatInfo(true);
+         } else if (id == NotificationCenter.chatSwitchedForum) {
+ 
+-        } else if (id == NotificationCenter.closeChats) {
++        } else if (id == NotificationCenter.closeChats && (parentDialog != null || !desu.inugram.InuConfig.KEEP_CHATS_IN_STACK.getValue())) {
+             removeSelfFromStack(true);
++        } else if (id == NotificationCenter.dialogDeleted && desu.inugram.InuConfig.KEEP_CHATS_IN_STACK.getValue()) {
++            long topicId = args[1] instanceof Long ? (Long) args[1] : 0;
++            if ((long) args[0] == -chatId && topicId == 0) {
++                if (parentLayout != null && parentLayout.getLastFragment() == this) {
++                    finishFragment();
++                } else {
++                    removeSelfFromStack();
++                }
++            }
+         }
+         if (id == NotificationCenter.openedChatChanged) {
+             if (getParentActivity() == null || !(inPreviewMode && AndroidUtilities.isTablet())) {
+@@ -3021,6 +3072,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+                 dialogCell.setChecked(selectedTopics.contains(newId), animated);
+                 dialogCell.setDialogSelected(selectedTopicForTablet == newId);
+                 dialogCell.onReorderStateChanged(reordering, true);
++                
+             } else if (holder.getItemViewType() == VIEW_TYPE_TOPIC_CREATE) {
+                 TopicDialogCell dialogCell = (TopicDialogCell) holder.itemView;
+                 dialogCell.setCurrentDialogId(-chatId);
+@@ -4012,6 +4064,18 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         if (blurredView == null || parentLayout == null) {
+             return;
+         }
++        if (desu.inugram.InuConfig.DISABLE_SCRIM_BLUR.getValue()) {
++            blurredView.setBackgroundColor(0x60000000);
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
++                blurredView.setForeground(null);
++            }
++            blurredView.setAlpha(0.0f);
++            if (blurredView.getParent() != null) {
++                ((ViewGroup) blurredView.getParent()).removeView(blurredView);
++            }
++            parentLayout.getOverlayContainerView().addView(blurredView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++            return;
++        }
+         int w = (int) (fragmentView.getMeasuredWidth() / 6.0f);
+         int h = (int) (fragmentView.getMeasuredHeight() / 6.0f);
+         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+@@ -4193,8 +4257,8 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
+         final View actionBar = parentDialogsActivity != null ? parentDialogsActivity.getActionBar() : this.actionBar;
+ 
+ 
+-        final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
+-        final int mainTabTop = mainTabBottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
++        final int mainTabBottom = fragmentView.getMeasuredHeight() - MainTabsHelper.getMainTabsBottomOffset(navigationBarHeight);
++        final int mainTabTop = mainTabBottom - MainTabsHelper.getMainTabsBlurHeight(navigationBarHeight);
+ 
+         iBlur3PositionActionBar.set(0, -additionalList, fragmentView.getMeasuredWidth(), actionBar.getMeasuredHeight() + additionalList + additionalSearch );
+         iBlur3PositionMainTabs.set(0, mainTabTop, fragmentView.getMeasuredWidth(), mainTabBottom);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationActivity.java
+index ae6f9488831ba98291d91fa9c794ec25a6db53ea..60566793f283446b7b37b8fe71ab0ca64c299e34 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationActivity.java
+@@ -24,7 +24,7 @@ import android.text.TextWatcher;
+ import android.text.method.PasswordTransformationMethod;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.inputmethod.EditorInfo;
+@@ -266,6 +266,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
+         passwordEditText.setPadding(0, 0, 0, 0);
+         passwordEditText.setSingleLine(true);
+         passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
++        desu.inugram.helpers.InuUtils.setAutofillHint(passwordEditText, View.AUTOFILL_HINT_PASSWORD);
+         passwordEditText.setTransformationMethod(PasswordTransformationMethod.getInstance());
+         passwordEditText.setTypeface(Typeface.DEFAULT);
+         passwordEditText.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+@@ -1165,6 +1166,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
+         if (otherwiseReloginDays >= 0) {
+             final Bundle args = new Bundle();
+             args.putBoolean("afterSignup", true);
++            desu.inugram.helpers.dialogs.DrawerHelper.ensureSetup(getParentLayout());
+             MainTabsActivity mainTabsActivity = new MainTabsActivity();
+             mainTabsActivity.prepareDialogsActivity(args);
+             presentFragment(mainTabsActivity, true);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationSetupActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationSetupActivity.java
+index 7c70c46197f513a4cf0a047e7436a42d38e0126a..7f69c8cb739fe2d7d484d9d841b895541c8c24c3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationSetupActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/TwoStepVerificationSetupActivity.java
+@@ -24,7 +24,7 @@ import android.text.TextWatcher;
+ import android.text.method.PasswordTransformationMethod;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -726,6 +726,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
+                 editTextFirstRow.setContentDescription(LocaleController.getString(R.string.LoginPassword));
+                 editTextFirstRow.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+                 editTextFirstRow.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
++                desu.inugram.helpers.InuUtils.setAutofillHint(editTextFirstRow, View.AUTOFILL_HINT_PASSWORD);
+                 editTextFirstRow.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                 editTextFirstRow.setTypeface(Typeface.DEFAULT);
+ 
+@@ -751,6 +752,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
+                 editTextFirstRow.setContentDescription(LocaleController.getString(currentType == TYPE_CREATE_PASSWORD_STEP_1 ? R.string.EnterPassword : R.string.ReEnterPassword));
+                 editTextFirstRow.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+                 editTextFirstRow.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
++                desu.inugram.helpers.InuUtils.setAutofillHint(editTextFirstRow, View.AUTOFILL_HINT_PASSWORD);
+                 editTextFirstRow.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                 editTextFirstRow.setTypeface(Typeface.DEFAULT);
+ 
+@@ -1030,6 +1032,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
+                 } else if (fromRegistration) {
+                     final Bundle args = new Bundle();
+                     args.putBoolean("afterSignup", true);
++                    desu.inugram.helpers.dialogs.DrawerHelper.ensureSetup(getParentLayout());
+                     MainTabsActivity mainTabsActivity = new MainTabsActivity();
+                     mainTabsActivity.prepareDialogsActivity(args);
+                     presentFragment(mainTabsActivity, true);
+@@ -1837,6 +1840,7 @@ public class TwoStepVerificationSetupActivity extends BaseFragment {
+         if (otherwiseReloginDays >= 0 && parentLayout.getFragmentStack().size() == 1) {
+             final Bundle args = new Bundle();
+             args.putBoolean("afterSignup", true);
++            desu.inugram.helpers.dialogs.DrawerHelper.ensureSetup(getParentLayout());
+             MainTabsActivity mainTabsActivity = new MainTabsActivity();
+             mainTabsActivity.prepareDialogsActivity(args);
+             presentFragment(mainTabsActivity, true);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UpdateLayoutWrapper.java b/TMessagesProj/src/main/java/org/telegram/ui/UpdateLayoutWrapper.java
+index 12da294d62e536022bb20e97de743f9b4c26ef48..79f12d92177be6ad0121f35df61c5f330a1d7bcc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UpdateLayoutWrapper.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UpdateLayoutWrapper.java
+@@ -78,18 +78,8 @@ public class UpdateLayoutWrapper extends ViewGroup {
+ 
+     @Override
+     protected void dispatchDraw(@NonNull Canvas canvas) {
+-        final int navigationHeight = getPaddingBottom();
+-        final float alpha = AndroidUtilities.getNavigationBarThirdButtonsFactor(0.1f, 0.75f, navigationHeight);
+-
+-        final int backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+-        final int navigationColor = ColorUtils.compositeColors(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), alpha), backgroundColor);
+-
+-
+-        paint.setColor(backgroundColor);
+-        canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight() - navigationHeight, paint);
+-
+-        paint.setColor(navigationColor);
+-        canvas.drawRect(0, getMeasuredHeight() - navigationHeight, getMeasuredWidth(), getMeasuredHeight(), paint);
++        paint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
++        canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
+ 
+         super.dispatchDraw(canvas);
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+index a59b40c09f142c42d3e949b4afdb7247bac3c632..3dad30a08e1127eb3abba07c996b627f84e4824f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -301,7 +301,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+     private void updateAccounts() {
+         accountNumbers.clear();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
++            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a && !desu.inugram.helpers.security.PasscodeHelper.isAccountHidden(a)) {
+                 accountNumbers.add(a);
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+index ba7142212ef73792c8d9b5327c66f6b2430f6938..413994e83fa428b53a676654205c88fd550e015a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UsersSelectActivity.java
+@@ -786,7 +786,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
+                     GroupCreateSpan span = selectedContacts.get(id);
+                     spansContainer.removeSpan(span);
+                 } else {
+-                    if (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitDefault.get()) || selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitPremium.get()) {
++                    if (!(type == TYPE_FILTER && desu.inugram.InuConfig.UNLIMITED_FOLDER_CHATS.getValue()) && (!(object instanceof String) && (!getUserConfig().isPremium() && selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitDefault.get()) || selectedCount >= MessagesController.getInstance(currentAccount).config.dialogFiltersChatsLimitPremium.get())) {
+                         LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, context, LimitReachedBottomSheet.TYPE_CHATS_IN_FOLDER, currentAccount, null);
+                         limitReachedBottomSheet.setCurrentValue(selectedCount);
+                         showDialog(limitReachedBottomSheet);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+index c81a91324975e4e082048c4d934ae0d13bcec239..0e3f4738117a1db85f808501ca9ea68571445fea 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+@@ -33,7 +33,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
+     protected final SparseArray<FragmentState> fragmentsArr = new SparseArray<>();
+ 
+     protected FrameLayout contentView;
+-    protected ViewPagerActivityPagerLayout viewPager;
++    public ViewPagerActivityPagerLayout viewPager;
+     private int initialFragmentPosition = -1;
+ 
+     abstract protected int getStartPosition();
+@@ -209,7 +209,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
+     @Override
+     public void clearViews() {
+         if (viewPager != null) {
+-            initialFragmentPosition = viewPager.getCurrentPosition();
++            initialFragmentPosition = desu.inugram.helpers.dialogs.MainTabsHelper.isHidden() ? getStartPosition() : viewPager.getCurrentPosition();
+         }
+         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+             final FragmentState state = fragmentsArr.valueAt(a);
+@@ -307,7 +307,8 @@ public abstract class ViewPagerActivity extends BaseFragment {
+         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+             final FragmentState state = fragmentsArr.valueAt(a);
+             if (state != null && state.fragment.fragmentView != null) {
+-                arrayList.addAll(state.fragment.getThemeDescriptions());
++                ArrayList<ThemeDescription> descriptions = state.fragment.getThemeDescriptions();
++                if (descriptions != null) arrayList.addAll(descriptions);
+             }
+         }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/VoIPFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/VoIPFragment.java
+index bebdb4ca4dc0520c2a568a28bf6fa11a8391a382..15679d0fe9155f1ab4dbdac896eec0477556eeb8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/VoIPFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/VoIPFragment.java
+@@ -924,6 +924,11 @@ public class VoIPFragment implements
+         emojiLayout.setPadding(0, 0, 0, AndroidUtilities.dp(30));
+         emojiLayout.setClipToPadding(false);
+         emojiLayout.setContentDescription(LocaleController.getString(R.string.VoipHintEncryptionKey));
++        emojiLayout.setOnLongClickListener(view -> {
++            if (!desu.inugram.InuConfig.CALL_INSIGHTS.getValue()) return false;
++            desu.inugram.helpers.calls.CallInsights.showLive(activity);
++            return true;
++        });
+         emojiLayout.setOnClickListener(view -> {
+             if (System.currentTimeMillis() - lastContentTapTime < 500) {
+                 return;
+@@ -1455,21 +1460,19 @@ public class VoIPFragment implements
+     }
+ 
+     public void switchToPip() {
+-        if (isFinished || instance == null) {
++        if (isFinished || instance != this || VoIPService.getSharedInstance() == null) {
+             return;
+         }
+-        isFinished = true;
+-        if (VoIPService.getSharedInstance() != null) {
+-            int h = instance.windowView.getMeasuredHeight();
+-            VoIPPiPView.show(instance.activity, instance.currentAccount, instance.windowView.getMeasuredWidth(), h, VoIPPiPView.ANIMATION_ENTER_TYPE_TRANSITION);
+-            if (instance.lastInsets != null) {
+-                VoIPPiPView.topInset = instance.lastInsets.getSystemWindowInsetTop();
+-                VoIPPiPView.bottomInset = instance.lastInsets.getSystemWindowInsetBottom();
+-            }
++        int h = instance.windowView.getMeasuredHeight();
++        VoIPPiPView.show(instance.activity, instance.currentAccount, instance.windowView.getMeasuredWidth(), h, VoIPPiPView.ANIMATION_ENTER_TYPE_TRANSITION);
++        if (instance.lastInsets != null) {
++            VoIPPiPView.topInset = instance.lastInsets.getSystemWindowInsetTop();
++            VoIPPiPView.bottomInset = instance.lastInsets.getSystemWindowInsetBottom();
+         }
+         if (VoIPPiPView.getInstance() == null) {
+             return;
+         }
++        isFinished = true;
+ 
+         speakerPhoneIcon.animate().alpha(0).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+         backIcon.animate().alpha(0).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+@@ -1882,8 +1885,10 @@ public class VoIPFragment implements
+                         }, false);
+                     }
+ 
+-                    rateCallLayout.setVisibility(View.VISIBLE);
+-                    rateCallLayout.show(count -> selectedRating = count);
++                    if (!desu.inugram.InuConfig.DISABLE_CALL_RATING.getValue()) {
++                        rateCallLayout.setVisibility(View.VISIBLE);
++                        rateCallLayout.show(count -> selectedRating = count);
++                    }
+                     if (emojiExpanded) {
+                         emojiExpanded = false;
+                         hideEmojiLayout.animate().alpha(0f).scaleY(0.3f).scaleX(0.3f).setDuration(250).setInterpolator(CubicBezierInterpolator.DEFAULT).setListener(new HideViewAfterAnimation(hideEmojiLayout)).start();
+@@ -2753,7 +2758,7 @@ public class VoIPFragment implements
+         final int icon;
+         if (service.isBluetoothOn()) {
+             icon = R.drawable.calls_bluetooth;
+-        } else if (VoipAudioManager.get().isSpeakerphoneOn()) {
++        } else if (desu.inugram.helpers.CallAudioHelper.isActive() ? service.isSpeakerphoneOn() : VoipAudioManager.get().isSpeakerphoneOn()) {
+             icon = R.drawable.calls_speaker;
+         } else {
+             if (service.isHeadsetPlugged()) {
+@@ -2777,7 +2782,7 @@ public class VoIPFragment implements
+         if (service.isBluetoothOn()) {
+             selectedSpeaker = 2;
+             bottomButton.setType(VoIpSwitchLayout.Type.BLUETOOTH, false);
+-        } else if (vam.isSpeakerphoneOn()) {
++        } else if (desu.inugram.helpers.CallAudioHelper.isActive() ? service.isSpeakerphoneOn() : vam.isSpeakerphoneOn()) {
+             selectedSpeaker = 0;
+             bottomButton.setType(VoIpSwitchLayout.Type.SPEAKER, true);
+         } else {

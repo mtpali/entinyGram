@@ -1,0 +1,80 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java
+index 900f06f68fc7f651d9d607964ef1b4c296cbdfa9..092d671d656da8826c75b3c9546723171ed5f88d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/web/BotWebViewContainer.java
+@@ -242,6 +242,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
+     private BottomSheet cameraBottomSheet;
+     private boolean hasQRPending;
+     private String lastQrText;
++    private NotificationCenter.NotificationCenterDelegate qrPermissionDelegate;
+ 
+     private BotBiometry biometry;
+     private BotLocation location;
+@@ -1108,6 +1109,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
+         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.onActivityResultReceived);
+         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.onRequestPermissionResultReceived);
++        if (qrPermissionDelegate != null) {
++            NotificationCenter.getGlobalInstance().removeObserver(qrPermissionDelegate, NotificationCenter.onRequestPermissionResultReceived);
++            qrPermissionDelegate = null;
++        }
+ 
+         Bulletin.removeDelegate(this);
+     }
+@@ -1673,7 +1678,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
+                     hasQRPending = true;
+ 
+                     if (Build.VERSION.SDK_INT >= 23 && parentActivity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+-                        NotificationCenter.getGlobalInstance().addObserver(new NotificationCenter.NotificationCenterDelegate() {
++                        qrPermissionDelegate = new NotificationCenter.NotificationCenterDelegate() {
+                             @Override
+                             public void didReceivedNotification(int id, int account, Object... args) {
+                                 if (id == NotificationCenter.onRequestPermissionResultReceived) {
+@@ -1683,6 +1688,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
+ 
+                                     if (requestCode == REQUEST_CODE_QR_CAMERA_PERMISSION) {
+                                         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.onRequestPermissionResultReceived);
++                                        qrPermissionDelegate = null;
+ 
+                                         if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                                             openQrScanActivity();
+@@ -1692,7 +1698,8 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
+                                     }
+                                 }
+                             }
+-                        }, NotificationCenter.onRequestPermissionResultReceived);
++                        };
++                        NotificationCenter.getGlobalInstance().addObserver(qrPermissionDelegate, NotificationCenter.onRequestPermissionResultReceived);
+                         parentActivity.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CODE_QR_CAMERA_PERMISSION);
+                         return;
+                     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
+index da7ad7428ac82cf8b2b380777fe9f4c96952f1c1..d70fff4dc70a6cfae78177fbaae203733a222cb3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/web/WebActionBar.java
+@@ -25,7 +25,7 @@ import android.text.TextUtils;
+ import android.text.TextWatcher;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.ViewConfiguration;
+@@ -127,6 +127,8 @@ public class WebActionBar extends FrameLayout {
+     public static final int forward_item = 9;
+     public static final int instant_item = 10;
+ 
++    protected ArticleViewer inu_getOwnerArticleViewer() { return null; }
++
+     public WebActionBar(Context context, Theme.ResourcesProvider resourcesProvider) {
+         super(context);
+         this.resourcesProvider = resourcesProvider;
+@@ -215,6 +217,7 @@ public class WebActionBar extends FrameLayout {
+                 o.add(R.drawable.msg_openin, getString(R.string.OpenInExternalApp), click.run(open_item));
+                 o.add(R.drawable.msg_search, getString(R.string.Search), click.run(search_item));
+                 o.addIf(!isLocal, R.drawable.msg_share, getString(R.string.ShareFile), click.run(share_item));
++                desu.inugram.helpers.translate.InstantViewHelper.addMenuItem(o, click.run(desu.inugram.helpers.translate.InstantViewHelper.MENU_ITEM_ID), inu_getOwnerArticleViewer());
+                 o.add(R.drawable.msg_settings_old, getString(R.string.Settings), click.run(settings_item));
+             } else if (menuType == ArticleViewer.PageLayout.TYPE_WEB) {
+                 if (!isTonsite) {

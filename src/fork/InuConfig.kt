@@ -57,6 +57,28 @@ object InuConfig {
     @JvmField val OFFLINE_AFTER_BACKGROUND_SEND = BoolItem("offline_after_background_send", false)
     @JvmField val GHOST_LOCKS = StringSetItem("ghost_locks")
 
+    @JvmField val BEST_STORY_PLAYBACK = BoolItem("best_story_playback", false)
+    @JvmField val FORWARD_COMMENT_AFTER = BoolItem("forward_comment_after", false)
+    @JvmField val CHANNEL_BOTTOM_DISCUSS = BoolItem("channel_bottom_discuss", false)
+    @JvmField val COLLAPSE_LONG_MESSAGES = BoolItem("collapse_long_messages", false)
+    @JvmField val LOCAL_PROFILE_PHOTOS = BoolItem("local_profile_photos", false)
+    @JvmField val ADVANCED_GLOBAL_SEARCH = BoolItem("advanced_global_search", false)
+    @JvmField val SEARCH_SERVER_FILTERS = BoolItem("search_server_filters", false)
+    @JvmField val INCOGNITO_KEYBOARD = BoolItem("incognito_keyboard", false)
+    @JvmField val ANONYMOUS_FILE_NAMES = BoolItem("anonymous_file_names", false)
+    @JvmField val HIDE_RECENTS_PREVIEW = BoolItem("hide_recents_preview", false)
+    @JvmField val FORMATTING_POPUP_TEXT = BoolItem("formatting_popup_text", false)
+    @JvmField val MESSAGE_MENU_CARDS = BoolItem("message_menu_cards", false)
+    @JvmField val KEEP_DELETED_NOTIFICATIONS = BoolItem("keep_deleted_notifications", false)
+    @JvmField val DISABLE_DELETED_REPLIES = BoolItem("disable_deleted_replies", false)
+    @JvmField val QUOTE_DELETED_REPLIES = BoolItem("quote_deleted_replies", false)
+    @JvmField val OPEN_UNAVAILABLE_CHATS = BoolItem("open_unavailable_chats", false)
+    @JvmField val COPY_USERNAME_AS_HANDLE = BoolItem("copy_username_as_handle", false)
+    @JvmField val TRANSLATE_SHEET_SWITCHER = BoolItem("translate_sheet_switcher", false)
+    @JvmField val RESYNC_ON_RECONNECT = BoolItem("resync_on_reconnect", false)
+    @JvmField val BEST_STORY_POSTS = BoolItem("best_story_posts", false)
+    @JvmField val MATH_FORMULAS = BoolItem("math_formulas", false)
+
     fun load(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         FontConfig.register() // entiny: ensure config items register before load

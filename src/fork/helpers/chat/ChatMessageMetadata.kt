@@ -14,11 +14,11 @@ import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.R
-import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.ColoredImageSpan
 import java.util.WeakHashMap
 import kotlin.math.ceil
+import org.telegram.tlgen.*
 
 internal object ChatMessageMetadata {
     private fun getForwardsCount(msg: MessageObject?): Int {
@@ -30,16 +30,23 @@ internal object ChatMessageMetadata {
 
     private val forwardsLabels = HashMap<Int, ForwardsLabel>()
     private var forwardsLabelsTextSize = 0f
+    private var cachedSpaceWidth = 0
+
+    private fun spaceWidth(): Int {
+        val textSize = Theme.chat_timePaint.textSize
+        if (forwardsLabelsTextSize != textSize) {
+            forwardsLabels.clear()
+            forwardsLabelsTextSize = textSize
+            cachedSpaceWidth = ceil(Theme.chat_timePaint.measureText(" ")).toInt()
+        }
+        return cachedSpaceWidth
+    }
 
     // entiny: rebuilt and re-measured on every bind otherwise, same trick as MediaSizeHelper labels
     private fun forwardsLabelOf(msg: MessageObject?): ForwardsLabel? {
         val forwards = getForwardsCount(msg)
         if (forwards <= 0) return null
-        val textSize = Theme.chat_timePaint.textSize
-        if (forwardsLabelsTextSize != textSize) {
-            forwardsLabels.clear()
-            forwardsLabelsTextSize = textSize
-        }
+        spaceWidth()
         forwardsLabels[forwards]?.let { return it }
         val text = " " + LocaleController.formatShortNumber(forwards, null) + "  "
         val label = ForwardsLabel(text, ceil(Theme.chat_timePaint.measureText(text)).toInt())
@@ -66,7 +73,7 @@ internal object ChatMessageMetadata {
         )
         if (InuConfig.COMPACT_EDITED.value && (msg.isEdited || msg.isEditing)) hash = hash * 31 + 7
         if (InuConfig.LINK_PREVIEW_SPOILER.value &&
-            msg.messageOwner?.let { MessageObject.getMedia(it)?.webpage } is TLRPC.TL_webPage
+            msg.messageOwner?.let { MessageObject.getMedia(it)?.webpage } is TLGen_WebPage_webPage
         ) {
             hash = hash * 31 + 8
         }
@@ -112,7 +119,7 @@ internal object ChatMessageMetadata {
         if (isDeleted) {
             when (InuConfig.DELETED_MARK_STYLE.value) {
                 InuConfig.DeletedMarkStyleItem.NOTHING, InuConfig.DeletedMarkStyleItem.TEXT -> {}
-                else -> width += AndroidUtilities.dp(deletedMarkSizeDp()) + ceil(Theme.chat_timePaint.measureText(" ")).toInt()
+                else -> width += AndroidUtilities.dp(deletedMarkSizeDp()) + spaceWidth()
             }
         } else if (edited && InuConfig.COMPACT_EDITED.value) {
             width += AndroidUtilities.dp(11f)
@@ -121,7 +128,7 @@ internal object ChatMessageMetadata {
         if (forwards != null) {
             width += AndroidUtilities.dp(11f) + forwards.width
         }
-        if (isBookmarked(msg)) width += AndroidUtilities.dp(11f) + ceil(Theme.chat_timePaint.measureText(" ")).toInt()
+        if (isBookmarked(msg)) width += AndroidUtilities.dp(11f) + spaceWidth()
         return width
     }
 
@@ -204,13 +211,19 @@ internal object ChatMessageMetadata {
         }
     }
 
+    private val forwardsPrefixCache = WeakHashMap<MessageObject, CachedTimePrefix>()
+
     fun forwardsPrefix(msg: MessageObject?, time: CharSequence?): CharSequence? {
         if (time == null || msg == null) return time
         val forwards = formatForwardsCount(msg) ?: return time
+        val key = 31 * time.hashCode() + forwards.hashCode()
+        forwardsPrefixCache[msg]?.let { if (it.key == key) return it.text }
         val sb = SpannableStringBuilder()
         appendTimeIcon(sb, R.drawable.mini_forwarded, sizeDp = 11f, translateYDp = 0f)
         sb.append(forwards)
-        return sb.append(time)
+        val result = sb.append(time)
+        forwardsPrefixCache[msg] = CachedTimePrefix(key, result)
+        return result
     }
 
     fun appendTimeIcon(

@@ -77,6 +77,7 @@ with zipfile.ZipFile(apk) as archive:
         if preference in dex_data:
             raise SystemExit(f"Removed preference is still compiled: {preference.decode()}")
     removed = [
+        b"Lcom/exteragram/messenger/speech/VoiceRecognitionController;",
         b"Ldesu/inugram/helpers/dialogs/RecentChatsHelper;",
         b"Ldesu/inugram/helpers/dialogs/RecentChatsSidebar;",
         b"Ldesu/inugram/ui/RecentChatsActivity;",
@@ -136,9 +137,9 @@ if not package:
     raise SystemExit("Could not read package metadata")
 if package.group(1) != "ua.entaytion.entinygram":
     raise SystemExit("APK package does not match the Firebase Android client")
-if not re.fullmatch(r"13\.4\.6(?:-[a-f0-9]+)?", package.group(3)):
+if not re.fullmatch(r"13\.5\.0(?:-[a-f0-9]+)?", package.group(3)):
     raise SystemExit("Unexpected Telegram source version")
-if int(package.group(2)) <= 2026121541:
+if int(package.group(2)) <= 2026122845:
     raise SystemExit("Version code must increase beyond the previous VPN963 builds")
 certificate = subprocess.check_output([str(Path(aapt).with_name("apksigner")), "verify", "--print-certs", str(apk)], text=True)
 match = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)", certificate)
@@ -167,6 +168,6 @@ print(json.dumps({
     "recentChatsRemoved": True,
     "pluginsRemoved": True,
     "certificateSha256": expected_certificate,
-    "upstreamTag": "v13.4.6-release.3",
+    "upstreamTag": "v13.5.0-release.1",
     "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
 }, indent=2))

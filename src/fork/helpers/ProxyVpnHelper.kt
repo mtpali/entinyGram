@@ -35,17 +35,28 @@ object ProxyVpnHelper {
         try {
             cm.registerDefaultNetworkCallback(callback)
         } catch (_: Throwable) {
+            networkCallback = null
+        }
+    }
+
+    private fun unregisterCallback() {
+        val cb = networkCallback ?: return
+        networkCallback = null
+        try {
+            connectivityManager?.unregisterNetworkCallback(cb)
+        } catch (_: Throwable) {
         }
     }
 
     fun reconcile() {
-        if (!InuConfig.AUTO_DISABLE_PROXY_ON_VPN.value && !InuConfig.PROXY_SUPPRESSED_BY_VPN.value) return
+        if (!InuConfig.AUTO_DISABLE_PROXY_ON_VPN.value && !InuConfig.PROXY_SUPPRESSED_BY_VPN.value && networkCallback == null) return
         AndroidUtilities.runOnUIThread { doReconcile() }
     }
 
     private fun doReconcile() {
         if (applying) return
         if (!InuConfig.AUTO_DISABLE_PROXY_ON_VPN.value) {
+            unregisterCallback()
             if (InuConfig.PROXY_SUPPRESSED_BY_VPN.value) restoreProxy()
             return
         }

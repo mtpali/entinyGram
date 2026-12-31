@@ -1,5 +1,22 @@
+diff --git a/.gitignore b/.gitignore
+index 9db930039c4acf6a6b984aa6c557cd9915246004..21b9e60c138799c3be82148c532a6c4bd2eba89f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,6 @@
+ .idea/
+ .gradle/
++.kotlin/
+ build/
+ obj/
+ *.iml
+@@ -14,3 +15,5 @@ TMessagesProj_AppHockeyApp/afat/
+ TMessagesProj_AppStandalone/afat/
+ TMessagesProj_AppHuawei/afat/
+ TMessagesProj/jni/ffmpeg/build_android
++**/.cxx/
++.local_build_number
 diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
-index 1bbc8b86b7..a724397f29 100644
+index 739bb947e25a2a63bc351383763e65b25d84ddde..06a7e018235c306bcd210a7517247b9ba2fbc71b 100644
 --- a/TMessagesProj/build.gradle
 +++ b/TMessagesProj/build.gradle
 @@ -47,10 +47,11 @@ configurations.all {
@@ -18,7 +35,7 @@ index 1bbc8b86b7..a724397f29 100644
 @@ -63,15 +64,16 @@ dependencies {
      implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'
      implementation "androidx.mediarouter:mediarouter:1.7.0"
-     implementation 'com.google.zxing:core:3.5.4'
+     implementation 'com.google.zxing:core:3.6.0'
 +    implementation 'com.google.android.material:material:1.12.0'
      implementation 'com.neovisionaries:nv-websocket-client:2.14'
  
@@ -66,7 +83,7 @@ index 1bbc8b86b7..a724397f29 100644
  
      implementation "io.noties.markwon:core:4.6.2"
      implementation "io.noties.markwon:ext-strikethrough:4.6.2"
-@@ -119,11 +129,66 @@ dependencies {
+@@ -121,11 +131,66 @@ dependencies {
      api project(':TMessagesProj_Modules:jlatexmath')
      api project(':TMessagesProj_Modules:webrtc')
  
@@ -135,7 +152,7 @@ index 1bbc8b86b7..a724397f29 100644
  }
  
  android {
-@@ -131,10 +196,16 @@ android {
+@@ -133,10 +198,16 @@ android {
      buildToolsVersion '36.0.0'
      ndkVersion "27.2.12479018"
  
@@ -152,7 +169,7 @@ index 1bbc8b86b7..a724397f29 100644
          }
      }
  
-@@ -144,6 +215,7 @@ android {
+@@ -146,6 +217,7 @@ android {
          buildConfig true
      }
  
@@ -160,7 +177,7 @@ index 1bbc8b86b7..a724397f29 100644
      lint {
          disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
      }
-@@ -151,22 +223,32 @@ android {
+@@ -153,22 +225,32 @@ android {
      compileOptions {
          sourceCompatibility JavaVersion.VERSION_17
          targetCompatibility JavaVersion.VERSION_17
@@ -201,7 +218,7 @@ index 1bbc8b86b7..a724397f29 100644
              }
          }
      }
-@@ -176,81 +258,42 @@ android {
+@@ -178,81 +260,42 @@ android {
              jniDebuggable true
              shrinkResources false
              multiDexEnabled true
@@ -303,7 +320,7 @@ index 1bbc8b86b7..a724397f29 100644
      namespace 'org.telegram.messenger'
  }
  
-@@ -265,7 +308,6 @@ def getProps(String propName) {
+@@ -267,7 +310,6 @@ def getProps(String propName) {
          return "";
      }
  }
@@ -311,49 +328,184 @@ index 1bbc8b86b7..a724397f29 100644
  
  task checkVisibility {
      doFirst {
-@@ -287,4 +329,4 @@ task checkVisibility {
+@@ -289,4 +331,4 @@ task checkVisibility {
      }
  }
  
 -preBuild.dependsOn checkVisibility
 +preBuild.dependsOn checkVisibility, syncInuSources
-diff --git a/TMessagesProj/jni/gifvideo.cpp b/TMessagesProj/jni/gifvideo.cpp
-index f0e0dfe2ca..870728c2f9 100644
---- a/TMessagesProj/jni/gifvideo.cpp
-+++ b/TMessagesProj/jni/gifvideo.cpp
-@@ -618,10 +618,17 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_telegram_ui_Components_AnimatedFileN
-         }
-         if (video_stream_index != -1) {
-             AVStream* video_stream = info->fmt_ctx->streams[video_stream_index];
--            if (video_stream->avg_frame_rate.den && video_stream->avg_frame_rate.num) {
--                fps = av_q2d(video_stream->avg_frame_rate);
--            } else if(video_stream->r_frame_rate.den && video_stream->r_frame_rate.num) {
--                fps = av_q2d(video_stream->r_frame_rate);
-+            // avg_frame_rate is unusable for matroska/webm (often 0/0, or the mean of a
-+            // variable frame rate); r_frame_rate is the smallest rate representing every
-+            // timestamp, i.e. an upper bound. Matches the codec split in getVideoInfo.
-+            bool preferAverage = video_stream->codecpar->codec_id == AV_CODEC_ID_H264 ||
-+                                 video_stream->codecpar->codec_id == AV_CODEC_ID_HEVC;
-+            AVRational preferred = preferAverage ? video_stream->avg_frame_rate : video_stream->r_frame_rate;
-+            AVRational fallback = preferAverage ? video_stream->r_frame_rate : video_stream->avg_frame_rate;
-+            if (preferred.den && preferred.num) {
-+                fps = av_q2d(preferred);
-+            } else if (fallback.den && fallback.num) {
-+                fps = av_q2d(fallback);
-             } else {
-                 /*
-                 int ticks = video_stream->codec->ticks_per_frame;
-@@ -629,7 +636,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_telegram_ui_Components_AnimatedFileN
-                  */
-             }
-         }
--        dataArr[5] = (int32_t) fps;
-+        dataArr[5] = (int32_t) ceil(fps);
-         //(int32_t) (1000 * info->video_stream->duration * av_q2d(info->video_stream->time_base));
-         env->ReleaseIntArrayElements(data, dataArr, 0);
-     }
+diff --git a/TMessagesProj/config/debug/AndroidManifest.xml b/TMessagesProj/config/debug/AndroidManifest.xml
+index bd5fe417c81110fb540bc6525191987cd8cd19fb..85a6dbb2f8d2f7636e16e6b0f1d1e159974d8a3d 100644
+--- a/TMessagesProj/config/debug/AndroidManifest.xml
++++ b/TMessagesProj/config/debug/AndroidManifest.xml
+@@ -30,7 +30,7 @@
+         android:requestLegacyExternalStorage="true"
+         tools:replace="android:supportsRtl">
+ 
+-        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
++        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA81BteNJiB2NZoAJzDV4A-dR4tAqWsYuU" />
+ 
+         <service
+             android:name="org.telegram.messenger.GcmPushListenerService" android:exported="true">
+diff --git a/TMessagesProj/config/debug/AndroidManifest_SDK23.xml b/TMessagesProj/config/debug/AndroidManifest_SDK23.xml
+index 6f23df282034040c334af3c6824e6e95294bb42a..a87d0e1f79f65cdfb56657b81a88575acd4a076d 100644
+--- a/TMessagesProj/config/debug/AndroidManifest_SDK23.xml
++++ b/TMessagesProj/config/debug/AndroidManifest_SDK23.xml
+@@ -37,7 +37,7 @@
+         android:requestLegacyExternalStorage="true"
+         tools:replace="android:supportsRtl">
+ 
+-        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
++        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA81BteNJiB2NZoAJzDV4A-dR4tAqWsYuU" />
+ 
+         <service
+             android:name="org.telegram.messenger.GcmPushListenerService" android:exported="true">
+diff --git a/TMessagesProj/config/release/AndroidManifest.xml b/TMessagesProj/config/release/AndroidManifest.xml
+index 970518a5ab70f2070133e6a0bcec194a42e1c48c..278e6d1b7e056ba433ea890388e70dd3a416b354 100644
+--- a/TMessagesProj/config/release/AndroidManifest.xml
++++ b/TMessagesProj/config/release/AndroidManifest.xml
+@@ -30,7 +30,7 @@
+         android:requestLegacyExternalStorage="true"
+         tools:replace="android:supportsRtl">
+ 
+-        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
++        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA81BteNJiB2NZoAJzDV4A-dR4tAqWsYuU" />
+ 
+         <service
+             android:name="org.telegram.messenger.GcmPushListenerService" android:exported="true">
+diff --git a/TMessagesProj/config/release/AndroidManifest_SDK23.xml b/TMessagesProj/config/release/AndroidManifest_SDK23.xml
+index 4e250e0a08ad32c62e55b2f7e147cfe2cff5bf5e..c4cf2c6f36e8cecd1de42292eb348558503c1b8c 100644
+--- a/TMessagesProj/config/release/AndroidManifest_SDK23.xml
++++ b/TMessagesProj/config/release/AndroidManifest_SDK23.xml
+@@ -38,7 +38,7 @@
+         android:requestLegacyExternalStorage="true"
+         tools:replace="android:supportsRtl">
+ 
+-        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
++        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA81BteNJiB2NZoAJzDV4A-dR4tAqWsYuU" />
+ 
+         <service
+             android:name="org.telegram.messenger.GcmPushListenerService"
+diff --git a/TMessagesProj/config/release/AndroidManifest_standalone.xml b/TMessagesProj/config/release/AndroidManifest_standalone.xml
+index 53e0fa790c74e8f13cb7e20ccc5f3e30f0a6c8c7..ffc60bb2189cc6fe80501d6600148c7254a07d5d 100644
+--- a/TMessagesProj/config/release/AndroidManifest_standalone.xml
++++ b/TMessagesProj/config/release/AndroidManifest_standalone.xml
+@@ -124,7 +124,7 @@
+             </intent-filter>
+         </activity-alias>
+ 
+-        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
++        <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA81BteNJiB2NZoAJzDV4A-dR4tAqWsYuU" />
+ 
+         <service
+             android:name="org.telegram.messenger.GcmPushListenerService" android:exported="true">
+diff --git a/TMessagesProj/google-services.json b/TMessagesProj/google-services.json
+deleted file mode 100644
+index 640e841b2d2e2a72fe79193ea0130161fb291b2a..0000000000000000000000000000000000000000
+--- a/TMessagesProj/google-services.json
++++ /dev/null
+@@ -1,98 +0,0 @@
+-{
+-  "project_info": {
+-    "project_number": "760348033671",
+-    "firebase_url": "https://tmessages2.firebaseio.com",
+-    "project_id": "tmessages2",
+-    "storage_bucket": "tmessages2.appspot.com"
+-  },
+-  "client": [
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:f6afd7b67eae3860",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    },
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:dc022572c167a16c",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger.beta"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    },
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:7396e651423888c3f66e22",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger.web"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    }
+-  ],
+-  "configuration_version": "1"
+-}
+\ No newline at end of file
 diff --git a/TMessagesProj/proguard-rules.pro b/TMessagesProj/proguard-rules.pro
-index b2964458d6..a4ff65d131 100644
+index e8cdf6a8e4dc95659e46ecf2babbdc2274a17b15..87cdcc649aea48fbf2f9b547ca97040ac9b6664d 100644
 --- a/TMessagesProj/proguard-rules.pro
 +++ b/TMessagesProj/proguard-rules.pro
 @@ -1,4 +1,4 @@
@@ -382,7 +534,7 @@ index b2964458d6..a4ff65d131 100644
  -keep class org.telegram.messenger.time.* { *; }
  -keep class org.telegram.messenger.video.* { *; }
  -keep class org.telegram.messenger.voip.* { *; }
-@@ -94,6 +98,30 @@
+@@ -96,6 +100,30 @@
  -keep class ru.noties.jlatexmath.** { *; }
  -dontwarn org.scilab.forge.jlatexmath.**
  
@@ -416,8 +568,227 @@ index b2964458d6..a4ff65d131 100644
 +-keepnames class !desu.inugram.helpers.AccountRoute,**
 +-keepclassmembernames class !desu.inugram.helpers.AccountRoute,** { *; }
 +-keep,allowobfuscation,allowshrinking class desu.inugram.helpers.AccountRoute { *; }
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index 635c9824297ec9d07985c75fbad90bbc2d845f9f..193bc5bcc90d79813d3b96cce8f3364006922be6 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -20,6 +20,7 @@
+     <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
+ 
+     <uses-permission android:name="android.permission.READ_CLIPBOARD"/>
++    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
+     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+@@ -29,6 +30,7 @@
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+@@ -60,6 +62,7 @@
+     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS"/>
+     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
++    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ 
+@@ -90,6 +93,10 @@
+             <action android:name="android.intent.action.VIEW"/>
+             <data android:scheme="ton"/>
+         </intent>
++        <intent>
++            <action android:name="android.intent.action.PROCESS_TEXT"/>
++            <data android:mimeType="text/plain"/>
++        </intent>
+     </queries>
+ 
+     <application
+@@ -123,6 +130,7 @@
+             android:enabled="true"
+             android:name="org.telegram.messenger.DefaultIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
++            android:theme="@style/Theme.TMessages.Start"
+             android:exported="true">
+ 
+             <intent-filter>
+@@ -133,12 +141,13 @@
+             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+         </activity-alias>
+ 
++
+         <activity-alias
+             android:enabled="false"
+-            android:name="org.telegram.messenger.VintageIcon"
++            android:name="org.telegram.messenger.StockIcon"
+             android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_6_launcher"
+-            android:roundIcon="@mipmap/icon_6_launcher_round"
++            android:icon="@mipmap/ic_launcher_stock"
++            android:roundIcon="@mipmap/ic_launcher_stock_round"
+             android:exported="true">
+ 
+             <intent-filter>
+@@ -149,21 +158,8 @@
+             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+         </activity-alias>
+ 
+-        <activity-alias
+-            android:enabled="false"
+-            android:name="org.telegram.messenger.AquaIcon"
+-            android:targetActivity="org.telegram.ui.LaunchActivity"
+-            android:icon="@mipmap/icon_4_launcher"
+-            android:roundIcon="@mipmap/icon_4_launcher_round"
+-            android:exported="true">
+ 
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+-            </intent-filter>
+-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+-        </activity-alias>
++
+ 
+         <activity-alias
+             android:enabled="false"
+@@ -270,6 +266,9 @@
+                 <data android:host="telegram.dog" android:scheme="https" />
+                 <data android:host="t.me" android:scheme="http" />
+                 <data android:host="t.me" android:scheme="https" />
++                <!-- keepassdx finds the list of "privileged apps" by querying intent handlers for their homepage bruh -->
++                <data android:host="www.keepassdx.com" android:scheme="http" />
++                <data android:host="www.keepassdx.com" android:scheme="https" />
+             </intent-filter>
+             <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
+                 <action android:name="android.intent.action.VIEW"/>
+@@ -402,6 +401,12 @@
+             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
+             android:exported="true">
+         </activity>
++        <activity
++            android:name="desu.inugram.ui.AccountPickerActivity"
++            android:taskAffinity=""
++            android:excludeFromRecents="true"
++            android:theme="@style/Theme.TMessages.TransparentWithAlerts"
++            android:exported="true"/>
+         <activity
+             android:name="org.telegram.ui.PopupNotificationActivity"
+             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
+@@ -521,8 +526,11 @@
+             android:name=".NotificationsService"
+             android:enabled="true"
+             android:exported="true"
+-            android:foregroundServiceType="dataSync"
+-        />
++            android:foregroundServiceType="specialUse">
++            <property
++                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
++                android:value="Keeps the connection alive so notifications arrive in the background" />
++        </service>
+         <service
+             android:name=".NotificationRepeat"
+             android:exported="false"
+@@ -608,12 +616,6 @@
+             </intent-filter>
+         </receiver>
+ 
+-        <receiver android:name=".RefererReceiver" android:exported="true" android:permission="android.permission.INSTALL_PACKAGES">
+-            <intent-filter>
+-                <action android:name="com.android.vending.INSTALL_REFERRER" />
+-            </intent-filter>
+-        </receiver>
+-
+         <receiver android:name=".WearReplyReceiver" android:enabled="true"/>
+ 
+         <service
+@@ -637,6 +639,12 @@
+ 
+         <receiver android:name=".NotificationDismissReceiver" android:exported="false"/>
+ 
++        <receiver android:name="desu.inugram.helpers.LauncherRecoveryReceiver" android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
++            </intent-filter>
++        </receiver>
++
+         <receiver android:name=".voip.VoIPActionsReceiver" android:exported="false"/>
+ 
+         <receiver android:name=".ShortcutResultReceiver" android:exported="false"/>
+@@ -718,25 +726,6 @@
+ 
+         <meta-data android:name="com.google.android.gms.wallet.api.enabled" android:value="true" />
+ 
+-        <!--
+-        <meta-data android:name="com.google.android.gms.car.notification.SmallIcon" android:resource="@drawable/ic_player" />
+-        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+-
+-        <service
+-            android:name="org.telegram.messenger.car.TelegramCarAppService"
+-            android:exported="true"
+-            android:foregroundServiceType="connectedDevice">
+-            <intent-filter>
+-                <action android:name="androidx.car.app.CarAppService" />
+-                <category android:name="androidx.car.app.category.MESSAGING" />
+-            </intent-filter>
+-        </service>
+-
+-        <meta-data
+-            android:name="androidx.car.app.minCarApiLevel"
+-            android:value="5" />
+-        -->
+-
+         <meta-data android:name="com.google.android.gms.vision.DEPENDENCIES" android:value="face,barcode" />
+ 
+         <meta-data android:name="android.max_aspect" android:value="2.5" />
+@@ -744,6 +733,12 @@
+             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+             android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider" />
+ 
++        <service android:name="desu.inugram.helpers.push.UnifiedPushService" android:exported="false">
++            <intent-filter>
++                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT"/>
++            </intent-filter>
++        </service>
++
+     </application>
+ 
+ </manifest>
+diff --git a/TMessagesProj/src/main/tlgen/classes.tlgen b/TMessagesProj/src/main/tlgen/classes.tlgen
+index 913dc00f4981ad2a0645c420f32ff76cf3f713e5..16e15c7e0ab38201b6747feec103210ff1f13f86 100644
+--- a/TMessagesProj/src/main/tlgen/classes.tlgen
++++ b/TMessagesProj/src/main/tlgen/classes.tlgen
+@@ -665,7 +665,7 @@ type Dialog {
+     shared unread_count, unread_mentions_count, unread_reactions_count, unread_poll_votes_count, notify_settings, pts, draft
+     shared folder_id, ttl_period, community_id, last_message_date, id, pinnedNum, isFolder
+ 
+-    constructor dialog#fc89f7f3 {
++    open constructor dialog#fc89f7f3 {
+         public flags
+         manual draft
+         custom int last_message_date
+@@ -2712,6 +2712,7 @@ type help.AppConfig {
+ 
+ type help.AppUpdate {
+     constructor help.appUpdate#ccbbce30 {
++        public flags
+         manual document, url, sticker
+     }
+ 
+@@ -2869,7 +2870,7 @@ type messages.Messages {
+         public flags
+     }
+ 
+-    constructor messages.messages#1d73e7ea {
++    open constructor messages.messages#1d73e7ea {
+         type topics ArrayList<TLRPC.TL_forumTopic>
+         external org.telegram.tgnet.TLRPC.TL_messages_messages_layer215
+     }
 diff --git a/TMessagesProj_App/build.gradle b/TMessagesProj_App/build.gradle
-index 730e45cce9..1d5d7904e5 100644
+index 730e45cce92caf1ad4c0ea72360b08c34de5b0c7..1d5d7904e518fdc8c6cd898623238b85a779c826 100644
 --- a/TMessagesProj_App/build.gradle
 +++ b/TMessagesProj_App/build.gradle
 @@ -15,18 +15,40 @@ configurations.all {
@@ -635,8 +1006,126 @@ index 730e45cce9..1d5d7904e5 100644
  }
  
  apply plugin: 'com.google.gms.google-services'
+diff --git a/TMessagesProj_App/google-services.json b/TMessagesProj_App/google-services.json
+deleted file mode 100644
+index 640e841b2d2e2a72fe79193ea0130161fb291b2a..0000000000000000000000000000000000000000
+--- a/TMessagesProj_App/google-services.json
++++ /dev/null
+@@ -1,98 +0,0 @@
+-{
+-  "project_info": {
+-    "project_number": "760348033671",
+-    "firebase_url": "https://tmessages2.firebaseio.com",
+-    "project_id": "tmessages2",
+-    "storage_bucket": "tmessages2.appspot.com"
+-  },
+-  "client": [
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:f6afd7b67eae3860",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    },
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:dc022572c167a16c",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger.beta"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    },
+-    {
+-      "client_info": {
+-        "mobilesdk_app_id": "1:760348033671:android:7396e651423888c3f66e22",
+-        "android_client_info": {
+-          "package_name": "org.telegram.messenger.web"
+-        }
+-      },
+-      "oauth_client": [
+-        {
+-          "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-          "client_type": 3
+-        }
+-      ],
+-      "api_key": [
+-        {
+-          "current_key": "AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k"
+-        }
+-      ],
+-      "services": {
+-        "appinvite_service": {
+-          "other_platform_oauth_client": [
+-            {
+-              "client_id": "760348033671-2hh8ebmuflsnjoc0kldkfells9rhtfni.apps.googleusercontent.com",
+-              "client_type": 3
+-            }
+-          ]
+-        }
+-      }
+-    }
+-  ],
+-  "configuration_version": "1"
+-}
+\ No newline at end of file
+diff --git a/TMessagesProj_App/src/main/AndroidManifest.xml b/TMessagesProj_App/src/main/AndroidManifest.xml
+index 4b8c84edc6894082d55a74748989e5f42e1e7fba..eb291ea5970f8509616963affcd8bf51918ef859 100644
+--- a/TMessagesProj_App/src/main/AndroidManifest.xml
++++ b/TMessagesProj_App/src/main/AndroidManifest.xml
+@@ -3,7 +3,7 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     android:installLocation="auto">
+ 
+-    <application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">
++    <application android:name="desu.inugram.ApplicationLoaderImpl" tools:replace="name">
+         <service
+             android:name="org.telegram.messenger.GoogleVoiceClientService"
+             android:exported="true"
 diff --git a/build.gradle b/build.gradle
-index 73df999d88..128443e650 100644
+index 30093990c41425ae1196d4ec3e979933dbef705a..e2795520afe130f3b1c0f92bd9d3ed78a4587914 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -7,7 +7,7 @@ buildscript {
@@ -648,21 +1137,20 @@ index 73df999d88..128443e650 100644
          classpath 'com.huawei.agconnect:agcp:1.9.6.301'
          classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
          classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
-@@ -17,6 +17,13 @@ repositories {
-     google()
- }
+@@ -19,6 +19,12 @@ repositories {
  
+ // TL scheme code generation: ./gradlew tlgenAnalyze classifies the hand-written classes (see TMessagesProj/src/main/tlgen/README.md)
+ apply plugin: 'org.telegram.tlgen'
 +// entiny: silence JDK 21+ "source/target 8 is obsolete" javac warnings; we stay on 8 like stock
 +allprojects {
 +    tasks.withType(JavaCompile).configureEach {
 +        options.compilerArgs << "-Xlint:-options"
 +    }
 +}
-+
+ 
  // Strip JLatexMath fonts we don't ship (transitive AAR assets from
  // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
- // assets/org/scilab/forge/jlatexmath/fonts/). Has to live in the APK modules — a
-@@ -33,4 +40,56 @@ subprojects {
+@@ -36,4 +42,56 @@ subprojects {
              }
          }
      }
@@ -721,8 +1209,66 @@ index 73df999d88..128443e650 100644
 +    // outside a git-bash/WSL terminal) -- ccache is just an optional speedup
 +  }
 +}
+diff --git a/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt b/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+index 3a211e473d3af7cfa3130d98d1bf2c21c4545247..7fb70452612901698765fbb4b5ce2c174212f3c7 100644
+--- a/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
++++ b/buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+@@ -22,11 +22,6 @@ abstract class TelegramAppExtension {
+ 
+ class TelegramBuildAppPlugin : Plugin<Project> {
+ 
+-    private companion object {
+-        // Last digit of the APK/AAB version code, by the "minApi" flavor.
+-        val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)
+-    }
+-
+     override fun apply(project: Project) {
+         val telegramModule = project.project(":TMessagesProj")
+         val androidComponents =
+@@ -34,23 +29,12 @@ class TelegramBuildAppPlugin : Plugin<Project> {
+                 ?: error("Apply com.android.application before org.telegram.build-app-plugin")
+         val telegramApp = project.extensions.create("telegramApp", TelegramAppExtension::class.java)
+ 
+-        // Only release is built for every flavor; other build types only for afat.
+-        androidComponents.beforeVariants { variant ->
+-            val flavors = variant.productFlavors.map { it.second }
+-            if (variant.buildType != "release" && "afat" !in flavors) {
+-                variant.enable = false
+-            }
+-        }
+-
+         androidComponents.onVariants { variant ->
+-            val flavor = variant.productFlavors.single { it.first == "minApi" }.second
+-            val abiVersionCode = ABI_VERSION_CODES[flavor]
+-                ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
+                 .defaultConfig.versionCode
+                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
+             (variant as ApplicationVariant).outputs.forEach { output ->
+-                output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
++                output.versionCode.set(baseVersionCode)
+                 if (telegramApp.apkName.isPresent) {
+                     output.outputFileName.set(telegramApp.apkName)
+                 }
+diff --git a/buildSrc/src/main/kotlin/org/telegram/tasks/TelegramStringsTask.kt b/buildSrc/src/main/kotlin/org/telegram/tasks/TelegramStringsTask.kt
+index add4637c04394f82d1ea619bdf605de45f1e25ac..345bee00ef70b952af6df6473a08ff5622341be9 100644
+--- a/buildSrc/src/main/kotlin/org/telegram/tasks/TelegramStringsTask.kt
++++ b/buildSrc/src/main/kotlin/org/telegram/tasks/TelegramStringsTask.kt
+@@ -27,7 +27,11 @@ abstract class TelegramStringsTask : DefaultTask() {
+     companion object {
+         private val GENERATED_EXCLUSIONS = setOf(
+             "AppName",
+-            "AppNameBeta"
++            "AppNameBeta",
++            "EditWidgetChatsInfo",
++            "EditWidgetContactsInfo",
++            "Settings",
++            "AccountSettings"
+         )
+ 
+         private val STABLE_IDS_EXCLUSIONS = setOf(
 diff --git a/settings.gradle b/settings.gradle
-index 0b2d7b20fa..5a5d40e662 100644
+index 0b2d7b20fa34b126df488f3b213032d92db32874..5a5d40e6628de58ccda61d5dd6ffac96372c54bd 100644
 --- a/settings.gradle
 +++ b/settings.gradle
 @@ -5,14 +5,47 @@ pluginManagement {

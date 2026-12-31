@@ -5,8 +5,10 @@ import org.telegram.SQLite.SQLiteDatabase
 import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
+import desu.inugram.helpers.network.ReconnectSync
 import desu.inugram.helpers.CrashReporter
 import desu.inugram.helpers.LoginHelper
+import desu.inugram.helpers.ProxyVpnHelper
 import desu.inugram.helpers.SafeModeHelper
 import desu.inugram.helpers.ShortcutHelper
 import desu.inugram.helpers.SplashScreenHelper
@@ -33,7 +35,6 @@ import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.messenger.Utilities
 import org.telegram.tgnet.TLObject
-import org.telegram.tgnet.tl.TL_update
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.AnimatedEmojiDrawable
@@ -66,8 +67,10 @@ import desu.inugram.helpers.search.SearchFromHelper
 import desu.inugram.helpers.restrictions.RestrictedFeaturesHelper
 import desu.inugram.helpers.restrictions.RestrictedReferenceSender
 import desu.inugram.helpers.security.GhostHelper
+import desu.inugram.helpers.security.RecentsPrivacyHelper
 import desu.inugram.helpers.security.SavedLastSeen
 import desu.inugram.helpers.security.PresenceHelper
+import org.telegram.tlgen.*
 
 
 object InuHooks {
@@ -160,13 +163,19 @@ object InuHooks {
         RestrictedReferenceSender.resetSlot(account)
         RestrictedFeaturesHelper.resetSlot(account)
         CloudSettingsHelper.resetSlot(account)
+        desu.inugram.helpers.translate.TranslateHelper.resetSlot(account)
+        desu.inugram.helpers.dialogs.FolderGroups.resetSlot(account)
     }
 
     private val slotObserver = NotificationCenter.NotificationCenterDelegate { id, account, _ ->
+        if (id == NotificationCenter.appDidLogout || id == NotificationCenter.onDatabaseReset) ReconnectSync.reset(account)
         when (id) {
             NotificationCenter.appDidLogout -> {
                 invalidateSlot(account)
                 BurnHelper.clearAccount(account)
+                desu.inugram.helpers.chat.LocalEditHelper.clearAccount(account)
+                desu.inugram.helpers.profile.LocalProfilePhotos.clearAccount(account)
+                desu.inugram.helpers.chat.LocalReactionsHelper.clearAccount(account)
             }
             NotificationCenter.onDatabaseReset -> {
                 invalidateSlot(account)
@@ -220,7 +229,6 @@ object InuHooks {
         AndroidUtilities.inu_applyTabletMode(InuConfig.TABLET_MODE.value)
         SafeModeHelper.init(context)
         desu.inugram.helpers.proxy.CensorshipHelper.init()
-        CrashReporter.collectNativeExit(context)
     }
 
     /**
@@ -229,12 +237,17 @@ object InuHooks {
      */
     @JvmStatic
     fun init(context: Context) {
+        // entiny: the report reads LocaleController, which needs the native libraries preInit runs before
+        CrashReporter.collectNativeExit(context)
         FontHelper.init(context)
         syncDoubleTapDelay()
         if (InuConfig.ANIMATION_SPEED.value != 1f) syncAnimationSpeed()
         syncChatInputRowHeight()
         desu.inugram.helpers.archive.ArchiveScope.init()
-        (context.applicationContext as? android.app.Application)?.let { desu.inugram.helpers.MemoryTrimHelper.init(it) }
+        (context.applicationContext as? android.app.Application)?.let {
+            desu.inugram.helpers.MemoryTrimHelper.init(it)
+            RecentsPrivacyHelper.init(it)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MonetHelper.registerOverlayChangeReceiver(context)
             MonetHelper.registerThemeReloadReceiver(context)
@@ -242,6 +255,8 @@ object InuHooks {
         Utilities.globalQueue.postRunnable {
             CloudSettingsHelper.syncAutoSyncListener()
             desu.inugram.helpers.ProxyVpnHelper.init(context)
+            desu.inugram.helpers.chat.LocalEditHelper.preload()
+            desu.inugram.helpers.chat.LocalReactionsHelper.preload()
             if (InuConfig.STRIP_TRACKING_PARAMS_ON_OPEN.value || InuConfig.STRIP_TRACKING_PARAMS_ON_PASTE.value) {
                 UrlCleanerHelper.preload()
             }
@@ -270,6 +285,7 @@ object InuHooks {
     // entiny: re-assert presence on reconnect because stock resets connection-level online state
     private val connectionStateObserver = NotificationCenter.NotificationCenterDelegate { id, acc, _ ->
         if (id != NotificationCenter.didUpdateConnectionState) return@NotificationCenterDelegate
+        ReconnectSync.onState(acc)
         if (org.telegram.tgnet.ConnectionsManager.getInstance(acc).connectionState
             != org.telegram.tgnet.ConnectionsManager.ConnectionStateConnected
         ) return@NotificationCenterDelegate
@@ -326,7 +342,7 @@ object InuHooks {
 
     @JvmStatic
     fun onUpdate(update: TLObject?, account: Int) {
-        if (update is TL_update.TL_updateUserStatus) {
+        if (update is TLGen_Update_updateUserStatus) {
             SavedLastSeen.record(account, update.user_id, update.status)
             desu.inugram.helpers.security.PresenceHelper.onStatusUpdate(update, account)
         }
@@ -371,6 +387,7 @@ object InuHooks {
     @JvmStatic
     fun onResume(launchActivity: LaunchActivity) {
         SplashScreenHelper.sync(launchActivity)
+        RecentsPrivacyHelper.sync(launchActivity)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MonetHelper.refreshMonetThemeIfChanged()
         }
@@ -379,6 +396,7 @@ object InuHooks {
         CrashReporter.maybeShowReportSheet(launchActivity)
         desu.inugram.helpers.accounts.BotAccountHelper.ensurePolling()
         desu.inugram.helpers.LogsHelper.trimIfNeeded()
+        ProxyVpnHelper.reconcile()
         DrawerHelper.refreshUpdateState()
         desu.inugram.helpers.security.GhostHelper.syncPresence(org.telegram.messenger.UserConfig.selectedAccount)
     }
@@ -386,7 +404,6 @@ object InuHooks {
     @JvmStatic
     fun onFragmentResume(fragment: BaseFragment) {
         LinkedChatsHelper.onFragmentResume(fragment)
-        desu.inugram.helpers.ProxyVpnHelper.reconcile()
         if (InuConfig.ALLOW_SCREENSHOTS.value && !InuConfig.STREAMER_MODE.value) {
             val window = fragment.parentActivity?.window
             if (window != null && window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {

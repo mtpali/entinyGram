@@ -8,6 +8,7 @@ import desu.inugram.ui.settings.AntiDeletionSettingsActivity
 import desu.inugram.ui.settings.BackupSettingsActivity
 import desu.inugram.ui.settings.CacheManagementSettingsActivity
 import desu.inugram.ui.settings.CameraSoundSettingsActivity
+import desu.inugram.ui.settings.PrivacyCheckActivity
 import desu.inugram.ui.settings.Schemas
 import desu.inugram.helpers.feed.FeedHelper
 import desu.inugram.ui.settings.FeedExcludedChannelsSettingsActivity
@@ -67,6 +68,7 @@ object SearchRegistry {
             Schemas.CHATS.page,
             Schemas.MEDIA.page,
             Schemas.PRIVACY.page,
+            PrivacyCheckActivity.PAGE,
             Schemas.RESTRICTED.page,
             Schemas.NETWORK.page,
             Schemas.PROXY.page,

@@ -19,6 +19,7 @@ import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ChatActivity
 import java.util.concurrent.CopyOnWriteArraySet
+import org.telegram.tlgen.*
 
 class FeedController private constructor(
     @JvmField val currentAccount: Int,
@@ -61,7 +62,7 @@ class FeedController private constructor(
         get() = FeedUpdatesHelper.readScrollPosition(currentAccount)
 
     fun interface ChannelsCallback {
-        fun onChannels(channels: ArrayList<TLRPC.Chat>, includedCount: Int)
+        fun onChannels(channels: ArrayList<TLGen_Chat>, includedCount: Int)
     }
 
     class SavedScrollPosition internal constructor(
@@ -147,8 +148,8 @@ class FeedController private constructor(
 
     private fun createMessageObjects(
         messages: ArrayList<TLRPC.Message>,
-        users: ArrayList<TLRPC.User>,
-        chats: ArrayList<TLRPC.Chat>,
+        users: ArrayList<TLGen_User>,
+        chats: ArrayList<TLGen_Chat>,
     ): ArrayList<MessageObject> =
         FeedUpdatesHelper.createMessageObjects(currentAccount, messages, users, chats, FEED_SEARCH_TYPE)
 
@@ -762,6 +763,8 @@ class FeedController private constructor(
         return true
     }
 
+    fun hasUnloadedNewer(): Boolean = hasMoreNewer
+
     fun canPageNewer(): Boolean = hasMoreNewer && !loadingNewer && !store.getNewestCursor().isEmpty()
 
     fun markAllRead() {
@@ -799,6 +802,8 @@ class FeedController private constructor(
     fun saveScrollPosition(dialogId: Long, messageId: Int, offsetTop: Int) =
         FeedUpdatesHelper.saveScrollPosition(currentAccount, dialogId, messageId, offsetTop)
 
+    fun clearScrollPosition() = FeedUpdatesHelper.clearScrollPosition(currentAccount)
+
     fun setUiActive(active: Boolean) {
         if (!active) {
             if (uiActiveClients == 0) return
@@ -826,7 +831,7 @@ class FeedController private constructor(
     fun updateViews(
         views: LongSparseArray<SparseIntArray>?,
         forwards: LongSparseArray<SparseIntArray>?,
-        replies: LongSparseArray<SparseArray<TLRPC.MessageReplies>>?,
+        replies: LongSparseArray<SparseArray<TLGen_MessageReplies>>?,
         addedReplies: Boolean,
     ): ArrayList<MessageObject> =
         FeedUpdatesHelper.updateViews(views, forwards, replies, addedReplies, ::getMessage)
@@ -890,7 +895,7 @@ class FeedController private constructor(
         }
 
         @JvmStatic
-        fun isEligibleChannel(chat: TLRPC.Chat?): Boolean =
+        fun isEligibleChannel(chat: TLGen_Chat?): Boolean =
             chat != null &&
                 ChatObject.isChannelAndNotMegaGroup(chat) &&
                 !ChatObject.isCommunity(chat) &&

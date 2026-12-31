@@ -1,0 +1,34 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Charts/BaseChartView.java b/TMessagesProj/src/main/java/org/telegram/ui/Charts/BaseChartView.java
+index 5f2098d0b2f4e7bff3ef4b508fee21cffff1fe6e..f60f5ecebc5b839caecd77ec1b635cbd4e50c6cc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Charts/BaseChartView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Charts/BaseChartView.java
+@@ -19,7 +19,7 @@ import android.os.Bundle;
+ import android.os.VibrationEffect;
+ import android.os.Vibrator;
+ import android.text.TextPaint;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+@@ -1095,6 +1095,7 @@ public abstract class BaseChartView<T extends ChartData, L extends LineViewData>
+     }
+ 
+     protected void runSmoothHaptic() {
++        if (desu.inugram.helpers.vibration.VibrationHelper.blocked()) return;
+         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+             final Vibrator vibrator = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+             if (vibrationEffect == null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Charts/PieChartView.java b/TMessagesProj/src/main/java/org/telegram/ui/Charts/PieChartView.java
+index 718a5e02bdc15999da63b7b673888dd3432040af..d5fc576f04c83481a77fb00dfec6d79045c9bdcb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Charts/PieChartView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Charts/PieChartView.java
+@@ -9,7 +9,7 @@ import android.graphics.RectF;
+ import android.graphics.Typeface;
+ import android.os.Build;
+ import android.text.TextPaint;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.ui.Charts.data.ChartData;

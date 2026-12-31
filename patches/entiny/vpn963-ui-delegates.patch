@@ -1,0 +1,51 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Delegates/ChatActivityMemberRequestsDelegate.java b/TMessagesProj/src/main/java/org/telegram/ui/Delegates/ChatActivityMemberRequestsDelegate.java
+index acb85634d32e2f4ab6a914e61cce5cf21d16c326..b1254a497316d3dd919d1e3353e52134124e8f0a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Delegates/ChatActivityMemberRequestsDelegate.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Delegates/ChatActivityMemberRequestsDelegate.java
+@@ -28,6 +28,7 @@ import org.telegram.ui.ChatActivity;
+ import org.telegram.ui.Components.AvatarsImageView;
+ import org.telegram.ui.Components.LayoutHelper;
+ import org.telegram.ui.Components.MemberRequestsBottomSheet;
++import org.telegram.ui.MemberRequestsActivity;
+ 
+ import java.util.List;
+ 
+@@ -70,6 +71,10 @@ public class ChatActivityMemberRequestsDelegate {
+             root = new FrameLayout(fragment.getParentActivity());
+             root.setBackground(Theme.getSelectorDrawable(false));
+             root.setOnClickListener((v) -> showBottomSheet());
++            root.setOnLongClickListener((v) -> {
++                fragment.presentFragment(new MemberRequestsActivity(currentChat.id));
++                return true;
++            });
+             requestsDataLayout = new LinearLayout(fragment.getParentActivity());
+             requestsDataLayout.setOrientation(LinearLayout.HORIZONTAL);
+             root.addView(requestsDataLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 0, 0, 36 + 64, 0));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Delegates/MemberRequestsDelegate.java b/TMessagesProj/src/main/java/org/telegram/ui/Delegates/MemberRequestsDelegate.java
+index c446a418d991a3f5f7b1f98b28eadb0a0da47e34..a19f8f398b78fe874890dad2221677a97ac9e59b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Delegates/MemberRequestsDelegate.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Delegates/MemberRequestsDelegate.java
+@@ -814,6 +814,23 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
+             });
+             popupLayout.addView(sendMsgCell);
+ 
++            ActionBarMenuSubItem openProfileCell = new ActionBarMenuSubItem(context, false, false, resourcesProvider);
++            openProfileCell.setColorKeys(Theme.key_actionBarDefaultSubmenuItem, Theme.key_actionBarDefaultSubmenuItemIcon);
++            openProfileCell.setSelectorColorKey(Theme.key_dialogButtonSelector, 1f);
++            openProfileCell.setTextAndIcon(LocaleController.getString(R.string.OpenProfile), R.drawable.msg_openprofile);
++            openProfileCell.setOnClickListener((v) -> {
++                if (importer != null) {
++                    isNeedRestoreList = true;
++                    super.dismiss();
++                    fragment.dismissCurrentDialog();
++                    Bundle args = new Bundle();
++                    args.putLong("user_id", importer.user_id);
++                    args.putBoolean("removeFragmentOnChatOpen", false);
++                    fragment.presentFragment(new ProfileActivity(args));
++                }
++            });
++            popupLayout.addView(openProfileCell);
++
+             ActionBarMenuSubItem dismissCell = new ActionBarMenuSubItem(context, false, true, resourcesProvider);
+             dismissCell.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
+             dismissCell.setSelectorColorKey(Theme.key_dialogButtonSelector, 1f);

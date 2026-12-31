@@ -1,0 +1,118 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/AgentEffortSlider.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/AgentEffortSlider.java
+index bfe99806d9959857d48c95ad64d157dc0a778916..5bae532921d63be4fea70151d2be69246d1b8c02 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/AgentEffortSlider.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/AgentEffortSlider.java
+@@ -22,7 +22,7 @@ import android.graphics.RadialGradient;
+ import android.graphics.RectF;
+ import android.graphics.Shader;
+ import android.os.Build;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotAdView.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotAdView.java
+index cdc945bbdbc6f158b397899a39f504512c41f3d5..a994a0e5710a6348e2e4f716ad5b793b34cbc894 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotAdView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotAdView.java
+@@ -61,7 +61,7 @@ public class BotAdView extends FrameLayout {
+         layout = new LinearLayout(context);
+         layout.setOrientation(LinearLayout.HORIZONTAL);
+         layout.setPadding(dp(16), dp(5), dp(8), dp(5));
+-        ScaleStateListAnimator.apply(layout, .025f, 1.4f);
++        if (!desu.inugram.helpers.theme.NonIslandHelper.chatElements()) ScaleStateListAnimator.apply(layout, .025f, 1.4f);
+         addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+ 
+         ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), .1f), 0, 0), null, ThemeBind.multAlpha(Theme.key_featuredStickers_addButton, .1f), resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometry.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometry.java
+index dec37e94bf1a5a4907e91d9fb43cea56bfd138e3..df3a854588a175b7efc364469b2e3492e7cd9558 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometry.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometry.java
+@@ -269,6 +269,7 @@ public class BotBiometry {
+         final BiometricPrompt.PromptInfo.Builder promptInfoBuilder = new BiometricPrompt.PromptInfo.Builder()
+             .setTitle(UserObject.getUserName(bot))
+             .setNegativeButtonText(LocaleController.getString(R.string.Back))
++            .setConfirmationRequired(desu.inugram.InuConfig.BIOMETRIC_REQUIRE_CONFIRMATION_BOTS.getValue())
+             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+         if (!TextUtils.isEmpty(text)) {
+             promptInfoBuilder.setDescription(text);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometrySettings.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometrySettings.java
+index c1083787d49ca4ab5feb6f4e11b1782ffc5cf5f8..7c24faaf97ec4171acdeec518f8d9ab5bc9dc36e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometrySettings.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotBiometrySettings.java
+@@ -66,7 +66,7 @@ public class BotBiometrySettings extends BaseFragment {
+         ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, resourceProvider);
+ 
+         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+-        listView.setSections();
++        
+         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+ 
+         BotBiometry.getBots(getContext(), currentAccount, bots -> {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotCommandsMenuContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotCommandsMenuContainer.java
+index 66facc0453b3f082ab9bfbab41120d68335a54d8..9c9eda951d71b48edfece8d4bf545c4ed5ac2618 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotCommandsMenuContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotCommandsMenuContainer.java
+@@ -11,7 +11,7 @@ import android.graphics.Paint;
+ import android.graphics.PorterDuff;
+ import android.graphics.PorterDuffColorFilter;
+ import android.graphics.drawable.Drawable;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.animation.OvershootInterpolator;
+@@ -288,8 +288,8 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
+ 
+     public void setBackgroundDrawable(@NonNull BlurredBackgroundDrawable backgroundDrawable) {
+         this.backgroundDrawable = backgroundDrawable;
+-        this.backgroundDrawable.setRadius(dp(22));
+-        this.backgroundDrawable.setPadding(dp(5));
++        this.backgroundDrawable.setRadius(desu.inugram.helpers.theme.NonIslandHelper.chatElements() ? 0 : dp(22));
++        this.backgroundDrawable.setPadding(desu.inugram.helpers.theme.NonIslandHelper.chatElements() ? 0 : dp(5));
+ 
+         listView.setOutlineProvider(backgroundDrawable.getViewOutlineProvider());
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotLocation.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotLocation.java
+index 5a5a8396919e9c671ab38f0e664505fedce9e68d..0202c6ad47b80e14b67b227ceb83a38cee474a0c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/BotLocation.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/BotLocation.java
+@@ -89,7 +89,7 @@ public class BotLocation {
+     }
+ 
+     private BotLocation(Context context, int currentAccount, long botId) {
+-        this.context = context;
++        this.context = context.getApplicationContext();
+         this.currentAccount = currentAccount;
+         this.botId = botId;
+         load();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/bots/ChatAttachAlertBotWebViewLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/bots/ChatAttachAlertBotWebViewLayout.java
+index efee6915ccd973437c197dd9ad40ec4192d2c443..bb12f21faccbbaa2456c00a78a29dc5b1d891632 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/bots/ChatAttachAlertBotWebViewLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/bots/ChatAttachAlertBotWebViewLayout.java
+@@ -33,6 +33,7 @@ import androidx.core.view.GestureDetectorCompat;
+ import androidx.dynamicanimation.animation.FloatValueHolder;
+ import androidx.dynamicanimation.animation.SpringAnimation;
+ import androidx.dynamicanimation.animation.SpringForce;
++import desu.inugram.helpers.theme.NonIslandHelper;
+ 
+ import org.json.JSONObject;
+ import org.telegram.messenger.AndroidUtilities;
+@@ -226,7 +227,7 @@ public class ChatAttachAlertBotWebViewLayout extends ChatAttachAlert.AttachAlert
+         swipeContainer = new WebViewSwipeContainer(context) {
+             @Override
+             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec) - parentAlert.getHeaderRowHeight() - dp(84) + measureOffsetY, MeasureSpec.EXACTLY));
++                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec) - parentAlert.getHeaderRowHeight() - dp(NonIslandHelper.chatElements() ? 52 : 84) + measureOffsetY, MeasureSpec.EXACTLY));
+             }
+         };
+         swipeContainer.addView(webViewContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+@@ -244,7 +245,7 @@ public class ChatAttachAlertBotWebViewLayout extends ChatAttachAlert.AttachAlert
+         swipeContainer.setIsKeyboardVisible(obj -> parentAlert.sizeNotifierFrameLayout.getKeyboardHeight() >= dp(20));
+ 
+         addView(swipeContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+-        addView(progressView = new WebProgressView(context, resourcesProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, 0, 84));
++        addView(progressView = new WebProgressView(context, resourcesProvider), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, 0, NonIslandHelper.chatElements() ? 52 : 84));
+ 
+         webViewContainer.setWebViewProgressListener(progress -> {
+             progressView.setLoadProgressAnimated(progress);

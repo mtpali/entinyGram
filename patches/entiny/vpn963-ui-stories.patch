@@ -1,0 +1,1549 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+index fcacc6372de762180f19a4a902bbb4b435e849e9..5c4d67605ace73d933ce7e1aebe0b6161d234876 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/DialogStoriesCell.java
+@@ -30,7 +30,7 @@ import android.text.Spanned;
+ import android.text.TextUtils;
+ import android.text.style.ClickableSpan;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -324,6 +324,8 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+         addView(recyclerListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, FAKE_TOP_PADDING, 0, 0));
+ 
+         titleView = new AnimatedTextView(getContext(), true, true, false);
++        titleView.setAllowCancel(true);
++        titleView.setOnWidthUpdatedListener(this::invalidate);
+         titleView.setGravity(Gravity.LEFT);
+         titleView.setTextColor(getTextLogoColor());
+         titleView.setTypeface(AndroidUtilities.bold());
+@@ -627,11 +629,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+                     currentTitle = str;
+                 }
+             } else {
+-                currentTitle = menuItemsOffset < dp(50) ? null :
++                currentTitle = menuItemsOffset < dp(50) ? desu.inugram.helpers.chat.ChatHelper.getDialogsTitle(fragment, currentAccount) :
+                     LocaleController.getString(R.string.MyStory);
+             }
+         } else {
+-            currentTitle = menuItemsOffset < dp(50) ? null :
++            currentTitle = menuItemsOffset < dp(50) ? desu.inugram.helpers.chat.ChatHelper.getDialogsTitle(fragment, currentAccount) :
+                 LocaleController.formatPluralString("Stories", totalCount);
+         }
+ 
+@@ -944,10 +946,10 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+             titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress);
+ 
+             telegramLogoView.setTranslationX(titleView.getTranslationX() + dp(1));
+-            telegramLogoView.setTranslationY(bottomY - barOffset + dp(14 + FAKE_TOP_PADDING + 4.333f) + translationOffset /*titleView.getTranslationY() + dpf2(37.33f)*/);
++            telegramLogoView.setTranslationY(bottomY + dp(14 + FAKE_TOP_PADDING + 4.333f) + translationOffset /*titleView.getTranslationY() + dpf2(37.33f)*/);
+ 
+-            emojiStatusView.setTranslationX(titleView.getTranslationX() - dpf2(3.33f) + telegramLogoView.getMeasuredWidth());
+-            emojiStatusView.setTranslationY(bottomY - barOffset + dp(14 - 11 + FAKE_TOP_PADDING + 4.333f) + translationOffset);
++            emojiStatusView.setTranslationX(titleView.getTranslationX() + titleView.getDrawable().getCurrentWidth() + dpf2(2.66f));
++            emojiStatusView.setTranslationY(bottomY + dp(14 - 11 + FAKE_TOP_PADDING + 4.333f) + translationOffset);
+ 
+             subtitleOverlayContainer.setTranslationX(titleView.getTranslationX());
+             subtitleOverlayContainer.setTranslationY(bottomY - barOffset + dp(15 + FAKE_TOP_PADDING + 4.333f + 8));
+@@ -1318,7 +1320,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+             titleView.setText(currentTitle, !LocaleController.isRTL);
+         }
+ 
+-        animatorHasTitleText.setValue(hasOverlayText, true);
++        animatorHasTitleText.setValue(!TextUtils.isEmpty(currentTitle) || hasOverlayText, true);
+         if (hasEllipsizedText) {
+             ellipsizeSpanAnimator.addView(titleView);
+         } else {
+@@ -2224,21 +2226,19 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
+     private void checkUi_titleVisibility() {
+         final float progress = MathUtils.clamp(Math.min(collapsedProgress, collapsedProgress2), 0, 1);
+         final float titleVisibility = animatorHasTitleText.getFloatValue();
+-        final float logoVisibility = 1f - titleVisibility;
+         final float titleAlpha = titleVisibility * progress;
+-        final float logoAlpha = logoVisibility * progress;
+ 
+         if (titleView != null) {
+             titleView.setAlpha(titleAlpha);
+             titleView.setVisibility(titleAlpha > 0 ? VISIBLE : GONE);
+         }
+         if (telegramLogoView != null) {
+-            telegramLogoView.setAlpha(logoAlpha);
+-            telegramLogoView.setVisibility(logoAlpha > 0 ? VISIBLE : GONE);
++            telegramLogoView.setAlpha(0f);
++            telegramLogoView.setVisibility(GONE);
+         }
+         if (emojiStatusView != null) {
+-            emojiStatusView.setAlpha(logoAlpha);
+-            emojiStatusView.setVisibility(logoAlpha > 0 ? VISIBLE : GONE);
++            emojiStatusView.setAlpha(progress);
++            emojiStatusView.setVisibility((progress > 0) ? VISIBLE : GONE);
+         }
+         if (subtitleOverlayContainer != null) {
+             subtitleOverlayContainer.setAlpha(progress);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java
+index ab4f2fdc02d135269c8897295f01162f99ec840e..4e31ce8e4e690ce5c856d2d6c45cd8ecba3b7636 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java
+@@ -47,7 +47,7 @@ import android.text.style.ReplacementSpan;
+ import android.text.style.URLSpan;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.Menu;
+ import android.view.MotionEvent;
+ import android.view.SurfaceView;
+@@ -791,6 +791,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+             private void drawLines(Canvas canvas) {
+                 if (imageReceiver.hasNotThumb() || (currentStory.isVideo && playerSharedScope.firstFrameRendered || currentStory.isLive && playerSharedScope.firstFrameRendered)) {
+                     currentStory.checkSendView();
++                    if (isActive && currentStory.storyItem != null && desu.inugram.InuConfig.AUTO_SAVE_STORIES.getValue()) {
++                        desu.inugram.helpers.media.StoryAutoSaveHelper.onStoryShown(getContext(), currentAccount, dialogId, currentStory.storyItem.id, currentStory.getPath(), currentStory.isVideo());
++                    }
+                 }
+ 
+                 float timeProgress = 0;
+@@ -2069,8 +2072,8 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                             createQualityItem(popupLayout);
+                         }
+ 
+-                        if (!unsupported && allowShare && !currentStory.isLive) {
+-                            if (UserConfig.getInstance(currentAccount).isPremium()) {
++                        if (!unsupported && (allowShare || desu.inugram.InuConfig.SAVE_ANY_STORY.getValue()) && !currentStory.isLive) {
++                            if (UserConfig.getInstance(currentAccount).isPremium() || desu.inugram.InuConfig.SAVE_ANY_STORY.getValue()) {
+                                 ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, getString(R.string.SaveToGallery), false, resourcesProvider).setOnClickListener(v -> {
+                                     saveToGallery();
+                                     if (popupMenu != null) {
+@@ -2272,7 +2275,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                 if (user == null) {
+                     return;
+                 }
+-                String firstName = user.first_name;
++                String firstName = UserObject.getForcedFirstName(user);
+                 int index;
+                 if ((index = firstName.indexOf(' ')) > 0) {
+                     firstName = firstName.substring(0, index);
+@@ -3748,6 +3751,15 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+             MediaController.saveFile(f.toString(), getContext(), isVideo ? 1 : 0, null, null, uri -> {
+                 BulletinFactory.createSaveToGalleryBulletin(storyContainer, isVideo, resourcesProvider).show();
+             });
++        } else if (desu.inugram.InuConfig.SAVE_ANY_STORY.getValue() && currentStory.storyItem != null) {
++            TL_stories.StoryItem storyItem = currentStory.storyItem;
++            if (storyItem.media != null && storyItem.media.document != null) {
++                FileLoader.getInstance(currentAccount).loadFile(storyItem.media.document, storyItem, FileLoader.PRIORITY_HIGH, 1);
++            } else if (storyItem.media != null && storyItem.media.photo != null) {
++                TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(storyItem.media.photo.sizes, Integer.MAX_VALUE);
++                FileLoader.getInstance(currentAccount).loadFile(ImageLocation.getForPhoto(size, storyItem.media.photo), storyItem, "jpg", FileLoader.PRIORITY_HIGH, 1);
++            }
++            BulletinFactory.of(storyContainer, resourcesProvider).createSimpleBulletin(R.raw.ic_download, LocaleController.getString(R.string.InuDownloadingStory)).show();
+         } else {
+             showDownloadAlert();
+         }
+@@ -4761,6 +4773,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+     }
+ 
++
+     @Override
+     protected void onDetachedFromWindow() {
+         super.onDetachedFromWindow();
+@@ -5070,7 +5083,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                         if (thumbDrawable == null) {
+                             thumbDrawable = ImageLoader.createStripedBitmap(TLMessageMediaHelper.getDocument(storyItem.media).thumbs);
+                         }
+-                        imageReceiver.setImage(null, null, ImageLocation.getForDocument(StoriesController.getStoryVideoDocument(currentAccount, storyItem)), filter + "_pframe", ImageLocation.getForDocument(size, TLMessageMediaHelper.getDocument(storyItem.media)), filter, thumbDrawable, 0, null, storyItem, 0);
++                        imageReceiver.setImage(null, null, ImageLocation.getForDocument(StoriesController.getPlaybackDocument(currentAccount, storyItem)), filter + "_pframe", ImageLocation.getForDocument(size, TLMessageMediaHelper.getDocument(storyItem.media)), filter, thumbDrawable, 0, null, storyItem, 0);
+                     } else {
+                         TLRPC.Photo photo = storyItem.media != null ? storyItem.media.photo : null;
+                         if (photo != null && photo.sizes != null) {
+@@ -5779,7 +5792,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+ 
+                 boolean isVideo = storyItem.media != null && MessageObject.isVideoDocument(TLMessageMediaHelper.getDocument(storyItem.media));
+                 if (isVideo) {
+-                    TLRPC.Document document = StoriesController.getStoryVideoDocument(currentAccount, storyItem);
++                    TLRPC.Document document = StoriesController.getPlaybackDocument(currentAccount, storyItem);
+                     if (storyItem.fileReference == 0) {
+                         storyItem.fileReference = FileLoader.getInstance(currentAccount).getFileReference(storyItem);
+                     }
+@@ -5846,7 +5859,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+         } else {
+             if (isVideo) {
+                 TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(TLMessageMediaHelper.getDocument(storyItem.media).thumbs, 1000);
+-                imageReceiver.setImage(ImageLocation.getForDocument(StoriesController.getStoryVideoDocument(currentAccount, storyItem)), filter + "_pframe", ImageLocation.getForDocument(size, TLMessageMediaHelper.getDocument(storyItem.media)), filter, null, null, null, 0, null, storyItem, 0);
++                imageReceiver.setImage(ImageLocation.getForDocument(StoriesController.getPlaybackDocument(currentAccount, storyItem)), filter + "_pframe", ImageLocation.getForDocument(size, TLMessageMediaHelper.getDocument(storyItem.media)), filter, null, null, null, 0, null, storyItem, 0);
+             } else {
+                 TLRPC.Photo photo = storyItem.media != null ? storyItem.media.photo : null;
+                 if (photo != null && photo.sizes != null) {
+@@ -6019,7 +6032,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                 } else if (currentStory.storyItem != null) {
+                     currentStory.storyItem.dialogId = dialogId;
+                     try {
+-                        document = StoriesController.getStoryVideoDocument(currentAccount, currentStory.storyItem);
++                        document = StoriesController.getPlaybackDocument(currentAccount, currentStory.storyItem);
+                         if (currentStory.storyItem.fileReference == 0) {
+                             currentStory.storyItem.fileReference = FileLoader.getInstance(currentAccount).getFileReference(currentStory.storyItem);
+                         }
+@@ -6274,6 +6287,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+ 
+     public void setAccount(int currentAccount) {
+         this.currentAccount = currentAccount;
++        imageReceiver.setCurrentAccount(currentAccount);
++        leftPreloadImageReceiver.setCurrentAccount(currentAccount);
++        rightPreloadImageReceiver.setCurrentAccount(currentAccount);
+         storiesController = MessagesController.getInstance(currentAccount).storiesController;
+         emojiAnimationsOverlay.setAccount(currentAccount);
+         if (reactionsContainerLayout != null) {
+@@ -6348,6 +6364,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+             // it registers itself in NotificationCenter in its constructor, only onDestroy() unregisters it
+             chatActivityEnterView.onDestroy();
+         }
++        if (mentionContainer != null && mentionContainer.getAdapter() != null) {
++            mentionContainer.getAdapter().onDestroy();
++        }
+     }
+ 
+     public void reset() {
+@@ -7137,7 +7156,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                 if (storyItem.media != null && TLMessageMediaHelper.getDocument(storyItem.media) != null) {
+                     // the viewer may have loaded the original or another quality: use whichever is on disk
+                     FileLoader fileLoader = FileLoader.getInstance(currentAccount);
+-                    File file = fileLoader.getPathToAttach(StoriesController.getStoryVideoDocument(currentAccount, storyItem));
++                    File file = fileLoader.getPathToAttach(StoriesController.getPlaybackDocument(currentAccount, storyItem));
+                     if (file.exists()) {
+                         return file;
+                     }
+@@ -7149,6 +7168,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+                             return file;
+                         }
+                     }
++                    if ((file = fileLoader.getPathToAttach(TLMessageMediaHelper.getDocument(storyItem.media), true)).exists()) {
++                        return file;
++                    }
+                     return fileLoader.getPathToAttach(TLMessageMediaHelper.getDocument(storyItem.media));
+                 } else if (storyItem.media != null && storyItem.media.photo != null) {
+                     TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(storyItem.media.photo.sizes, Integer.MAX_VALUE);
+@@ -7179,6 +7201,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+         }
+ 
+         public boolean allowScreenshots() {
++            if (desu.inugram.InuConfig.ALLOW_SCREENSHOTS.getValue()) {
++                return true;
++            }
+             if (uploadingStory != null) {
+                 return uploadingStory.entry.allowScreenshots;
+             }
+@@ -7280,6 +7305,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
+             }
+             if (!keyboardVisible && reactionsContainerLayout != null) {
+                 reactionsContainerLayout.reset();
++                if (reactionsContainerLayout.getReactionsWindow() != null) {
++                    reactionsContainerLayout.getReactionsWindow().dismissWithAlpha();
++                }
+             }
+             headerView.setEnabled(!keyboardVisible);
+             if (chatActivityEnterView != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/ProfileStoriesView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/ProfileStoriesView.java
+index 9d4768e42f6a15e1674897a9d17525051f247f40..0aa875597d8a9f3903b8d6b5de622ddba5c040ca 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/ProfileStoriesView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/ProfileStoriesView.java
+@@ -461,6 +461,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+     }
+ 
+     public void animateNewStory() {
++        if (desu.inugram.helpers.profile.ProfileHelper.reduceMotion()) return;
+         if (newStoryBounce != null) {
+             newStoryBounce.cancel();
+         }
+@@ -498,6 +499,10 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+ 
+     @Override
+     protected void dispatchDraw(Canvas canvas) {
++        if (desu.inugram.InuConfig.HIDE_STORY_AVATARS.getValue()) {
++            super.dispatchDraw(canvas);
++            return;
++        }
+         float rright = rightAnimated.set(this.right);
+         float avatarPullProgress = Utilities.clamp((avatarContainer.getScaleX() - 1f) / 0.4f, 1f, 0f);
+         float insetMain = lerp(dpf2(4f), dpf2(3.5f), avatarPullProgress);
+@@ -599,8 +604,8 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+         }
+         if (progressToUploading < 1f) {
+             segmentsAlpha = clamp(1f - expandProgress / 0.2f, 1, 0) * (1f - progressToUploading);
+-            final float segmentsCount = segmentsCountAnimated.set(count);
+-            final float segmentsUnreadCount = segmentsUnreadCountAnimated.set(unreadCount);
++            final float segmentsCount = segmentsCountAnimated.set(count, desu.inugram.helpers.profile.ProfileHelper.reduceMotion());
++            final float segmentsUnreadCount = segmentsUnreadCountAnimated.set(unreadCount, desu.inugram.helpers.profile.ProfileHelper.reduceMotion());
+ 
+             if (isFailed) {
+                 rect2.set(rect1);
+@@ -609,8 +614,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+                 paint.setStrokeWidth(AndroidUtilities.dp(2));
+                 paint.setAlpha((int) (255 * segmentsAlpha));
+                 boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId);
+-                if (isForum) {
+-                    float r = rect2.height() * 0.32f;
++                boolean inu_treatForum = isForum && !desu.inugram.InuConfig.UNIFIED_AVATAR_RADIUS.getValue();
++                if (inu_treatForum || desu.inugram.InuConfig.AVATAR_CORNERS.getValue() < 28.0f) {
++                    float r = inu_treatForum ? rect2.height() * 0.32f : desu.inugram.helpers.theme.AvatarShapeHelper.resolveRadius((int) (rect2.height() / 2f), (int) (rect2.height() / 2f));
+                     canvas.drawRoundRect(rect2, r, r, paint);
+                 } else {
+                     canvas.drawCircle(rect2.centerX(), rect2.centerY(), rect2.width() / 2f, paint);
+@@ -902,8 +908,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+ 
+     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {
+         boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId);
+-        if (isForum) {
+-            float r = oval.height() * 0.32f;
++        boolean inu_treatForum = isForum && !desu.inugram.InuConfig.UNIFIED_AVATAR_RADIUS.getValue();
++        if (inu_treatForum || desu.inugram.InuConfig.AVATAR_CORNERS.getValue() < 28.0f) {
++            float r = inu_treatForum ? oval.height() * 0.32f : desu.inugram.helpers.theme.AvatarShapeHelper.resolveRadius((int) (oval.height() / 2f), (int) (oval.height() / 2f));
+             if (Math.abs(sweepAngle) == 360) {
+                 canvas.drawRoundRect(oval, r, r, paint);
+                 return;
+@@ -1166,6 +1173,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
+ 
+     @Override
+     public boolean onTouchEvent(MotionEvent event) {
++        if (desu.inugram.InuConfig.HIDE_STORY_AVATARS.getValue()) {
++            return false;
++        }
+         boolean hit;
+         if (expandProgress < .9f) {
+             hit = rect2.contains(event.getX(), event.getY());
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtcLivePlayer.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtcLivePlayer.java
+index b09355394905c6f464c746646f05a79bac23215c..0c4d318a88c23e9ffcea4b3557133b4df426c5fc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtcLivePlayer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtcLivePlayer.java
+@@ -267,6 +267,7 @@ public class RtcLivePlayer extends LivePlayer implements AudioManager.OnAudioFoc
+     @Override
+     protected void init() {
+         if (destroyed) return;
++        if (!outgoing && !desu.inugram.helpers.security.LiveGhostHelper.allowLiveStoryJoin(this, context, dialogId, inputCall, this::init)) return;
+ 
+         instance = NativeInstance.makeGroup(
+                 VoIPHelper.getLogFilePath("live_" + inputCall.id),
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtmpLivePlayer.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtmpLivePlayer.java
+index 1eaa1d44db1b780c04450cfa866233097c39040b..38ce71e27e812f65955ba84486a4635b2a88fd0e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtmpLivePlayer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/RtmpLivePlayer.java
+@@ -79,6 +79,7 @@ public class RtmpLivePlayer extends LivePlayer {
+     @Override
+     protected void init() {
+         if (destroyed) return;
++        if (!outgoing && !desu.inugram.helpers.security.LiveGhostHelper.allowLiveStoryJoin(this, context, dialogId, inputCall, this::init)) return;
+         final int ssrc = (Utilities.random.nextInt() & 0x7fffffff) | 1;
+         joinCall(ssrc, "{\"fingerprints\": [], \"ufrag\": \"\", \"pwd\": \"\", \"ssrc\": " + ssrc + ", \"ssrc-groups\": []}");
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/SelfStoryViewsPage.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/SelfStoryViewsPage.java
+index bba5bfcbe7158b9d9ca127414a23d1eb4e0a570a..12328fed267dbe87bebca808888c05fcf3ef54ea 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/SelfStoryViewsPage.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/SelfStoryViewsPage.java
+@@ -17,7 +17,7 @@ import android.text.TextUtils;
+ import android.util.SparseArray;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java
+index cbcb0c31a4d70c6a95439e7f1ed232f07362781c..7ec2c8f642a11c2961cc3a71e10445ae0813e277 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StealthModeAlert.java
+@@ -6,7 +6,7 @@ import android.graphics.PorterDuffColorFilter;
+ import android.text.Layout;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.widget.FrameLayout;
+ import android.widget.ImageView;
+ import android.widget.LinearLayout;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java
+index 26b62070230d539215db7f5b088706166b4e4986..7a384614eaf7ed57b66735df39fba36d4515a7c2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java
+@@ -282,6 +282,8 @@ public class StoriesController {
+     }
+ 
+     public boolean hasStories() {
++        if (desu.inugram.InuConfig.HIDE_STORIES.getValue() || desu.inugram.InuConfig.HIDE_STORY_AVATARS.getValue()) return false;
++        desu.inugram.helpers.dialogs.SuggestionFilter.pruneStories(currentAccount, dialogListStories);
+         return (dialogListStories != null && dialogListStories.size() > 0) || hasSelfStories();
+     }
+ 
+@@ -468,6 +470,7 @@ public class StoriesController {
+         for (int i = 0; i < storiesResponse.peer_stories.size(); i++) {
+             TLGen_PeerStories userStories = storiesResponse.peer_stories.get(i);
+             final long dialogId = DialogObject.getPeerDialogId(userStories.peer);
++            if (desu.inugram.helpers.dialogs.SuggestionFilter.hidesStoriesOf(currentAccount, dialogId)) continue;
+             for (int j = 0; j < userStories.stories.size(); j++) {
+                 TL_stories.StoryItem story = userStories.stories.get(j);
+                 if (story instanceof TL_stories.TL_storyItemDeleted ||
+@@ -553,6 +556,27 @@ public class StoriesController {
+         sortStoriesRunnable.run();
+     }
+ 
++    static TLRPC.Document getPlaybackDocument(int currentAccount, TL_stories.StoryItem storyItem) {
++        if (desu.inugram.InuConfig.BEST_STORY_PLAYBACK.getValue()) {
++            TLRPC.Document preferred = TLMessageMediaHelper.getDocument(storyItem.media);
++            if (preferred != null && !storyItem.media.alt_documents.isEmpty()
++                    && ConnectionsManager.getInstance(currentAccount).getConnectionState() == ConnectionsManager.ConnectionStateWaitingForNetwork
++                    && !isFullyCached(currentAccount, preferred)) {
++                TLRPC.Document cached = null;
++                for (TLRPC.Document copy : storyItem.media.alt_documents) {
++                    if (copy != null && copy.size > 0 && copy.size < preferred.size
++                            && (cached == null || copy.size > cached.size)
++                            && MessageObject.isVideoDocument(copy) && isFullyCached(currentAccount, copy)) {
++                        cached = copy;
++                    }
++                }
++                if (cached != null) return cached;
++            }
++            return preferred;
++        }
++        return getStoryVideoDocument(currentAccount, storyItem);
++    }
++
+     // Which version of a story video to load: the original, or its smallest alternative when the
+     // connection can't carry the original. A version that already has data is kept, so preloads aren't wasted.
+     public static TLRPC.Document getStoryVideoDocument(int currentAccount, TL_stories.StoryItem storyItem) {
+@@ -632,7 +656,7 @@ public class StoriesController {
+         storyItem.dialogId = dialogId;
+         if (isVideo) {
+             TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(TLMessageMediaHelper.getDocument(storyItem.media).thumbs, 1000);
+-            FileLoader.getInstance(currentAccount).loadFile(getStoryVideoDocument(currentAccount, storyItem), storyItem, FileLoader.PRIORITY_LOW, 1);
++            FileLoader.getInstance(currentAccount).loadFile(getPlaybackDocument(currentAccount, storyItem), storyItem, FileLoader.PRIORITY_LOW, 1);
+             FileLoader.getInstance(currentAccount).loadFile(ImageLocation.getForDocument(size, TLMessageMediaHelper.getDocument(storyItem.media)), storyItem, "jpg", FileLoader.PRIORITY_LOW, 1);
+         } else {
+             TLRPC.Photo photo = storyItem.media == null ? null : storyItem.media.photo;
+@@ -721,6 +745,7 @@ public class StoriesController {
+     }
+ 
+     public ArrayList<TLGen_PeerStories> getDialogListStories() {
++        desu.inugram.helpers.dialogs.SuggestionFilter.pruneStories(currentAccount, dialogListStories);
+         return dialogListStories;
+     }
+ 
+@@ -1038,6 +1063,7 @@ public class StoriesController {
+ 
+     private void applyToList(TLGen_PeerStories currentUserStory) {
+         long dialogId = DialogObject.getPeerDialogId(currentUserStory.peer);
++        if (desu.inugram.helpers.dialogs.SuggestionFilter.hidesStoriesOf(currentAccount, dialogId)) return;
+         TLGen_User user = null;
+         TLGen_Chat chat = null;
+         if (dialogId > 0) {
+@@ -1369,6 +1395,7 @@ public class StoriesController {
+             int maxStoryReadId = Math.max(dialogIdToMaxReadId.get(dialogId, 0), maxStoryId);
+             dialogIdToMaxReadId.put(dialogId, maxStoryReadId);
+             storiesStorage.updateMaxReadId(dialogId, maxStoryReadId);
++            NotificationsController.getInstance(currentAccount).processReadStories(dialogId, maxStoryReadId);
+             TLGen_PeerStories userStories = getStories(dialogId);
+             if (userStories == null) {
+                 return;
+@@ -1723,6 +1750,7 @@ public class StoriesController {
+     }
+ 
+     public ArrayList<TLGen_PeerStories> getHiddenList() {
++        desu.inugram.helpers.dialogs.SuggestionFilter.pruneStories(currentAccount, hiddenListStories);
+         return hiddenListStories;
+     }
+ 
+@@ -2033,12 +2061,13 @@ public class StoriesController {
+             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.filePreparingFailed);
+             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.filePreparingStarted);
+             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.fileNewChunkAvailable);
++            final boolean bestQuality = desu.inugram.InuConfig.BEST_STORY_POSTS.getValue();
+             if (isVideo = entry.wouldBeVideo()) {
+                 TLRPC.TL_message message = new TLRPC.TL_message();
+                 message.id = 1;
+                 path = message.attachPath = StoryEntry.makeCacheFile(currentAccount, true).getAbsolutePath();
+                 messageObject = new MessageObject(currentAccount, message, (MessageObject) null, false, false);
+-                entry.getVideoEditedInfo(info -> {
++                entry.getVideoEditedInfo(bestQuality, info -> {
+                     this.info = info;
+                     messageObject.videoEditedInfo = info;
+                     duration = info.estimatedDuration / 1000L;
+@@ -2055,7 +2084,7 @@ public class StoriesController {
+                 final File destFile = StoryEntry.makeCacheFile(currentAccount, false);
+                 path = destFile.getAbsolutePath();
+                 Utilities.themeQueue.postRunnable(() -> {
+-                    entry.buildPhoto(destFile);
++                    entry.buildPhoto(destFile, bestQuality);
+                     AndroidUtilities.runOnUIThread(() -> {
+                         ready = true;
+                         upload();
+@@ -3003,7 +3032,7 @@ public class StoriesController {
+ 
+         @Override
+         protected ArrayList<ArrayList<Integer>> getDays() {
+-            return fakeDays;
++            return new ArrayList<>(fakeDays);
+         }
+ 
+         @Override
+@@ -3218,7 +3247,7 @@ public class StoriesController {
+ 
+         @Override
+         protected ArrayList<ArrayList<Integer>> getDays() {
+-            return fakeDays;
++            return new ArrayList<>(fakeDays);
+         }
+ 
+         @Override
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesUtilities.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesUtilities.java
+index b3628dce1872ae8ff60a122a326ec34f4e91caa7..6a4bb528111139ed7734eea9c5a6f67f3d7797c0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesUtilities.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesUtilities.java
+@@ -21,7 +21,7 @@ import android.graphics.drawable.BitmapDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.text.SpannableStringBuilder;
+ import android.text.TextPaint;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+@@ -98,6 +98,11 @@ public class StoriesUtilities {
+     private final static RectF rectTmp = new RectF();
+ 
+     public static void drawAvatarWithStory(long dialogId, Canvas canvas, ImageReceiver avatarImage, AvatarStoryParams params) {
++        if (desu.inugram.InuConfig.HIDE_STORY_AVATARS.getValue()) {
++            avatarImage.setImageCoords(params.originalAvatarRect);
++            avatarImage.draw(canvas);
++            return;
++        }
+         StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
+         boolean hasStories = storiesController.hasStories(dialogId);
+         drawAvatarWithStory(dialogId, canvas, avatarImage, UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId() != dialogId && hasStories, params);
+@@ -665,10 +670,12 @@ public class StoriesUtilities {
+     private static final RectF forumRect = new RectF();
+ 
+     private static void drawCircleInternal(Canvas canvas, View view, AvatarStoryParams params, Paint paint, boolean isForum) {
+-        if (isForum) {
++        boolean inu_treatForum = isForum && !desu.inugram.InuConfig.UNIFIED_AVATAR_RADIUS.getValue();
++        if (inu_treatForum || desu.inugram.InuConfig.AVATAR_CORNERS.getValue() < 28.0f) {
++            float r = inu_treatForum ? dp(18) : desu.inugram.helpers.theme.AvatarShapeHelper.resolveRadius((int) (rectTmp.height() / 2f), (int) (rectTmp.height() / 2f));
+             forumRect.set(rectTmp);
+             forumRect.inset(dp(0.5f), dp(0.5f));
+-            canvas.drawRoundRect(forumRect, dp(18), dp(18), paint);
++            canvas.drawRoundRect(forumRect, r, r, paint);
+             return;
+         }
+         if (params.progressToArc == 0) {
+@@ -684,8 +691,9 @@ public class StoriesUtilities {
+     private static final Path forumSegmentPath = new Path();
+ 
+     private static void drawSegment(Canvas canvas, RectF rectTmp, Paint paint, float startAngle, float endAngle, AvatarStoryParams params, boolean isForum) {
+-        if (isForum) {
+-            float r = rectTmp.height() * 0.32f;
++        boolean inu_treatForum = isForum && !desu.inugram.InuConfig.UNIFIED_AVATAR_RADIUS.getValue();
++        if (inu_treatForum || desu.inugram.InuConfig.AVATAR_CORNERS.getValue() < 28.0f) {
++            float r = inu_treatForum ? rectTmp.height() * 0.32f : desu.inugram.helpers.theme.AvatarShapeHelper.resolveRadius((int) (rectTmp.height() / 2f), (int) (rectTmp.height() / 2f));
+             float rotateAngle = (((int)(startAngle)) / 90) * 90 + 90;
+             float pathAngleStart = -199 + rotateAngle;
+             float percentFrom = (startAngle - pathAngleStart) / 360;
+@@ -1293,6 +1301,9 @@ public class StoriesUtilities {
+         }
+ 
+         public boolean checkOnTouchEvent(MotionEvent event, View view) {
++            if (desu.inugram.InuConfig.HIDE_STORY_AVATARS.getValue()) {
++                return false;
++            }
+             child = view;
+             StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
+             if (event.getAction() == MotionEvent.ACTION_DOWN && originalAvatarRect.contains(event.getX(), event.getY())) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryCaptionView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryCaptionView.java
+index 9dbe45f1f7d4ce6ae85fc5b615c5a8200749a766..265c1f8825a9f4c7202ccdefec2e840df14fbfc4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryCaptionView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryCaptionView.java
+@@ -1384,6 +1384,7 @@ public class StoryCaptionView extends NestedScrollView implements ItemOptions.Sc
+             if (text == null) {
+                 text = "";
+             }
++            text = desu.inugram.helpers.chat.ZalgoFilter.display(text);
+             if (MediaDataController.stringsEqual(state[0].text, text) && state[0].topPanel == panel && state[0].bottomPanel == panel2) {
+                 state[0].translating = translating;
+                 invalidate();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
+index 6d5429e079080fcb0f340333284bdb3a4a59d916..e7b3f1e1e162501616cda22a2ae532f3d60a582d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java
+@@ -30,7 +30,7 @@ import android.util.LongSparseArray;
+ import android.util.SparseArray;
+ import android.view.GestureDetector;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.SurfaceView;
+@@ -90,7 +90,7 @@ import org.telegram.ui.Stories.recorder.LivePlayerView;
+ 
+ import java.util.ArrayList;
+ 
+-public class StoryViewer implements NotificationCenter.NotificationCenterDelegate, BaseFragment.AttachedSheet {
++public class StoryViewer implements NotificationCenter.NotificationCenterDelegate, BaseFragment.AttachedSheet, desu.inugram.helpers.theme.PredictiveBackTarget {
+ 
+     public static boolean animationInProgress;
+ 
+@@ -309,8 +309,12 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+         }
+     }
+ 
++    private int inu_getFragmentAccount() {
++        return fragment != null ? fragment.getCurrentAccount() : UserConfig.selectedAccount;
++    }
++
+     public void open(Context context, TL_stories.StoryItem storyItem, PlaceProvider placeProvider) {
+-        open(UserConfig.selectedAccount, context, storyItem, placeProvider);
++        open(inu_getFragmentAccount(), context, storyItem, placeProvider);
+     }
+     public void open(int account, Context context, TL_stories.StoryItem storyItem, PlaceProvider placeProvider) {
+         if (storyItem == null) {
+@@ -329,7 +333,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+     }
+ 
+     public void open(Context context, long dialogId, PlaceProvider placeProvider) {
+-        currentAccount = UserConfig.selectedAccount;
++        currentAccount = inu_getFragmentAccount();
+         int position = 0;
+         ArrayList<Long> peerIds = new ArrayList<>();
+         peerIds.add(dialogId);
+@@ -338,7 +342,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+     }
+ 
+     public void open(Context context, int startStoryId, StoriesController.StoriesList storiesList, PlaceProvider placeProvider) {
+-        currentAccount = UserConfig.selectedAccount;
++        currentAccount = inu_getFragmentAccount();
+         ArrayList<Long> peerIds = new ArrayList<>();
+         peerIds.add(storiesList.dialogId);
+         dayStoryId = startStoryId;
+@@ -350,14 +354,14 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+             doOnAnimationReadyRunnables.clear();
+             return;
+         }
+-        currentAccount = UserConfig.selectedAccount;
++        currentAccount = inu_getFragmentAccount();
+         ArrayList<Long> peerIds = new ArrayList<>();
+         peerIds.add(DialogObject.getPeerDialogId(userStories.peer));
+         open(context, userStories.stories.get(0), peerIds, 0, null, userStories, placeProvider, false);
+     }
+ 
+     public void open(Context context, TL_stories.StoryItem storyItem, int startStoryId, StoriesController.StoriesList storiesList, boolean reversed, PlaceProvider placeProvider) {
+-        currentAccount = UserConfig.selectedAccount;
++        currentAccount = inu_getFragmentAccount();
+         ArrayList<Long> peerIds = new ArrayList<>();
+         peerIds.add(storiesList.dialogId);
+         dayStoryId = startStoryId;
+@@ -366,13 +370,16 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+ 
+     @SuppressLint("WrongConstant")
+     public void open(Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TLGen_PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+-        open(UserConfig.selectedAccount, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
++        open(inu_getFragmentAccount(), context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
+     }
+     public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TLGen_PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+         if (!isContextSafe(context)) {
+             doOnAnimationReadyRunnables.clear();
+             return;
+         }
++        if (!isShowing && desu.inugram.helpers.security.StoryGhostAlert.intercept(this, account, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed)) {
++            return;
++        }
+         if (openCloseAnimator != null) {
+             openCloseAnimator.cancel();
+             openCloseAnimator = null;
+@@ -904,7 +911,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+                                 }
+                             });
+                             swipeToDissmissBackAnimator.setDuration(250);
+-                            swipeToDissmissBackAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
++                            swipeToDissmissBackAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.DEFAULT));
+                             swipeToDissmissBackAnimator.start();
+                         }
+                         swipeToReplyCancelled = true;
+@@ -1091,7 +1098,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+                                 }
+                             });
+                             swipeToDissmissBackAnimator.setDuration(150);
+-                            swipeToDissmissBackAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
++                            swipeToDissmissBackAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.DEFAULT));
+                             swipeToDissmissBackAnimator.start();
+                         }
+                         final PeerStoriesView peerView = getCurrentPeerView();
+@@ -1786,13 +1793,13 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+                 if (dispatcher != null) {
+                     dispatcher.registerOnBackInvokedCallback(
+                         OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+-                        () -> {
++                        desu.inugram.helpers.theme.PredictiveBack.createCallback(this, () -> {
+                             if (LaunchActivity.instance != null) {
+                                 LaunchActivity.instance.onBackPressed();
+                             } else {
+                                 onAttachedBackPressed();
+                             }
+-                        }
++                        })
+                     );
+                 }
+             }
+@@ -1869,10 +1876,10 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+             });
+             if (open) {
+                 swipeToViewsAnimator.setDuration(350);
+-                swipeToViewsAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
++                swipeToViewsAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.EASE_OUT_QUINT));
+             } else {
+                 swipeToViewsAnimator.setDuration(350);
+-                swipeToViewsAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
++                swipeToViewsAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.DEFAULT));
+             }
+             swipeToViewsAnimator.start();
+         }
+@@ -1899,9 +1906,17 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+ 
+     @Override
+     public boolean showDialog(Dialog dialog) {
++        return inu_showDialog(dialog, null);
++    }
++
++    @Override
++    public boolean inu_showDialog(Dialog dialog, Dialog.OnDismissListener onDismissListener) {
+         try {
+             currentDialog = dialog;
+             dialog.setOnDismissListener(dialog1 -> {
++                if (onDismissListener != null) {
++                    onDismissListener.onDismiss(dialog1);
++                }
+                 if (dialog1 == currentDialog) {
+                     currentDialog = null;
+                     updatePlayingMode();
+@@ -2328,6 +2343,46 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+         return false;
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        if (swipeToDissmissBackAnimator != null && swipeToDissmissBackAnimator.isRunning()) {
++            swipeToDissmissBackAnimator.end();
++        }
++        return !animationInProgress && !inSwipeToDissmissMode && !isPaused();
++    }
++
++    @Override
++    public void inu_setPredictiveBackProgress(float progress) {
++        final boolean wasPaused = progressToDismiss != 0;
++        swipeToDismissOffset = progress * dp(80);
++        updateProgressToDismiss();
++        if (wasPaused != (progressToDismiss != 0)) {
++            updatePlayingMode();
++        }
++    }
++
++    @Override
++    public void inu_settlePredictiveBack() {
++        if (isClosed) return;
++        swipeToDissmissBackAnimator = ValueAnimator.ofFloat(swipeToDismissOffset, 0);
++        swipeToDissmissBackAnimator.addUpdateListener(animation -> {
++            swipeToDismissOffset = (float) animation.getAnimatedValue();
++            updateProgressToDismiss();
++        });
++        swipeToDissmissBackAnimator.addListener(new AnimatorListenerAdapter() {
++            @Override
++            public void onAnimationEnd(Animator animation) {
++                swipeToDissmissBackAnimator = null;
++                swipeToDismissOffset = 0;
++                updateProgressToDismiss();
++                updatePlayingMode();
++            }
++        });
++        swipeToDissmissBackAnimator.setDuration(150);
++        swipeToDissmissBackAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.DEFAULT));
++        swipeToDissmissBackAnimator.start();
++    }
++
+     private void updateProgressToDismiss() {
+         float newProgress = Utilities.clamp01(Math.abs(Math.max(swipeToDismissHorizontalOffset, swipeToDismissOffset) / dp(80)));
+         if (progressToDismiss != newProgress) {
+@@ -2464,7 +2519,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+ 
+         openCloseAnimator.setStartDelay(40);
+         openCloseAnimator.setDuration(250);
+-        openCloseAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
++        openCloseAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.DEFAULT));
+         openCloseAnimator.start();
+ 
+         if (!doOnAnimationReadyRunnables.isEmpty()) {
+@@ -2619,7 +2674,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+                 }
+             });
+             openCloseAnimator.setDuration(320);
+-            openCloseAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
++            openCloseAnimator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.select(CubicBezierInterpolator.EASE_OUT_QUINT));
+             openCloseAnimator.start();
+         }, 16);
+     }
+@@ -2877,6 +2932,9 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
+             return;
+         }
+         allowScreenshots = !isShowing || allowScreenshots;
++        if (desu.inugram.InuConfig.STREAMER_MODE.getValue()) {
++            allowScreenshots = false;
++        }
+         if (this.allowScreenshots != allowScreenshots) {
+             this.allowScreenshots = allowScreenshots;
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryWaveEffectView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryWaveEffectView.java
+index 29b55d5388d6b3f729abb88a0d7b92fc5f33780b..6fc24911c10d10241526c80731f6d058bf0e590e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryWaveEffectView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryWaveEffectView.java
+@@ -25,6 +25,7 @@ import androidx.annotation.NonNull;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.DispatchQueue;
++import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.LiteMode;
+ import org.telegram.messenger.SharedConfig;
+ import org.telegram.messenger.Utilities;
+@@ -271,20 +272,25 @@ public class StoryWaveEffectView extends TextureView implements TextureView.Surf
+         @Override
+         public void run() {
+             running = true;
+-            eglSetup(surfaceTexture);
+-            final long maxdt = (long) (1000L / Math.max(30, AndroidUtilities.screenRefreshRate));
+-            start = System.currentTimeMillis();
+-            while (running) {
+-                long start = System.currentTimeMillis();
+-                drawFrame();
+-                long dt = System.currentTimeMillis() - start;
+-                if (dt < maxdt - 1) {
+-                    try {
+-                        Thread.sleep(maxdt - 1 - dt);
+-                    } catch (Exception ignore) {}
++            try {
++                eglSetup(surfaceTexture);
++                final long maxdt = (long) (1000L / Math.max(30, AndroidUtilities.screenRefreshRate));
++                start = System.currentTimeMillis();
++                while (running) {
++                    long start = System.currentTimeMillis();
++                    drawFrame();
++                    long dt = System.currentTimeMillis() - start;
++                    if (dt < maxdt - 1) {
++                        try {
++                            Thread.sleep(maxdt - 1 - dt);
++                        } catch (Exception ignore) {}
++                    }
+                 }
++            } catch (Throwable e) {
++                FileLog.e(e);
++            } finally {
++                cleanup();
+             }
+-            cleanup();
+         }
+ 
+         private void eglSetup(SurfaceTexture surface) {
+@@ -446,16 +452,55 @@ public class StoryWaveEffectView extends TextureView implements TextureView.Surf
+         private void cleanup() {
+             running = false;
+ 
+-            egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
+-            egl.eglDestroySurface(eglDisplay, eglSurface);
+-            egl.eglDestroyContext(eglDisplay, eglContext);
+-            egl.eglTerminate(eglDisplay);
+-
+-            GLES20.glDeleteProgram(program);
++            if (bitmap != null) {
++                if (!bitmap.isRecycled()) {
++                    bitmap.recycle();
++                }
++                bitmap = null;
++            }
++            if (inited) {
++                if (program != 0) {
++                    GLES20.glDeleteProgram(program);
++                    program = 0;
++                }
++                if (textureId[0] != 0) {
++                    GLES20.glDeleteTextures(1, textureId, 0);
++                    textureId[0] = 0;
++                }
++                inited = false;
++            }
++            if (egl != null && eglDisplay != null && eglDisplay != EGL10.EGL_NO_DISPLAY) {
++                egl.eglMakeCurrent(eglDisplay, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
++                if (eglSurface != null && eglSurface != EGL10.EGL_NO_SURFACE) {
++                    egl.eglDestroySurface(eglDisplay, eglSurface);
++                    eglSurface = null;
++                }
++                if (eglContext != null && eglContext != EGL10.EGL_NO_CONTEXT) {
++                    egl.eglDestroyContext(eglDisplay, eglContext);
++                    eglContext = null;
++                }
++                egl.eglTerminate(eglDisplay);
++                eglDisplay = null;
++            }
+ 
++            final SurfaceTexture st = surfaceTexture;
++            surfaceTexture = null;
+             AndroidUtilities.runOnUIThread(() -> {
+-                WindowManager windowManager = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+-                windowManager.removeView(StoryWaveEffectView.this);
++                try {
++                    WindowManager windowManager = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
++                    if (windowManager != null && StoryWaveEffectView.this.getParent() != null) {
++                        windowManager.removeView(StoryWaveEffectView.this);
++                    }
++                } catch (Exception e) {
++                    FileLog.e(e);
++                }
++                if (st != null) {
++                    try {
++                        st.release();
++                    } catch (Exception e) {
++                        FileLog.e(e);
++                    }
++                }
+             });
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/AlbumButton.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/AlbumButton.java
+index 7260ce1dc577914da23f211db6da7365cb8d2b4a..1003e907fa6c68b8b37c3292ffc7d652cd55bf73 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/AlbumButton.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/AlbumButton.java
+@@ -38,6 +38,10 @@ public class AlbumButton extends View implements Theme.Colorable {
+     private StaticLayout countLayout;
+     private float countLayoutWidth, countLayoutLeft;
+ 
++    private final Paint inu_selectorPaint = new Paint();
++    private final MediaController.PhotoEntry inu_cover;
++    private boolean inu_imageLoaded;
++
+     private final Theme.ResourcesProvider resourcesProvider;
+ 
+     @Override
+@@ -47,6 +51,7 @@ public class AlbumButton extends View implements Theme.Colorable {
+             namePaintLayout.setColor(color);
+             countPaintLayout.setColor(color);
+             countPaintLayout.setAlpha((int) (.4f * 0xFF));
++            inu_selectorPaint.setColor(Theme.getColor(Theme.key_listSelector, resourcesProvider));
+             invalidate();
+         } catch (Exception e) {
+             FileLog.e(e);
+@@ -58,7 +63,7 @@ public class AlbumButton extends View implements Theme.Colorable {
+         this.resourcesProvider = resourcesProvider;
+ 
+         setPadding(dp(16), 0, dp(16), 0);
+-        setBackground(Theme.getSelectorDrawable(false));
++        inu_selectorPaint.setColor(Theme.getColor(Theme.key_listSelector, resourcesProvider));
+         setMinimumWidth(dp(196));
+         setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48));
+ 
+@@ -72,23 +77,7 @@ public class AlbumButton extends View implements Theme.Colorable {
+         subtitle = "" + count;
+ 
+         imageReceiver.setRoundRadius(dp(4));
+-        final Drawable noPhotosIcon = context.getResources().getDrawable(R.drawable.msg_media_gallery).mutate();
+-        noPhotosIcon.setColorFilter(new PorterDuffColorFilter(0x4dFFFFFF, PorterDuff.Mode.MULTIPLY));
+-        final CombinedDrawable noGalleryDrawable = new CombinedDrawable(Theme.createRoundRectDrawable(dp(6), 0xFF2E2E2F), noPhotosIcon);
+-        noGalleryDrawable.setFullsize(false);
+-        noGalleryDrawable.setIconSize(dp(18), dp(18));
+-        final String filter = imageSize + "_" + imageSize;
+-        if (cover != null && cover.thumbPath != null) {
+-            imageReceiver.setImage(ImageLocation.getForPath(cover.thumbPath), filter, null, null, noGalleryDrawable, null, 0);
+-        } else if (cover != null && cover.path != null) {
+-            if (cover.isVideo) {
+-                imageReceiver.setImage(ImageLocation.getForPath("vthumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
+-            } else {
+-                imageReceiver.setImage(ImageLocation.getForPath("thumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
+-            }
+-        } else {
+-            imageReceiver.setImageBitmap(noGalleryDrawable);
+-        }
++        inu_cover = cover;
+ 
+         setContentDescription(title + (count > 0 ? " " + LocaleController.formatPluralStringComma("Media", count) : ""));
+     }
+@@ -97,6 +86,27 @@ public class AlbumButton extends View implements Theme.Colorable {
+     protected void onAttachedToWindow() {
+         super.onAttachedToWindow();
+         imageReceiver.onAttachedToWindow();
++        if (!inu_imageLoaded) {
++            inu_imageLoaded = true;
++            final Drawable noPhotosIcon = getContext().getResources().getDrawable(R.drawable.msg_media_gallery).mutate();
++            noPhotosIcon.setColorFilter(new PorterDuffColorFilter(0x4dFFFFFF, PorterDuff.Mode.MULTIPLY));
++            final CombinedDrawable noGalleryDrawable = new CombinedDrawable(Theme.createRoundRectDrawable(dp(6), 0xFF2E2E2F), noPhotosIcon);
++            noGalleryDrawable.setFullsize(false);
++            noGalleryDrawable.setIconSize(dp(18), dp(18));
++            final String filter = imageSize + "_" + imageSize;
++            final MediaController.PhotoEntry cover = inu_cover;
++            if (cover != null && cover.thumbPath != null) {
++                imageReceiver.setImage(ImageLocation.getForPath(cover.thumbPath), filter, null, null, noGalleryDrawable, null, 0);
++            } else if (cover != null && cover.path != null) {
++                if (cover.isVideo) {
++                    imageReceiver.setImage(ImageLocation.getForPath("vthumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
++                } else {
++                    imageReceiver.setImage(ImageLocation.getForPath("thumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
++                }
++            } else {
++                imageReceiver.setImageBitmap(noGalleryDrawable);
++            }
++        }
+     }
+ 
+     @Override
+@@ -132,8 +142,17 @@ public class AlbumButton extends View implements Theme.Colorable {
+         }
+     }
+ 
++    @Override
++    protected void drawableStateChanged() {
++        super.drawableStateChanged();
++        invalidate();
++    }
++
+     @Override
+     protected void dispatchDraw(Canvas canvas) {
++        if (isPressed()) {
++            canvas.drawRect(0, 0, getWidth(), getHeight(), inu_selectorPaint);
++        }
+         float x = getPaddingLeft();
+         imageReceiver.setImageCoords(x, (getMeasuredHeight() - dp(imageSize)) / 2f, dp(imageSize), dp(imageSize));
+         imageReceiver.draw(canvas);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionContainerView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionContainerView.java
+index 4e4863a540b82b0aad436b852ac695bb5c437816..c2c80593c1278b6b0dd081d0188c9bd25adb988f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionContainerView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionContainerView.java
+@@ -33,6 +33,7 @@ import android.text.Editable;
+ import android.text.SpannableStringBuilder;
+ import android.text.TextPaint;
+ import android.text.TextWatcher;
++import android.text.style.ImageSpan;
+ import android.view.Gravity;
+ import android.view.MotionEvent;
+ import android.view.RoundedCorner;
+@@ -224,7 +225,7 @@ public class CaptionContainerView extends FrameLayout {
+                     emojiView.setOutlineProvider(new ViewOutlineProvider() {
+                         @Override
+                         public void getOutline(View view, Outline outline) {
+-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(29), dp(29));
++                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(29), dp(inu_isClassic() ? 0 : 29));
+                         }
+                     });
+                 }
+@@ -253,7 +254,7 @@ public class CaptionContainerView extends FrameLayout {
+ 
+                         blurredBackgroundDrawable = factoryForMentions.create(view)
+                             .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider));
+-                        blurredBackgroundDrawable.setRadius(dp(29), dp(29), rightBottomRadius, leftBottomRadius, true);
++                        blurredBackgroundDrawable.setRadius(dp(inu_isClassic() ? 0 : 29), dp(inu_isClassic() ? 0 : 29), rightBottomRadius, leftBottomRadius, true);
+                         blurredBackgroundDrawable.enableInAppKeyboardOptimization();
+                         blurredBackgroundDrawable.setThickness(dp(32));
+                         blurredBackgroundDrawable.setIntensity(0.4f);
+@@ -347,6 +348,9 @@ public class CaptionContainerView extends FrameLayout {
+                 if (editText.getEditText().suppressOnTextChanged) {
+                     return;
+                 }
++                if (editText.innerTextChange != 2 && (count - before) > 1) {
++                    processChange = true;
++                }
+                 if (mentionContainer == null) {
+                     createMentionsContainer();
+                 }
+@@ -358,9 +362,18 @@ public class CaptionContainerView extends FrameLayout {
+ 
+             private int lastLength;
+             private boolean lastOverLimit;
++            private boolean processChange;
+ 
+             @Override
+             public void afterTextChanged(Editable s) {
++                if (processChange) {
++                    ImageSpan[] spans = s.getSpans(0, s.length(), ImageSpan.class);
++                    for (int i = 0; i < spans.length; i++) {
++                        s.removeSpan(spans[i]);
++                    }
++                    Emoji.replaceEmoji(s, editText.getEditText().getPaint().getFontMetricsInt(), false, null);
++                    processChange = false;
++                }
+                 codePointCount = Character.codePointCount(s, 0, s.length());
+                 String limitText = null;
+                 final int limit = getCaptionLimit();
+@@ -569,6 +582,10 @@ public class CaptionContainerView extends FrameLayout {
+             protected boolean isStories() {
+                 return true;
+             }
++            @Override
++            protected boolean inu_isClassic() {
++                return CaptionContainerView.this.inu_isClassic();
++            }
+         };
+         mentionBackgroundBlur = new BlurringShader.StoryBlurDrawer(blurManager, mentionContainer, BlurringShader.StoryBlurDrawer.BLUR_TYPE_BACKGROUND);
+         mentionContainer.withDelegate(new MentionsContainerView.Delegate() {
+@@ -985,6 +1002,10 @@ public class CaptionContainerView extends FrameLayout {
+         }
+     }
+ 
++    protected boolean inu_isClassic() {
++        return false;
++    }
++
+     protected float forceRound() {
+         return 1.0f;
+     }
+@@ -1003,6 +1024,9 @@ public class CaptionContainerView extends FrameLayout {
+         } else {
+             height = Math.min(dp(82), height);
+         }
++        if (inu_isClassic()) {
++            height = Math.max(dp(46), height);
++        }
+         if (!collapsed && hasReply) {
+             height += dp(42 + 8);
+         }
+@@ -1017,8 +1041,8 @@ public class CaptionContainerView extends FrameLayout {
+         updateMentionsLayoutPosition();
+ 
+         // final float pad = lerp(dp(12), 0, keyboardT * (1.0f - forceRound()));
+-        final int padH = dp(7);
+-        final int padV = dp(8);
++        final int padH = dp(inu_isClassic() ? 0 : 7);
++        final int padV = dp(inu_isClassic() ? 7 : 8);
+         if (isAtTop()) {
+             if (!collapsed) {
+                 final float heightTranslation = lerp(dpf2(-1), dpf2(1), keyboardT);
+@@ -1038,7 +1062,7 @@ public class CaptionContainerView extends FrameLayout {
+                 padV + heightAnimated + dp(24)
+             );
+         } else {
+-            final float heightTranslation = lerp(dpf2(1), dpf2(-1), keyboardT) + height - heightAnimated;
++            final float heightTranslation = lerp(dpf2(inu_isClassic() ? -1 : 1), dpf2(-1), keyboardT) + height - heightAnimated;
+             if (Math.abs(lastHeightTranslation - heightTranslation) >= 1 && !collapsed) {
+                 editText.getEditText().setTranslationY(lastHeightTranslation = heightTranslation);
+             }
+@@ -1055,13 +1079,31 @@ public class CaptionContainerView extends FrameLayout {
+                 getHeight()
+             );
+         }
++        if (inu_isClassic()) {
++            clickBounds.set(bounds);
++        }
+ 
+         canvas.save();
+-        final float s = bounce.getScale(.018f);
++        final float s = inu_isClassic() ? 1.0f : bounce.getScale(.018f);
+         canvas.scale(s, s, bounds.centerX(), bounds.centerY());
+ 
+         final float r = lerp(dp(21), 0, keyboardT * (1.0f - forceRound()));
+-        if (factoryForMentions != null) {
++        if (inu_isClassic()) {
++            if (keyboardT < 1) {
++                backgroundPaint.setColor(Theme.multAlpha(Theme.ACTION_BAR_PHOTO_VIEWER_COLOR, 1f - keyboardT));
++                canvas.drawRect(bounds, backgroundPaint);
++            }
++            if (keyboardT > 0 && factoryForMentions != null) {
++                if (backgroundForCaptionField == null) {
++                    backgroundForCaptionField = factoryForMentions.create(this)
++                        .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider));
++                }
++                bounds.round(AndroidUtilities.rectTmp2);
++                backgroundForCaptionField.setBounds(AndroidUtilities.rectTmp2);
++                backgroundForCaptionField.setAlpha((int) (0xFF * keyboardT));
++                backgroundForCaptionField.draw(canvas);
++            }
++        } else if (factoryForMentions != null) {
+             if (backgroundForCaptionField == null) {
+                 backgroundForCaptionField = factoryForMentions.create(this)
+                     .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionStory.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionStory.java
+index f5b4f856dc96a9df5b4b7929f2a80143cce39f36..3050be3a60ab07117a21c7a088339b6a94acfe75 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionStory.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CaptionStory.java
+@@ -17,7 +17,7 @@ import android.graphics.RectF;
+ import android.graphics.drawable.AnimatedVectorDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.widget.FrameLayout;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CollageLayoutView2.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CollageLayoutView2.java
+index 639685e4440db0313167249fef88982f4225a391..b3da0b933caf9b97a057f8c47d66ab30c6b55ba8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CollageLayoutView2.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/CollageLayoutView2.java
+@@ -24,7 +24,7 @@ import android.net.Uri;
+ import android.os.Build;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.TextureView;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
+index 061243fc1df0fce1cd776ac6d5f87f1aff00bf71..3788e43218494b45df477175f7d1ae88973e15ca 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/DualCameraView.java
+@@ -11,7 +11,7 @@ import android.hardware.camera2.CameraAccessException;
+ import android.os.Build;
+ import android.text.TextUtils;
+ import android.util.Log;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.ViewConfiguration;
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/EmojiBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/EmojiBottomSheet.java
+index a5bee4c0800a047ea2a8f552bb0139cc1559195e..f87842e7191fbfa9f61ea4bf8c93056b5cb6c94a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/EmojiBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/EmojiBottomSheet.java
+@@ -37,7 +37,7 @@ import android.util.SparseArray;
+ import android.util.SparseIntArray;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewGroup;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/PaintView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/PaintView.java
+index b60f909a6acad3f18a61742bae1948a7ceb26054..c2d47af5740fdd41d5f150df52ef7643f962a42c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/PaintView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/PaintView.java
+@@ -43,7 +43,7 @@ import android.util.Pair;
+ import android.util.SparseArray;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.View;
+@@ -1621,6 +1621,7 @@ public class PaintView extends SizeNotifierFrameLayoutPhoto implements IPhotoPai
+                 textOptionsView.setTypeface(typeface.getKey());
+             }
+             textOptionsView.setOutlineType(((TextPaintView) entityView).getType(), true);
++            textOptionsView.inu_setNoWrap(((TextPaintView) entityView).inu_isNoWrap());
+             overlayLayout.invalidate();
+         }
+ 
+@@ -3991,7 +3992,19 @@ public class PaintView extends SizeNotifierFrameLayoutPhoto implements IPhotoPai
+ 
+     @Override
+     public void onTextOutlineSelected(View v) {
+-        setTextType((selectedTextType + 1) % 4);
++        int type = currentEntityView instanceof TextPaintView
++                ? ((TextPaintView) currentEntityView).getType() : selectedTextType;
++        setTextType((type + 1) % 5);
++    }
++
++    @Override
++    public void inu_onTextNoWrapSelected(View v) {
++        if (currentEntityView instanceof TextPaintView) {
++            TextPaintView textPaintView = (TextPaintView) currentEntityView;
++            boolean noWrap = !textPaintView.inu_isNoWrap();
++            textPaintView.inu_setNoWrap(noWrap);
++            textOptionsView.inu_setNoWrap(noWrap);
++        }
+     }
+ 
+     private PaintView.PopupButton buttonForPopup(String text, int icon, boolean selected, Runnable onClick) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/RoundVideoRecorder.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/RoundVideoRecorder.java
+index 4fbff8bf87319251808e6f60c8d68b0f15d318a0..9d45e5dc3d8cefbe0e1243da75f5547d754c6c65 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/RoundVideoRecorder.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/RoundVideoRecorder.java
+@@ -10,7 +10,7 @@ import android.graphics.Canvas;
+ import android.graphics.Paint;
+ import android.graphics.Path;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.ViewGroup;
+ import android.widget.FrameLayout;
+ import android.widget.ViewAnimator;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/SliderView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/SliderView.java
+index 53c88ccd0a8d52097858e13347e9036a2ff8f36b..54195b15b54a3588e039779b034813afe39b023c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/SliderView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/SliderView.java
+@@ -14,7 +14,7 @@ import android.graphics.drawable.Drawable;
+ import android.text.TextPaint;
+ import android.text.TextUtils;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryCaptions.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryCaptions.java
+index 912423594e752fe41ed70bbd45b2dc88212f08be..fcafd6813e16ee8b3f03e962a80991c74da78928 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryCaptions.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryCaptions.java
+@@ -78,6 +78,11 @@ public class StoryCaptions {
+         default boolean streamed() {
+             return false;
+         }
++
++        /** Gives {@code extractor} the video, notifying {@code onCreated} before {@code setDataSource} so callers can close it on throw or destroy. */
++        default java.io.Closeable open(MediaExtractor extractor, org.telegram.messenger.Utilities.Callback<java.io.Closeable> onCreated) throws java.io.IOException {
++            return open(extractor);
++        }
+     }
+ 
+     /** A video that is all on the device. */
+@@ -113,7 +118,13 @@ public class StoryCaptions {
+ 
+             @Override
+             public java.io.Closeable open(MediaExtractor extractor) throws java.io.IOException {
++                return open(extractor, null);
++            }
++
++            @Override
++            public java.io.Closeable open(MediaExtractor extractor, org.telegram.messenger.Utilities.Callback<java.io.Closeable> onCreated) throws java.io.IOException {
+                 final StreamSource source = new StreamSource(uri, size);
++                if (onCreated != null) onCreated.run(source);
+                 extractor.setDataSource(source);
+                 return source;
+             }
+@@ -225,7 +236,7 @@ public class StoryCaptions {
+         this.context = context;
+     }
+     private int generation;
+-    private boolean destroyed;
++    private volatile boolean destroyed;
+ 
+     // A player (see the player's constructor): what is heard is where the video is. Its language is heard in the chunk
+     // the video is at (then the next ones, if there's no speech there), and that audio is recognized next, not decoded
+@@ -1597,6 +1608,7 @@ public class StoryCaptions {
+         private boolean inputDone, outputDone, closed;
+         private float[] pending = new float[0];
+         private int pendingPos, pendingLen;
++        private ByteBuffer inu_sample;
+ 
+         AudioDecoder(Source file, long startMs, long endMs, StoryCaptions owner, java.util.concurrent.atomic.AtomicBoolean abort) throws Exception {
+             this.owner = owner;
+@@ -1605,13 +1617,20 @@ public class StoryCaptions {
+             this.startUs = this.startMs * 1000L;
+             this.endUs = endMs > startMs ? endMs * 1000L : Long.MAX_VALUE;
+             java.io.Closeable opened = null;
++            final java.io.Closeable[] created = new java.io.Closeable[1];
+             MediaCodec dec = null;
+             try {
+-                opened = file.open(extractor);
+-                if (owner != null && opened != null) {
+-                    owner.activeSources.add(opened);
+-                    if (owner.destroyed) opened.close();
+-                }
++                opened = file.open(extractor, c -> {
++                    created[0] = c;
++                    if (owner != null) {
++                        owner.activeSources.add(c);
++                        if (owner.destroyed) {
++                            try {
++                                c.close();
++                            } catch (Throwable ignore) {}
++                        }
++                    }
++                });
+                 MediaFormat format = null;
+                 for (int i = 0; i < extractor.getTrackCount(); i++) {
+                     final MediaFormat f = extractor.getTrackFormat(i);
+@@ -1638,6 +1657,7 @@ public class StoryCaptions {
+                     }
+                 } catch (Throwable ignore) {}
+                 extractor.release();
++                if (opened == null) opened = created[0];
+                 if (opened != null) {
+                     if (owner != null) owner.activeSources.remove(opened);
+                     try {
+@@ -1672,14 +1692,20 @@ public class StoryCaptions {
+             }
+             while (count < len && !outputDone) {
+                 if (abort != null && abort.get()) return count;
++                if (owner != null && owner.destroyed) return count;
+                 if (!inputDone) {
+                     final int in = codec.dequeueInputBuffer(5000);
+                     if (in >= 0) {
+-                        final int size = extractor.readSampleData(codec.getInputBuffer(in), 0);
++                        // the system can tear down the codec and unmap its buffers at any time, and this read may wait for a download
++                        if (inu_sample == null) inu_sample = ByteBuffer.allocateDirect(codec.getInputBuffer(in).capacity());
++                        inu_sample.clear();
++                        final int size = extractor.readSampleData(inu_sample, 0);
+                         if (size < 0 || (endUs != Long.MAX_VALUE && extractor.getSampleTime() > endUs)) {
+                             codec.queueInputBuffer(in, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                             inputDone = true;
+                         } else {
++                            inu_sample.position(0).limit(size);
++                            codec.getInputBuffer(in).put(inu_sample);
+                             codec.queueInputBuffer(in, 0, size, extractor.getSampleTime(), 0);
+                             extractor.advance();
+                         }
+@@ -1731,12 +1757,16 @@ public class StoryCaptions {
+         public synchronized void close() {
+             if (closed) return;
+             closed = true;
+-            try {
+-                if (codec != null) {
++            if (codec != null) {
++                try {
+                     codec.stop();
+-                    codec.release();
++                } catch (Throwable ignore) {
++                } finally {
++                    try {
++                        codec.release();
++                    } catch (Throwable ignore) {}
+                 }
+-            } catch (Throwable ignore) {}
++            }
+             try {
+                 extractor.release();
+             } catch (Throwable ignore) {}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryEntry.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryEntry.java
+index 19bcc8f5499f7256db0e12f6baeabeb962e8ddb3..83a7145facacfffa48b707a93dd7923aeb0dd061 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryEntry.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryEntry.java
+@@ -266,6 +266,10 @@ public class StoryEntry {
+     }
+ 
+     public Bitmap buildBitmap(float scale, Bitmap mainFileBitmap) {
++        return buildBitmap(scale, mainFileBitmap, resultWidth, resultHeight, matrix);
++    }
++
++    private Bitmap buildBitmap(float scale, Bitmap mainFileBitmap, int resultWidth, int resultHeight, Matrix matrix) {
+         Matrix tempMatrix = new Matrix();
+ 
+         Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+@@ -466,7 +470,19 @@ public class StoryEntry {
+     }
+ 
+     public void buildPhoto(File dest) {
+-        final Bitmap finalBitmap = buildBitmap(1f, null);
++        buildPhoto(dest, false);
++    }
++
++    public void buildPhoto(File dest, boolean bestQuality) {
++        final Bitmap finalBitmap;
++        if (bestQuality && resultWidth == 720 && resultHeight == 1280) {
++            // Scale the export transform only. Drafts and local saves keep the editor canvas.
++            Matrix exportMatrix = new Matrix(matrix);
++            exportMatrix.postScale(1.5f, 1.5f);
++            finalBitmap = buildBitmap(1f, null, 1080, 1920, exportMatrix);
++        } else {
++            finalBitmap = buildBitmap(1f, null);
++        }
+         if (thumbBitmap != null) {
+             thumbBitmap.recycle();
+             thumbBitmap = null;
+@@ -1240,6 +1256,10 @@ public class StoryEntry {
+     }
+ 
+     public void getVideoEditedInfo(@NonNull Utilities.Callback<VideoEditedInfo> whenDone) {
++        getVideoEditedInfo(false, whenDone);
++    }
++
++    public void getVideoEditedInfo(boolean bestQuality, @NonNull Utilities.Callback<VideoEditedInfo> whenDone) {
+         if (!wouldBeVideo()) {
+             whenDone.run(null);
+             return;
+@@ -1268,14 +1288,19 @@ public class StoryEntry {
+             info.backgroundPath = backgroundFile == null ? null : backgroundFile.getPath();
+ 
+             long generalOffset = 0;
++            final boolean singleVideo = isVideo && videoPath != null && !isCollage();
++            if (bestQuality && singleVideo) info.bitrate = 3_000_000;
+             final int encoderBitrate = MediaController.extractRealEncoderBitrate(info.resultWidth, info.resultHeight, info.bitrate, true);
+-            if (isVideo && videoPath != null && !isCollage()) {
++            if (singleVideo) {
+                 info.originalPath = videoPath;
+                 info.isPhoto = false;
+                 info.framerate = Math.min(59, params[0][AnimatedFileInfo.PARAM_NUM_FRAMERATE]);
+                 int videoBitrate = MediaController.getVideoBitrate(videoPath);
+                 info.originalBitrate = videoBitrate == -1 ? params[0][AnimatedFileInfo.PARAM_NUM_BITRATE] : videoBitrate;
+-                if (info.originalBitrate < 1_000_000 && (mediaEntities != null && !mediaEntities.isEmpty())) {
++                if (bestQuality) {
++                    // The converter otherwise caps the target at the source bitrate.
++                    info.originalBitrate = -1;
++                } else if (info.originalBitrate < 1_000_000 && (mediaEntities != null && !mediaEntities.isEmpty())) {
+                     info.bitrate = 2_000_000;
+                     info.originalBitrate = -1;
+                 } else if (info.originalBitrate < 500_000) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
+index 3edcd2486d367e5e13815e52754fb41af2a623da..1779f6d4d472cfb829d11b4ba63bc922e1282226 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacyBottomSheet.java
+@@ -34,7 +34,7 @@ import android.text.TextUtils;
+ import android.text.TextWatcher;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.View;
+@@ -2483,6 +2483,11 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
+         }
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(StoryPrivacyBottomSheet.class) && viewPager.getCurrentPosition() == 0;
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (viewPager.getCurrentPosition() > 0) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacySelector.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacySelector.java
+index 4e855427a6511d378febc0c53c8b99f8c585bcd7..b6065a69527fd748396de4ea50e54a3ef767423f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacySelector.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryPrivacySelector.java
+@@ -19,7 +19,7 @@ import android.text.Layout;
+ import android.text.StaticLayout;
+ import android.text.TextPaint;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryRecorder.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryRecorder.java
+index fb71392e96f47ec7ded483394336df3daf959c7d..151bf46a84a4d431e17db8a6825da943932c55bf 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryRecorder.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/StoryRecorder.java
+@@ -62,7 +62,7 @@ import android.text.style.ImageSpan;
+ import android.text.style.URLSpan;
+ import android.util.Pair;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.ScaleGestureDetector;
+@@ -290,7 +290,8 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
+             }
+             float scale = ((View)avatarImage.getParent()).getScaleX();
+             final float size = avatarImage.getImageReceiver().getImageWidth() * scale;
+-            final float rounding = isForum ? size * 0.32f : size;
++            final boolean inu_treatForum = isForum && !desu.inugram.InuConfig.UNIFIED_AVATAR_RADIUS.getValue();
++            final float rounding = inu_treatForum ? size * 0.32f : size;
+             SourceView src = new SourceView() {
+                 @Override
+                 protected void show(boolean sent) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/TimelineView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/TimelineView.java
+index 8d76125f74a0359f7dcab8a9e81e6c1f4d57155e..a700aed7c3752903088a36450d3ec2095604e79d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/TimelineView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/TimelineView.java
+@@ -29,7 +29,7 @@ import android.text.StaticLayout;
+ import android.text.TextPaint;
+ import android.text.TextUtils;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.VelocityTracker;
+ import android.view.View;

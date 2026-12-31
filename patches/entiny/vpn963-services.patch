@@ -1,0 +1,1564 @@
+diff --git a/TMessagesProj/src/main/java/androidx/recyclerview/widget/DefaultItemAnimator.java b/TMessagesProj/src/main/java/androidx/recyclerview/widget/DefaultItemAnimator.java
+index d16bccf26a8dbacb104a40dea0ef509b5672f566..e5187cea240ebaf1d401155c4e29e05fbc54e8d0 100644
+--- a/TMessagesProj/src/main/java/androidx/recyclerview/widget/DefaultItemAnimator.java
++++ b/TMessagesProj/src/main/java/androidx/recyclerview/widget/DefaultItemAnimator.java
+@@ -249,7 +249,7 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+         animation
+             .setDuration(getRemoveDuration())
+             .setStartDelay(getRemoveDelay() + delay)
+-            .setInterpolator(getRemoveInterpolator())
++            .setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(getRemoveInterpolator()))
+             .alpha(0)
+             .scaleX(1f - animateByScale(view))
+             .scaleY(1f - animateByScale(view));
+@@ -317,7 +317,7 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+             .scaleY(1f)
+             .setDuration(getAddDuration())
+             .setStartDelay(getAddDelay() + delay)
+-            .setInterpolator(getAddInterpolator());
++            .setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(getAddInterpolator()));
+         if (Build.VERSION.SDK_INT >= 19) {
+             animation.setUpdateListener(animation1 -> {
+                 onAddAnimationUpdate(holder);
+@@ -444,9 +444,9 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+             });
+         }
+         if (translationInterpolator != null) {
+-            animation.setInterpolator(translationInterpolator);
++            animation.setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(translationInterpolator));
+         } else {
+-            animation.setInterpolator(getMoveInterpolator());
++            animation.setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(getMoveInterpolator()));
+         }
+         beforeAnimateMoveImpl(holder);
+         animation
+@@ -551,7 +551,7 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+             }
+             oldViewAnim
+                 .setStartDelay(delay)
+-                .setInterpolator(getChangeInterpolator())
++                .setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(getChangeInterpolator()))
+                 .setListener(new AnimatorListenerAdapter() {
+                     @Override
+                     public void onAnimationStart(Animator animator) {
+@@ -585,7 +585,7 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+                 .translationX(0).translationY(0)
+                 .setDuration(getChangeAddDuration())
+                 .setStartDelay(getChangeDelay() + (getChangeDuration() - getChangeAddDuration()) + delay)
+-                .setInterpolator(getChangeInterpolator())
++                .setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(getChangeInterpolator()))
+                 .alpha(1);
+             if (animateByScale(newView) > 0) {
+                 newViewAnimation.scaleX(1f).scaleY(1f);
+@@ -766,7 +766,7 @@ public class DefaultItemAnimator extends SimpleItemAnimator {
+         if (sDefaultInterpolator == null) {
+             sDefaultInterpolator = new ValueAnimator().getInterpolator();
+         }
+-        holder.itemView.animate().setInterpolator(sDefaultInterpolator);
++        holder.itemView.animate().setInterpolator(desu.inugram.helpers.theme.SpringMotion.shared(sDefaultInterpolator));
+         endAnimation(holder);
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/androidx/recyclerview/widget/ItemTouchHelper.java b/TMessagesProj/src/main/java/androidx/recyclerview/widget/ItemTouchHelper.java
+index c667072d3268434e87b53fb1cd09e84d85f45854..3e9711716e248843a85e040d8b1246f15f58d51d 100644
+--- a/TMessagesProj/src/main/java/androidx/recyclerview/widget/ItemTouchHelper.java
++++ b/TMessagesProj/src/main/java/androidx/recyclerview/widget/ItemTouchHelper.java
+@@ -24,7 +24,7 @@ import android.graphics.Rect;
+ import android.os.Build;
+ import android.util.Log;
+ import android.view.GestureDetector;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.VelocityTracker;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/androidx/recyclerview/widget/LinearLayoutManager.java b/TMessagesProj/src/main/java/androidx/recyclerview/widget/LinearLayoutManager.java
+index 575fb121c63efabe0ccfadccec097ed70fd50ce4..f055cb31561e01d860cdf2a51a1622081b368d49 100644
+--- a/TMessagesProj/src/main/java/androidx/recyclerview/widget/LinearLayoutManager.java
++++ b/TMessagesProj/src/main/java/androidx/recyclerview/widget/LinearLayoutManager.java
+@@ -715,9 +715,12 @@ public class LinearLayoutManager extends RecyclerView.LayoutManager implements
+             }
+         }
+         layoutForPredictiveAnimations(recycler, state, startOffset, endOffset);
+-        if (!state.isPreLayout()) {
+-            mOrientationHelper.onLayoutComplete();
+-        } else {
++        // upstream AOSP bug: skipping onLayoutComplete() for pre-layout leaves getTotalSpaceChange()
++        // unconsumed, so an end-anchored padding delta is applied twice (pre-layout shifts the
++        // children, post-layout re-anchors from them and adds the same delta again), leaving the
++        // list permanently scrolled by that delta after the spurious move animation settles
++        mOrientationHelper.onLayoutComplete();
++        if (state.isPreLayout()) {
+             mAnchorInfo.reset();
+         }
+         mLastStackFromEnd = mStackFromEnd;
+@@ -2034,7 +2037,7 @@ public class LinearLayoutManager extends RecyclerView.LayoutManager implements
+     // fully visible depending on the arguments provided. Completely invisible children are not
+     // acceptable by this method, but could be returned
+     // using #findOnePartiallyOrCompletelyInvisibleChild
+-    View findOneVisibleChild(int fromIndex, int toIndex, boolean completelyVisible,
++    public View findOneVisibleChild(int fromIndex, int toIndex, boolean completelyVisible,
+             boolean acceptPartiallyVisible) {
+         ensureLayoutState();
+         @ViewBoundsCheck.ViewBounds int preferredBoundsFlag = 0;
+diff --git a/TMessagesProj/src/main/java/androidx/recyclerview/widget/RecyclerView.java b/TMessagesProj/src/main/java/androidx/recyclerview/widget/RecyclerView.java
+index 6b169b37d8d13e40179c5eebe296340f979b470c..164a620a9cfb9996f1f6454d628f9f11365c4b78 100644
+--- a/TMessagesProj/src/main/java/androidx/recyclerview/widget/RecyclerView.java
++++ b/TMessagesProj/src/main/java/androidx/recyclerview/widget/RecyclerView.java
+@@ -8971,6 +8971,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
+         public void removeAndRecycleViewAt(int index, @NonNull Recycler recycler) {
+             final View view = getChildAt(index);
+             ViewHolder holder = getChildViewHolderInt(view);
++            if (holder == null) {
++                removeViewAt(index);
++                return;
++            }
+             if (holder.shouldIgnore()) {
+                 return;
+             }
+diff --git a/TMessagesProj/src/main/java/me/vkryl/android/ViewUtils.java b/TMessagesProj/src/main/java/me/vkryl/android/ViewUtils.java
+index 48bafb846a00c1b22043f7fc185a1f95c6dc7104..a93b166c92b678c64af2b52424446fe808cc6ed0 100644
+--- a/TMessagesProj/src/main/java/me/vkryl/android/ViewUtils.java
++++ b/TMessagesProj/src/main/java/me/vkryl/android/ViewUtils.java
+@@ -19,7 +19,7 @@ package me.vkryl.android;
+ 
+ import android.graphics.drawable.Drawable;
+ import android.os.Build;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.SoundEffectConstants;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/me/vkryl/android/animator/FactorAnimator.java b/TMessagesProj/src/main/java/me/vkryl/android/animator/FactorAnimator.java
+index 2fc7c106a3c36f151cc3a0da99fb4e11d430766f..b0c74f79d00b555e0c167d07f789d498ac585d26 100644
+--- a/TMessagesProj/src/main/java/me/vkryl/android/animator/FactorAnimator.java
++++ b/TMessagesProj/src/main/java/me/vkryl/android/animator/FactorAnimator.java
+@@ -214,7 +214,7 @@ public class FactorAnimator {
+ 
+     animator = AnimatorUtils.simpleValueAnimator();
+     animator.setDuration(duration);
+-    animator.setInterpolator(interpolator);
++    animator.setInterpolator(desu.inugram.helpers.theme.SpringMotion.shared(interpolator));
+     animator.addUpdateListener(animation -> {
+       if (isAnimating) {
+         float fraction = AnimatorUtils.getFraction(animation);
+diff --git a/TMessagesProj/src/main/java/me/vkryl/android/util/ClickHelper.java b/TMessagesProj/src/main/java/me/vkryl/android/util/ClickHelper.java
+index 7d199b40b9cfbf69fd45283d58059a56e371f762..3e8da85376a1d9e3965deae4e5832522563b6cfc 100644
+--- a/TMessagesProj/src/main/java/me/vkryl/android/util/ClickHelper.java
++++ b/TMessagesProj/src/main/java/me/vkryl/android/util/ClickHelper.java
+@@ -19,7 +19,7 @@
+ 
+ package me.vkryl.android.util;
+ 
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+diff --git a/TMessagesProj/src/main/java/org/telegram/DispatchQueuePriority.java b/TMessagesProj/src/main/java/org/telegram/DispatchQueuePriority.java
+index 29d67c7fc91d9469d98bef0cc1a4a8e4df98d751..19adaf757c9ff2e5c7353c3c5c811aa8ed201164 100644
+--- a/TMessagesProj/src/main/java/org/telegram/DispatchQueuePriority.java
++++ b/TMessagesProj/src/main/java/org/telegram/DispatchQueuePriority.java
+@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
+ 
+ public class DispatchQueuePriority {
+ 
+-    ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(1, 1, 60, TimeUnit.SECONDS, new PriorityBlockingQueue<>(10, new Comparator<Runnable>() {
++    ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS, new PriorityBlockingQueue<>(10, new Comparator<Runnable>() {
+ 
+         @Override
+         public int compare(Runnable o1, Runnable o2) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 3efcf9c3658dace4dd9f06cc98683d92bdaf8bf6..063338c5974c0ae58d940a824edffcd41ebd5e96 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -18,11 +18,6 @@ import androidx.annotation.Nullable;
+ import androidx.annotation.OptIn;
+ import androidx.media3.common.util.UnstableApi;
+ import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
+-import com.google.android.gms.tasks.Task;
+-import com.google.android.play.core.integrity.IntegrityManager;
+-import com.google.android.play.core.integrity.IntegrityManagerFactory;
+-import com.google.android.play.core.integrity.IntegrityTokenRequest;
+-import com.google.android.play.core.integrity.IntegrityTokenResponse;
+ 
+ import org.json.JSONArray;
+ import org.json.JSONObject;
+@@ -31,7 +26,6 @@ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.BaseController;
+ import org.telegram.messenger.BuildVars;
+-import org.telegram.messenger.CaptchaController;
+ import org.telegram.messenger.EmuDetector;
+ import org.telegram.messenger.FeedReports;
+ import org.telegram.messenger.FileLoadOperation;
+@@ -148,13 +142,45 @@ public class ConnectionsManager extends BaseController {
+         });
+     }
+ 
++    private final ConcurrentHashMap<Integer, Utilities.Callback<Boolean>> inu_replaceCallbacks = new ConcurrentHashMap<>();
++
++    public void inu_replaceNotSentRequest(int requestToken, TLObject object, Utilities.Callback<Boolean> onDone) {
++        Utilities.stageQueue.postRunnable(() -> {
++            NativeByteBuffer buffer;
++            try {
++                buffer = new NativeByteBuffer(object.getObjectSize());
++                object.serializeToStream(buffer);
++            } catch (Exception e) {
++                FileLog.e(e);
++                onDone.run(false);
++                return;
++            }
++            int callbackId = lastRequestToken.getAndIncrement();
++            inu_replaceCallbacks.put(callbackId, onDone);
++            native_inu_replaceNotSentRequest(currentAccount, requestToken, buffer.address, callbackId);
++        });
++    }
++
++    public static void inu_onRequestReplaced(int currentAccount, int callbackId, boolean replaced) {
++        Utilities.Callback<Boolean> onDone = getInstance(currentAccount).inu_replaceCallbacks.remove(callbackId);
++        if (onDone != null) {
++            onDone.run(replaced);
++        }
++    }
++
+     private static int lastClassGuid = 1;
+     
+     private static final ConnectionsManager[] Instance = new ConnectionsManager[UserConfig.MAX_ACCOUNT_COUNT];
++    private static final Object[] lockObjects = new Object[UserConfig.MAX_ACCOUNT_COUNT];
++    static {
++        for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
++            lockObjects[i] = new Object();
++        }
++    }
+     public static ConnectionsManager getInstance(int num) {
+         ConnectionsManager localInstance = Instance[num];
+         if (localInstance == null) {
+-            synchronized (ConnectionsManager.class) {
++            synchronized (lockObjects[num]) {
+                 localInstance = Instance[num];
+                 if (localInstance == null) {
+                     Instance[num] = localInstance = new ConnectionsManager(num);
+@@ -374,9 +400,17 @@ public class ConnectionsManager extends BaseController {
+     }
+ 
+     private void sendRequestInternal(TLMethod<?> object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
++        if (desu.inugram.helpers.translate.TranslationProviderHelper.maybeTranslate(currentAccount, requestToken, object, onComplete, onCompleteTimestamp)) {
++            return;
++        }
+         if (BuildVars.LOGS_ENABLED) {
+             FileLog.d("send request " + object + " with token = " + requestToken);
+         }
++        desu.inugram.helpers.feed.FeedRequestNormalizer.normalize(currentAccount, object);
++        if (desu.inugram.helpers.security.GhostHelper.processSendRequest(object, currentAccount, onComplete, onCompleteTimestamp)) {
++            return;
++        }
++        desu.inugram.helpers.proxy.CensorshipHelper.onSendRequest(object);
+         try {
+             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
+             object.serializeToStream(buffer);
+@@ -416,10 +450,7 @@ public class ConnectionsManager extends BaseController {
+                         }
+                     }
+                     if ((connectionType & ConnectionTypeDownload) != 0 && VideoPlayer.activePlayers.isEmpty()) {
+-                        long ping_time = native_getCurrentPingTime(currentAccount);
+-                        final long size = responseSize;
+-                        final long delta = Math.max(0, (System.currentTimeMillis() - finalStartRequestTime) - ping_time);
+-                        DefaultBandwidthMeter.getSingletonInstance(ApplicationLoader.applicationContext).onTransfer(size, delta);
++                        DefaultBandwidthMeter.getSingletonInstance(ApplicationLoader.applicationContext).onTransfer(responseSize);
+                     }
+                     if (BuildVars.DEBUG_PRIVATE_VERSION && !getUserConfig().isClientActivated() && error != null && error.code == 400 && Objects.equals(error.text, "CONNECTION_NOT_INITED")) {
+                         if (BuildVars.LOGS_ENABLED) {
+@@ -444,6 +475,7 @@ public class ConnectionsManager extends BaseController {
+                         SimBindController.getInstance(currentAccount).onLimitedError();
+                     }
+                     Utilities.stageQueue.postRunnable(() -> {
++                        desu.inugram.helpers.security.GhostHelper.onResponse(object, currentAccount, finalError, finalResponse);
+                         if (onComplete != null) {
+                             onComplete.run(finalResponse, finalError);
+                         } else if (onCompleteTimestamp != null) {
+@@ -578,6 +610,12 @@ public class ConnectionsManager extends BaseController {
+ 
+     public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
+         Utilities.stageQueue.postRunnable(() -> {
++            if (desu.inugram.helpers.translate.TranslationProviderHelper.cancelRequest(currentAccount, token)) {
++                if (onCancelled != null) {
++                    onCancelled.run();
++                }
++                return;
++            }
+             if (onCancelled != null) {
+                 listenCancel(token, () -> {
+                     Utilities.stageQueue.postRunnable(onCancelled);
+@@ -633,6 +671,11 @@ public class ConnectionsManager extends BaseController {
+     }
+ 
+     public void init(int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection) {
++        desu.inugram.helpers.spoof.DeviceIdentityProvider.begin(currentAccount, userId);
++        deviceModel = desu.inugram.helpers.spoof.DeviceIdentityProvider.deviceModel(deviceModel);
++        systemVersion = desu.inugram.helpers.spoof.DeviceIdentityProvider.systemVersion(systemVersion);
++        appVersion = desu.inugram.helpers.spoof.DeviceIdentityProvider.appVersion(appVersion);
++        timezoneOffset = desu.inugram.helpers.spoof.DeviceIdentityProvider.timezoneOffset(timezoneOffset);
+         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
+         final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
+         if (preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()) {
+@@ -645,6 +688,9 @@ public class ConnectionsManager extends BaseController {
+                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
+             }
+         }
++        if (desu.inugram.helpers.proxy.CensorshipHelper.isTunnelActive()) {
++            native_setProxySettings(currentAccount, desu.inugram.helpers.proxy.CensorshipHelper.tunnelHost(), desu.inugram.helpers.proxy.CensorshipHelper.tunnelPort(), "", "", desu.inugram.helpers.proxy.CensorshipHelper.tunnelSecret());
++        }
+         String installer = "";
+         try {
+             Context context = ApplicationLoader.applicationContext;
+@@ -675,7 +721,8 @@ public class ConnectionsManager extends BaseController {
+             packageId = "";
+         }
+ 
+-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
++        installer = desu.inugram.helpers.spoof.DeviceIdentityProvider.installer(installer);
++        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.getDevicePerformanceClass());
+         checkConnection();
+     }
+ 
+@@ -920,6 +967,10 @@ public class ConnectionsManager extends BaseController {
+     }
+ 
+     public static void setProxySettings(boolean enabled, ProxySettings settings) {
++        if (desu.inugram.helpers.proxy.CensorshipHelper.isTunnelActive()) {
++            enabled = true;
++            settings = desu.inugram.helpers.proxy.CensorshipHelper.tunnelSettings();
++        }
+         String address = "";
+         int port = 0;
+         String username = "";
+@@ -992,6 +1043,7 @@ public class ConnectionsManager extends BaseController {
+     public static native void native_applyDnsConfig(int currentAccount, long address, String phone, int date);
+     public static native long native_checkProxy(int currentAccount, String address, int port, String username, String password, String secret, RequestTimeDelegate requestTimeDelegate);
+     public static native void native_failNotRunningRequest(int currentAccount, int token);
++    public static native void native_inu_replaceNotSentRequest(int currentAccount, int token, long object, int callbackId);
+     public static native void native_receivedIntegrityCheckClassic(int currentAccount, int requestToken, String nonce, String token);
+     public static native void native_receivedCaptchaResult(int currentAccount, int requestToken, int generation, String token);
+     public static native boolean native_isGoodPrime(byte[] prime, int g);
+@@ -1017,7 +1069,7 @@ public class ConnectionsManager extends BaseController {
+         if (Build.VERSION.SDK_INT < 19) {
+             return USE_IPV4_ONLY;
+         }
+-        if (BuildVars.LOGS_ENABLED) {
++        if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) {
+             try {
+                 NetworkInterface networkInterface;
+                 Enumeration<NetworkInterface> networkInterfaces = NetworkInterface.getNetworkInterfaces();
+@@ -1332,6 +1384,11 @@ public class ConnectionsManager extends BaseController {
+         }
+     }
+ 
++    @Keep
++    public static void inu_onSendServerError(int currentAccount, int code, String message) {
++        desu.inugram.helpers.ServerErrorHelper.onSendServerError(currentAccount, code, message);
++    }
++
+     public static long lastPremiumFloodWaitShown = 0;
+     @Keep
+     public static void onPremiumFloodWait(final int currentAccount, final int requestToken, boolean isUpload) {
+@@ -1381,45 +1438,14 @@ public class ConnectionsManager extends BaseController {
+     @Keep
+     public static void onIntegrityCheckClassic(final int currentAccount, final int requestToken, final String project, final String nonce) {
+         AndroidUtilities.runOnUIThread(() -> {
+-            long start = System.currentTimeMillis();
+-            FileLog.d("account"+currentAccount+": server requests integrity classic check with project = "+project+" nonce = " + nonce);
+-            IntegrityManager integrityManager = IntegrityManagerFactory.create(ApplicationLoader.applicationContext);
+-            final long project_id;
+-            try {
+-                project_id = Long.parseLong(project);
+-            } catch (Exception e) {
+-                FileLog.d("account"+currentAccount+": integrity check failes to parse project id");
+-                native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_NOPROJECT");
+-                return;
+-            }
+-            Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(project_id).build());
+-            integrityTokenResponse
+-                .addOnSuccessListener(r -> {
+-                    final String token = r.token();
+-
+-                    if (token == null) {
+-                        FileLog.e("account"+currentAccount+": integrity check gave null token in " + (System.currentTimeMillis() - start) + "ms");
+-                        native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_NULL");
+-                        return;
+-                    }
+-
+-                    FileLog.d("account"+currentAccount+": integrity check successfully gave token: " + token + " in " + (System.currentTimeMillis() - start) + "ms");
+-                    try {
+-                        native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, token);
+-                    } catch (Exception e) {
+-                        FileLog.e("receivedIntegrityCheckClassic failed", e);
+-                    }
+-                })
+-                .addOnFailureListener(e -> {
+-                    FileLog.e("account"+currentAccount+": integrity check failed to give a token in " + (System.currentTimeMillis() - start) + "ms", e);
+-                    native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_" + LoginActivity.errorString(e));
+-                });
++            FileLog.d("account" + currentAccount + ": integrity classic check disabled");
++            native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_DISABLED");
+         });
+     }
+ 
+     @Keep
+     public static void onCaptchaCheck(final int currentAccount, final int requestToken, final int generation, final String action, final String key_id) {
+-        AndroidUtilities.runOnUIThread(() -> CaptchaController.request(currentAccount, requestToken, generation, action, key_id));
++        native_receivedCaptchaResult(currentAccount, requestToken, generation, "RECAPTCHA_FAILED_TOKEN_NULL");
+     }
+ 
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java b/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java
+index 628c2783409ccbd4b986a4ba0be4d8314a05f2eb..0d837dd482e5597e3e15c2b9515440c697b55c5a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/NativeByteBuffer.java
+@@ -16,6 +16,8 @@ public class NativeByteBuffer extends AbstractSerializedData {
+     private int len;
+     public boolean reused = true;
+ 
++    private static final int MAX_POOLED_WRAPPERS = 64;
++
+     private static final ThreadLocal<LinkedList<NativeByteBuffer>> addressWrappers = new ThreadLocal<LinkedList<NativeByteBuffer>>() {
+         @Override
+         protected LinkedList<NativeByteBuffer> initialValue() {
+@@ -649,7 +651,10 @@ public class NativeByteBuffer extends AbstractSerializedData {
+ 
+     public void reuse() {
+         if (address != 0) {
+-            addressWrappers.get().add(this);
++            LinkedList<NativeByteBuffer> queue = addressWrappers.get();
++            if (queue.size() < MAX_POOLED_WRAPPERS) {
++                queue.add(this);
++            }
+             reused = true;
+             native_reuse(address);
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/code/highlight/CodeHighlighting.java b/TMessagesProj/src/main/java/org/telegram/utils/code/highlight/CodeHighlighting.java
+index 63a6521c5ff8edc86cace074b14f0ce3a8f6ae87..7512825dd8dcd908daa621ec06ce2befc22405ef 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/code/highlight/CodeHighlighting.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/code/highlight/CodeHighlighting.java
+@@ -97,11 +97,17 @@ public class CodeHighlighting {
+ 
+     public static class ColorSpan extends CharacterStyle {
+         public int group;
++        public boolean inu_out;
+ 
+         public ColorSpan(int match) {
+             this.group = match;
+         }
+ 
++        public ColorSpan(int match, boolean inu_out) {
++            this.group = match;
++            this.inu_out = inu_out;
++        }
++
+         public int getColorKey() {
+             switch (PrismaTokenStyles.legacyGroup(this.group)) {
+                 case MATCH_KEYWORD:
+@@ -126,7 +132,7 @@ public class CodeHighlighting {
+         @Override
+         public void updateDrawState(TextPaint tp) {
+             int key = getColorKey();
+-            if (key >= 0) tp.setColor(Theme.getColor(key));
++            if (key >= 0) tp.setColor(Theme.getColor(inu_out ? desu.inugram.helpers.theme.MonetHelper.getOutCodeColorKey(key) : key));
+         }
+     }
+ 
+@@ -228,7 +234,7 @@ public class CodeHighlighting {
+         }
+     }
+ 
+-    private static final class SyntaxFontSpan extends MetricAffectingSpan {
++    public static final class SyntaxFontSpan extends MetricAffectingSpan {
+         private static final Typeface[] FONTS = {
+             Typeface.MONOSPACE,
+             Typeface.create(Typeface.MONOSPACE, Typeface.BOLD),
+@@ -238,7 +244,7 @@ public class CodeHighlighting {
+         private final int style;
+         private final int flags;
+ 
+-        SyntaxFontSpan(int flags) {
++        public SyntaxFontSpan(int flags) {
+             this.flags = flags;
+             style =
+                     ((flags & PrismaTokenStyles.BOLD) != 0 ? 1 : 0)
+@@ -256,7 +262,7 @@ public class CodeHighlighting {
+         }
+     }
+ 
+-    private static final PrismaHighlightingService SERVICE =
++    public static final PrismaHighlightingService SERVICE =
+             new PrismaHighlightingService(
+                     () -> {
+                         byte[] grammars;
+@@ -296,22 +302,24 @@ public class CodeHighlighting {
+     private static final class CacheKey {
+         final String language;
+         final String code;
++        final boolean inu_out;
+ 
+-        CacheKey(String language, String code) {
++        CacheKey(String language, String code, boolean inu_out) {
+             this.language = language;
+             this.code = code;
++            this.inu_out = inu_out;
+         }
+ 
+         @Override
+         public int hashCode() {
+-            return 31 * language.hashCode() + code.hashCode();
++            return 31 * (31 * language.hashCode() + code.hashCode()) + (inu_out ? 1 : 0);
+         }
+ 
+         @Override
+         public boolean equals(Object object) {
+             if (!(object instanceof CacheKey)) return false;
+             CacheKey other = (CacheKey) object;
+-            return language.equals(other.language) && code.equals(other.code);
++            return language.equals(other.language) && code.equals(other.code) && inu_out == other.inu_out;
+         }
+     }
+ 
+@@ -322,10 +330,14 @@ public class CodeHighlighting {
+     private static final int RENDERED_CHARACTER_LIMIT = 64 * 1024;
+ 
+     public static SpannableString getHighlighted(CharSequence text, String language) {
++        return getHighlighted(text, language, false);
++    }
++
++    public static SpannableString getHighlighted(CharSequence text, String language, boolean inu_out) {
+         CharSequence source = text == null ? "" : text;
+         String normalized = PrismaHighlightingService.normalizeLanguage(language);
+         if (normalized.isEmpty() || source.length() == 0) return new SpannableString(source);
+-        CacheKey key = new CacheKey(normalized, source.toString());
++        CacheKey key = new CacheKey(normalized, source.toString(), inu_out);
+         LockedSpannableString result;
+         boolean cacheable =
+                 !(source instanceof Spanned) && key.code.length() <= RENDERED_CHARACTER_LIMIT;
+@@ -346,7 +358,7 @@ public class CodeHighlighting {
+                 }
+             }
+         }
+-        highlight(result, 0, result.length(), normalized, 0, null, true);
++        highlight(result, 0, result.length(), normalized, 0, null, true, inu_out);
+         return result;
+     }
+ 
+@@ -368,7 +380,7 @@ public class CodeHighlighting {
+                 answer ->
+                         AndroidUtilities.runOnUIThread(
+                                 () -> {
+-                                    apply(result, 0, result.length(), answer.tokens);
++                                    apply(result, 0, result.length(), answer.tokens, false);
+                                     whenDone.run(result);
+                                 }));
+     }
+@@ -388,7 +400,7 @@ public class CodeHighlighting {
+                 answer ->
+                         AndroidUtilities.runOnUIThread(
+                                 () -> {
+-                                    apply(text, 0, text.length(), answer.tokens);
++                                    apply(text, 0, text.length(), answer.tokens, false);
+                                     if (whenDone != null) whenDone.run();
+                                 }));
+     }
+@@ -446,6 +458,18 @@ public class CodeHighlighting {
+             int type,
+             TextStyleSpan.TextStyleRun style,
+             boolean smallerSize) {
++        highlight(text, start, end, language, type, style, smallerSize, false);
++    }
++
++    public static void highlight(
++            Spannable text,
++            int start,
++            int end,
++            String language,
++            int type,
++            TextStyleSpan.TextStyleRun style,
++            boolean smallerSize,
++            boolean inu_out) {
+         if (text == null) return;
+         if (start < 0 || end < start || end > text.length()) throw new IndexOutOfBoundsException();
+         Pending pending = new Pending(text.subSequence(start, end).toString());
+@@ -469,7 +493,7 @@ public class CodeHighlighting {
+                                 // Prepare it off-main.
+                                 if (current instanceof LockedSpannableString
+                                         && !((LockedSpannableString) current).ready) {
+-                                    apply(current, start, end, answer.tokens);
++                                    apply(current, start, end, answer.tokens, inu_out);
+                                     applied = true;
+                                 }
+                             }
+@@ -483,7 +507,7 @@ public class CodeHighlighting {
+                                             boolean matches =
+                                                     sameSource(current, start, end, pending.source);
+                                             if (matches && !prepared)
+-                                                apply(current, start, end, answer.tokens);
++                                                apply(current, start, end, answer.tokens, inu_out);
+                                             target.ranges.remove(range);
+                                             if (target.ranges.isEmpty()) {
+                                                 TARGETS.remove(target);
+@@ -520,7 +544,7 @@ public class CodeHighlighting {
+     }
+ 
+     private static void apply(
+-            Spannable text, int start, int end, PrismaHighlighter.Tokenization tokens) {
++            Spannable text, int start, int end, PrismaHighlighter.Tokenization tokens, boolean inu_out) {
+         if (start == end) return;
+         for (ColorSpan span : ownedSpans(text, start, end, ColorSpan.class)) {
+             preserveOutside(text, start, end, span);
+@@ -539,7 +563,7 @@ public class CodeHighlighting {
+             if (from < start || to > end || from >= to) continue;
+             int group = flags & PrismaTokenStyles.COLOR_MASK;
+             if (group != 0)
+-                text.setSpan(new ColorSpan(group), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++                text.setSpan(new ColorSpan(group, inu_out), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+             if ((flags & (PrismaTokenStyles.BOLD | PrismaTokenStyles.ITALIC)) != 0) {
+                 text.setSpan(new SyntaxFontSpan(flags), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+             }
+@@ -572,7 +596,7 @@ public class CodeHighlighting {
+     }
+ 
+     private static Object copySyntaxSpan(Object span) {
+-        if (span instanceof ColorSpan) return new ColorSpan(((ColorSpan) span).group);
++        if (span instanceof ColorSpan) return new ColorSpan(((ColorSpan) span).group, ((ColorSpan) span).inu_out);
+         return new SyntaxFontSpan(((SyntaxFontSpan) span).flags);
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/file/pkpass/PkPassParser.java b/TMessagesProj/src/main/java/org/telegram/utils/file/pkpass/PkPassParser.java
+index 4119d710b28dfc139ca291a6796c75916700ff58..50d0a029c651addc56a2e608371809d61737bf33 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/file/pkpass/PkPassParser.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/file/pkpass/PkPassParser.java
+@@ -121,6 +121,7 @@ public class PkPassParser {
+ 
+     private void readArchive(InputStream raw) throws IOException, PkPassException {
+         ZipInputStream zip = new ZipInputStream(raw);
++        try {
+         HashSet<String> names = new HashSet<>();
+         byte[] buffer = new byte[16 * 1024];
+         long inflated = 0;
+@@ -174,6 +175,9 @@ public class PkPassParser {
+                 files.put(name, out.toByteArray());
+             }
+         }
++        } finally {
++            zip.close();
++        }
+     }
+ 
+     private boolean checkManifest() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+index 2bb1b80ad5dc7d5744c969cb39c41006d0e10d74..c5b5e196a17211d3c6aa4a8498c1074de12388ec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/BaseFragmentSimpleGlass.java
+@@ -271,15 +271,18 @@ public class BaseFragmentSimpleGlass {
+         contentView.addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+         if (header instanceof SimpleActionBar) {
+             final SimpleActionBar simpleActionBar = (SimpleActionBar) header;
+-            simpleActionBar.setExtraHeight(dp(6));
++            simpleActionBar.inu_setClassic(desu.inugram.helpers.theme.NonIslandHelper.headers());
++            simpleActionBar.setExtraHeight(desu.inugram.helpers.theme.NonIslandHelper.headers() ? 0 : dp(6));
+             simpleActionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+             simpleActionBar.setMenuGlass(menuFactory, menuGlassSource);
+         } else if (header instanceof ActionBar) {
+             final ActionBar actionBar = (ActionBar) header;
+             actionBar.setAddToContainer(false);
+-            actionBar.setCenterTitleAndGlass(true);
++            if (desu.inugram.helpers.theme.NonIslandHelper.headers()) {
++                return;
++            }
+             actionBar.setExtraHeight(dp(6));
+-            actionBar.doNotDrawCenterGlass = true;
++            actionBar.setDrawGlassTitle(false);
+             actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
+index c454c2984b3fe9b04474bae8d4f2b58f83b94f39..3a24199c1bd966641d1403729fa6d5a593b79dbf 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
+@@ -345,9 +345,13 @@ public class GlassCaptureSourceCanvas {
+         public final Rect normalizedPosition = new Rect();
+ 
+         public final RectF normalizedPositionGlassWithOffset = new RectF();
+-        /** Within the root: nothing is captured past it, and the heavy blur would pull that transparency in. */
+         public final RectF normalizedPositionFrostedGlassWithOffset = new RectF();
+ 
++        private final RenderNode inu_contentNode;
++        private final RectF inu_contentRect = new RectF();
++        private final float[] inu_bandsX = new float[4];
++        private final float[] inu_bandsY = new float[4];
++
+         public final RenderNode renderNode;
+         public final RenderNode renderNodeGlass;
+         public final RenderNode renderNodeGlassFrosted;
+@@ -370,6 +374,7 @@ public class GlassCaptureSourceCanvas {
+ 
+         public Position(int index) {
+             renderNode = new RenderNode("cap-" + index);
++            inu_contentNode = new RenderNode("content-" + index);
+             renderNode.setUseCompositingLayer(true, null);
+             renderNodeGlass = new RenderNode("glass-" + index);
+             renderNodeGlass.setRenderEffect(RenderNodeEffects.getSaturationX3RenderEffect());
+@@ -420,24 +425,27 @@ public class GlassCaptureSourceCanvas {
+                 int frostedGlassDownsample,
+                 int normalizationDownsample
+         ) {
++            final float blurScale = Math.max(10, Math.min(200, desu.inugram.InuConfig.LIQUID_GLASS_BLUR.getValue())) / 100f;
+             if (this.glassDownsample != glassDownsample) {
+                 this.glassDownsample = glassDownsample;
+-                glassRadius = blurRadiusForDownsample(dpf2(7), glassDownsample);
+-                renderNode.setRenderEffect(RenderEffect.createBlurEffect(
+-                        glassRadius, glassRadius, Shader.TileMode.CLAMP));
++                glassRadius = blurRadiusForDownsample(dpf2(7) * blurScale, glassDownsample);
++                renderNode.setRenderEffect(inu_blurEffect(glassRadius));
+             }
+             if (this.frostedGlassDownsample != frostedGlassDownsample) {
+                 this.frostedGlassDownsample = frostedGlassDownsample;
+                 frostedGlassRadius = blurRadiusForDownsample(
+-                        dpf2(36), frostedGlassDownsample);
+-                renderNodeGlassFrosted.setRenderEffect(RenderEffect.createBlurEffect(
+-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
+-                renderNodeFrostedFiltered.setRenderEffect(RenderEffect.createBlurEffect(
+-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
++                        dpf2(36) * blurScale, frostedGlassDownsample);
++                final RenderEffect effect = inu_blurEffect(frostedGlassRadius);
++                renderNodeGlassFrosted.setRenderEffect(effect);
++                renderNodeFrostedFiltered.setRenderEffect(effect);
+             }
+             this.normalizationDownsample = normalizationDownsample;
+         }
+ 
++        private static RenderEffect inu_blurEffect(float radius) {
++            return radius > 0f ? RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) : null;
++        }
++
+         public void setFilteredColorFilter(@Nullable ColorFilter colorFilter) {
+             if (filteredColorFilter != colorFilter) {
+                 filteredColorFilter = colorFilter;
+@@ -477,7 +485,6 @@ public class GlassCaptureSourceCanvas {
+             normalizedPositionFrostedGlassWithOffset.set(normalizedPosition);
+             normalizedPositionFrostedGlassWithOffset.offset(
+                     frostedGlassOffsetX, frostedGlassOffsetY);
+-            clipToRoot(normalizedPositionFrostedGlassWithOffset, frostedGlassDownsample, rootWidth, rootHeight);
+ 
+             glassWidth = normalizedPosition.width() / glassDownsample;
+             glassHeight = normalizedPosition.height() / glassDownsample;
+@@ -492,7 +499,7 @@ public class GlassCaptureSourceCanvas {
+             recordingCanvas.translate(
+                     -normalizedPositionGlassWithOffset.left,
+                     -normalizedPositionGlassWithOffset.top);
+-            capture.capture(recordingCanvas, normalizedPositionGlassWithOffset);
++            inu_captureMirroredToRoot(capture, recordingCanvas, rootWidth, rootHeight);
+             recordingCanvas.restore();
+             renderNode.endRecording();
+ 
+@@ -543,21 +550,39 @@ public class GlassCaptureSourceCanvas {
+             }
+         }
+ 
+-        /** Shrinks the rect into the root by whole downsampled pixels, so it stays on the downsample grid. */
+-        private static void clipToRoot(RectF rect, int downsample, int rootWidth, int rootHeight) {
+-            if (rect.left < 0) {
+-                rect.left += (float) Math.ceil(-rect.left / downsample) * downsample;
+-            }
+-            if (rect.top < 0) {
+-                rect.top += (float) Math.ceil(-rect.top / downsample) * downsample;
++        // nothing is captured past the root: it is mirrored over the padding instead, so the heavy blur does not pull
++        // transparency in and the frosted rect may cover the root on any downsample grid
++        private void inu_captureMirroredToRoot(IBlur3Capture capture, Canvas canvas, int rootWidth, int rootHeight) {
++            final RectF r = normalizedPositionGlassWithOffset;
++            inu_setBands(inu_bandsX, r.left, r.right, rootWidth);
++            inu_setBands(inu_bandsY, r.top, r.bottom, rootHeight);
++            if (inu_bandsX[1] >= inu_bandsX[2] || inu_bandsY[1] >= inu_bandsY[2]) {
++                return;
+             }
+-            if (rootWidth > 0 && rect.right > rootWidth) {
+-                rect.right -= (float) Math.ceil((rect.right - rootWidth) / downsample) * downsample;
+-            }
+-            if (rootHeight > 0 && rect.bottom > rootHeight) {
+-                rect.bottom -= (float) Math.ceil((rect.bottom - rootHeight) / downsample) * downsample;
++            inu_contentRect.set(inu_bandsX[1], inu_bandsY[1], inu_bandsX[2], inu_bandsY[2]);
++            inu_contentNode.setPosition(0, 0, rootWidth, rootHeight);
++            capture.capture(inu_contentNode.beginRecording(), inu_contentRect);
++            inu_contentNode.endRecording();
++            for (int y = 0; y < 3; y++) {
++                if (inu_bandsY[y] >= inu_bandsY[y + 1]) continue;
++                for (int x = 0; x < 3; x++) {
++                    if (inu_bandsX[x] >= inu_bandsX[x + 1]) continue;
++                    canvas.save();
++                    canvas.clipRect(inu_bandsX[x], inu_bandsY[y], inu_bandsX[x + 1], inu_bandsY[y + 1]);
++                    canvas.translate(x == 1 ? 0 : 2 * inu_bandsX[x == 0 ? 1 : 2], y == 1 ? 0 : 2 * inu_bandsY[y == 0 ? 1 : 2]);
++                    canvas.scale(x == 1 ? 1 : -1, y == 1 ? 1 : -1);
++                    canvas.drawRenderNode(inu_contentNode);
++                    canvas.restore();
++                }
+             }
+         }
++
++        private static void inu_setBands(float[] bands, float start, float end, int size) {
++            bands[0] = start;
++            bands[1] = Math.max(start, 0);
++            bands[2] = Math.min(end, size);
++            bands[3] = end;
++        }
+     }
+ 
+     private static int blurPadding(float effectRadius, int downsample) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceRenderNode.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceRenderNode.java
+index 371936c784234bc28efe5ccdcc8c1e3bc1e604ef..3d9014d322fb06d3fa0309d354049ef5ba922be2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceRenderNode.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/source/GlassSourceRenderNode.java
+@@ -17,6 +17,7 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+ import org.telegram.ui.Components.blur3.RenderNodeWithHash;
+ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+ import org.telegram.utils.glass.GlassCaptureSourceCanvas;
++import org.telegram.utils.glass.GlassEngine;
+ import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
+ 
+ import me.vkryl.core.reference.ReferenceList;
+@@ -139,6 +140,11 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
+             throw new IllegalStateException();
+         }
+ 
++        if (inu_isBlurDisabled()) {
++            (underSource != null ? underSource : fallbackSource).draw(canvas, left, top, right, bottom);
++            return;
++        }
++
+         if (underSource != null) {
+             underSource.draw(canvas, left, top, right, bottom);
+         }
+@@ -173,6 +179,9 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
+ 
+     @Override
+     public int getDownsample() {
++        if (inu_isBlurDisabled()) {
++            return 1;
++        }
+         final GlassFadeBlurredDrawable.GlassFadeDownsampledSource capture = getDownsampledCapture();
+         if (capture != null) {
+             return capture.getDownsample();
+@@ -217,6 +226,10 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
+         }
+     }
+ 
++    private boolean inu_isBlurDisabled() {
++        return (underSource != null || fallbackSource != null) && !GlassEngine.getCurrentGlassSettings().isBlurEnabled;
++    }
++
+     public GlassSource getFallbackSource() {
+         return fallbackSource;
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/pip/PipTextureView.java b/TMessagesProj/src/main/java/org/telegram/utils/pip/PipTextureView.java
+index 202f3dbe6ab9b4bacd9ca17067b861708de6d0db..20ffdf6fe33cc31b50b0f3055b3e1400c48faaa7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/pip/PipTextureView.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/pip/PipTextureView.java
+@@ -67,6 +67,12 @@ public class PipTextureView extends TextureView implements TextureView.SurfaceTe
+         externalListener = listener;
+     }
+ 
++    // ExoPlayer only clears its listener if the getter returns it
++    @Override
++    public @Nullable SurfaceTextureListener getSurfaceTextureListener() {
++        return externalListener;
++    }
++
+     @Override
+     public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
+         // created by this view: keep it from now on
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java
+index 8a53e6b15b020db12bf45a36cc14cc2e49bf687a..2a8715c7660805e1433638396ec0f03f728cbad8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/audio/AudioCapture.java
+@@ -67,6 +67,7 @@ final class AudioCapture {
+ 
+     // Capture thread.
+     private AudioRecord audioRecord;
++    private desu.inugram.helpers.media.VoiceEnhanceSession voiceEnhance;
+     private long capturedSamples;
+     private long lastProgressMs;
+ 
+@@ -153,6 +154,7 @@ final class AudioCapture {
+             if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                 throw new IllegalStateException("Unable to start AudioRecord");
+             }
++            voiceEnhance = desu.inugram.helpers.media.VoiceEnhanceHelper.attach(audioRecord.getAudioSessionId(), noiseSuppression != AudioRecordingSession.NoiseSuppression.RNNOISE);
+             diagnostics.log("AudioRecord started: minBufferBytes=" + minimumBufferSize
+                     + ", bufferBytes=" + audioRecordBufferSize
+                     + ", sessionId=" + audioRecord.getAudioSessionId());
+@@ -210,6 +212,10 @@ final class AudioCapture {
+         if (failure != null) {
+             diagnostics.error("capture failed", failure);
+         }
++        if (voiceEnhance != null) {
++            voiceEnhance.release();
++            voiceEnhance = null;
++        }
+         if (audioRecord != null) {
+             try {
+                 if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCameraController.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCameraController.java
+index c9fdbdbff7e48614a7e63b5859ab4d7b78c3c03e..ed77579d06f3a0b2016ed68fa702159951a60d59 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCameraController.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCameraController.java
+@@ -144,7 +144,8 @@ final class RoundVideoCameraController {
+     private static final int MAXIMUM_SOURCE_SHORT_SIDE = 1088;
+     private static final int MAXIMUM_SOURCE_LONG_SIDE = 1920;
+     private static final int MAXIMUM_CROP_OVERSIZE_PERCENT = 15;
+-    private static final float MAXIMUM_UI_ZOOM_RATIO = 4f;
++    private static final float MAXIMUM_UI_ZOOM_RATIO = 20f;
++    private static final float MINIMUM_UI_ZOOM_RATIO = 0.5f;
+     private static final long FRAME_METRICS_PERIOD_NS = 5_000_000_000L;
+     private static final long FRAME_GAP_WARNING_NS = 50_000_000L;
+     private static final long FRAME_GAP_SEVERE_NS = 100_000_000L;
+@@ -194,6 +195,9 @@ final class RoundVideoCameraController {
+     private long timelineOffsetUs;
+     private volatile float zoomProgress;
+     private float maximumZoomRatio = 1f;
++    // entiny: zoom-ratio API для слайдера зуму; нижче 1 — ультраширик через CONTROL_ZOOM_RATIO_RANGE
++    private volatile float minimumZoomRatio = 1f;
++    private volatile float requestedZoomRatio = Float.NaN;
+     private boolean torchEnabled;
+     private boolean standbyTorchEnabled;
+     private boolean torchVerificationPending;
+@@ -507,6 +511,7 @@ final class RoundVideoCameraController {
+ 
+     boolean setZoom(float progress) {
+         zoomProgress = clamp(progress, 0f, 1f);
++        requestedZoomRatio = Float.NaN;
+         Handler handler = cameraHandler;
+         if (!active || handler == null) return false;
+         handler.removeCallbacks(applyZoomRunnable);
+@@ -514,6 +519,24 @@ final class RoundVideoCameraController {
+         return true;
+     }
+ 
++    boolean setZoomRatio(float ratio) {
++        requestedZoomRatio = clamp(ratio, minimumZoomRatio, maximumZoomRatio);
++        Handler handler = cameraHandler;
++        if (!active || handler == null) return false;
++        handler.removeCallbacks(applyZoomRunnable);
++        handler.post(applyZoomRunnable);
++        return true;
++    }
++
++    float getZoomRatio() {
++        if (!Float.isNaN(requestedZoomRatio)) return requestedZoomRatio;
++        return 1f + zoomProgress * (maximumZoomRatio - 1f);
++    }
++
++    float getMinimumZoomRatio() {
++        return minimumZoomRatio;
++    }
++
+     boolean setTorchEnabled(boolean enabled) {
+         Handler handler = cameraHandler;
+         if (!active || handler == null) return false;
+@@ -758,7 +781,7 @@ final class RoundVideoCameraController {
+      * concurrently, so the first zoom ends dual-active and is applied once the standby closed.
+      */
+     private void applyZoomRequest() {
+-        if (dualActiveMode && zoomProgress > 0f) {
++        if (dualActiveMode && (zoomProgress > 0f || getZoomRatio() != 1f)) {
+             if (!active || switchingCamera || captureSession == null
+                     || !activeDualSessionConfigured) {
+                 return;
+@@ -989,6 +1012,7 @@ final class RoundVideoCameraController {
+         glProcessor.setKeyframeListener(AndroidUtilities.dp(56),
+                 (presentationTimeUs, bitmap) -> callback.onKeyframe(keyframeOffsetUs + presentationTimeUs, bitmap));
+         glProcessor.setPreviewReveal(timelineOffsetUs == 0);
++        glProcessor.setMirrorOutput(desu.inugram.helpers.chat.RoundRecorderHelper.shouldMirrorFront(selectedFacing == RoundVideoSession.CameraFacing.FRONT));
+         recordingSurface = glProcessor.start();
+         if (dualActiveMode) {
+             CameraSelection secondarySelection = selectionForFacing(
+@@ -1045,6 +1069,7 @@ final class RoundVideoCameraController {
+         standbyTorchEnabled = false;
+         torchVerificationPending = false;
+         zoomProgress = 0f;
++        requestedZoomRatio = Float.NaN;
+         callback.onCameraSwitchStarted(facing);
+         cameraSwitchStartedNs = SystemClock.elapsedRealtimeNanos();
+         diagnostics.log("camera device switch started: from=" + activeFacing + ", to=" + facing);
+@@ -1131,6 +1156,7 @@ final class RoundVideoCameraController {
+         activeInputSecondary = !activeInputSecondary;
+         long switchStartedNs = cameraSwitchStartedNs;
+         RoundVideoSession.CameraFacing switchedFacing = facing;
++        glProcessor.setMirrorOutput(desu.inugram.helpers.chat.RoundRecorderHelper.shouldMirrorFront(activeFacing == RoundVideoSession.CameraFacing.FRONT));
+         glProcessor.setSecondaryInputActive(activeInputSecondary, () -> previewView.post(() -> {
+             if (!active || activeFacing != switchedFacing) return;
+             diagnostics.log("camera switch first preview frame: path=DUAL_ACTIVE"
+@@ -1668,7 +1694,10 @@ final class RoundVideoCameraController {
+                     try {
+                         activeFacing = selectedFacing;
+                         repeatingBuilder = createRepeatingRequestBuilder(true);
+-                        if (glProcessor != null) glProcessor.onCameraSessionConfigured();
++                        if (glProcessor != null) {
++                            glProcessor.onCameraSessionConfigured();
++                            glProcessor.setMirrorOutput(desu.inugram.helpers.chat.RoundRecorderHelper.shouldMirrorFront(activeFacing == RoundVideoSession.CameraFacing.FRONT));
++                        }
+                         boolean pendingDualSwitch = dualActiveMode
+                                 && pendingWarmSwitchFacing != null;
+                         boolean wasSwitch = notifySwitchCompletion && !pendingDualSwitch;
+@@ -2124,7 +2153,7 @@ final class RoundVideoCameraController {
+ 
+     private void applyZoom(@NonNull CaptureRequest.Builder builder) {
+         // Zoom is applied only after dual-active ended, see applyZoomRequest().
+-        float ratio = dualActiveMode ? 1f : 1f + zoomProgress * (maximumZoomRatio - 1f);
++        float ratio = dualActiveMode ? 1f : getZoomRatio();
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+             Range<Float> range = characteristics == null
+                     ? null
+@@ -2276,6 +2305,7 @@ final class RoundVideoCameraController {
+         sourceCropSize = pair.cropSize;
+         activeCameraResolution = pair.cameraResolution;
+         maximumZoomRatio = readMaximumZoomRatio(selectedCharacteristics);
++        minimumZoomRatio = readMinimumZoomRatio(selectedCharacteristics);
+         long recordingMinFrameDurationNs = getMinimumFrameDurationNs(
+                 selectedCharacteristics,
+                 recordingSize
+@@ -2341,11 +2371,13 @@ final class RoundVideoCameraController {
+         activeFpsRange = selection.fpsRange;
+         regularFallbackPair = selection.regularFallbackPair;
+         maximumZoomRatio = selection.maximumZoomRatio;
++        minimumZoomRatio = readMinimumZoomRatio(selection.characteristics);
+         frameRateFallbackAttempted = false;
+         resetCaptureFpsMeasurement();
+     }
+ 
+     private void prepareDualActiveSupport() {
++        if (!desu.inugram.InuConfig.ROUND_RECORDER_DUAL_CAMERA.getValue()) dualDisabled = true;
+         if (dualDisabled) {
+             return;
+         }
+@@ -2494,6 +2526,14 @@ final class RoundVideoCameraController {
+         return clamp(maximum, 1f, MAXIMUM_UI_ZOOM_RATIO);
+     }
+ 
++    private float readMinimumZoomRatio(@NonNull CameraCharacteristics cameraCharacteristics) {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++            Range<Float> range = cameraCharacteristics.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
++            if (range != null) return clamp(range.getLower(), MINIMUM_UI_ZOOM_RATIO, 1f);
++        }
++        return 1f;
++    }
++
+     private boolean isTorchAvailable() {
+         return activeFacing == RoundVideoSession.CameraFacing.BACK
+                 && characteristics != null
+@@ -3121,6 +3161,14 @@ final class RoundVideoCameraController {
+         if (cameraResolution == RoundVideoSession.CameraResolution.LOW) {
+             return outputResolution.getSize();
+         }
++        if (outputResolution == RoundVideoSession.OutputResolution.P720) return 720;
++        if (outputResolution == RoundVideoSession.OutputResolution.P512) {
++            // entiny: кроп 1024 = 2× суперсемплинг 512p из 1080p-съёмки (лимит короткой стороны 1088 позволяет); 720 для среднего тира цепляется за 1280x720
++            return cameraResolution == RoundVideoSession.CameraResolution.HIGH ? 1024 : 720;
++        }
++        if (outputResolution == RoundVideoSession.OutputResolution.inu_P640) {
++            return cameraResolution == RoundVideoSession.CameraResolution.HIGH ? 1080 : 960;
++        }
+         if (outputResolution == RoundVideoSession.OutputResolution.P480) {
+             return cameraResolution == RoundVideoSession.CameraResolution.HIGH ? 960 : 720;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCodecRecorder.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCodecRecorder.java
+index 6e60c07a0d278547609c04eab9c6f025f90825d3..ba5173b32da3ba9c0d1ce03d6b62cf2e08b4498b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCodecRecorder.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoCodecRecorder.java
+@@ -354,6 +354,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
+         MediaCodecInfo.VideoCapabilities capabilities = videoCodec.getCodecInfo()
+                 .getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                 .getVideoCapabilities();
++        desu.inugram.helpers.chat.RoundBitrateBudget.begin(videoBitrate, capabilities.getBitrateRange());
+         if (!capabilities.isSizeSupported(outputWidth, outputHeight)
+                 || !capabilities.areSizeAndRateSupported(
+                 outputWidth,
+@@ -375,7 +376,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
+         int audioBufferSize = Math.max(minBufferSize * 4, 16_384);
+         MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, AUDIO_SAMPLE_RATE, 1);
+         format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+-        format.setInteger(MediaFormat.KEY_BIT_RATE, AUDIO_BIT_RATE);
++        format.setInteger(MediaFormat.KEY_BIT_RATE, desu.inugram.helpers.chat.RoundRecorderHelper.audioBitrate(AUDIO_BIT_RATE));
+         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, audioBufferSize);
+         audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+         diagnostics.log("audio encoder configure: codec=" + audioCodec.getName()
+@@ -383,7 +384,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
+                 + ", minBufferSize=" + minBufferSize
+                 + ", audioBufferSize=" + audioBufferSize);
+         audioCodec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+-        audioRecord = new AudioRecord(MediaRecorder.AudioSource.CAMCORDER, AUDIO_SAMPLE_RATE,
++        audioRecord = new AudioRecord(desu.inugram.helpers.chat.RoundRecorderHelper.audioSource(MediaRecorder.AudioSource.CAMCORDER), AUDIO_SAMPLE_RATE,
+                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, audioBufferSize);
+         if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("Unable to initialize AudioRecord");
+     }
+@@ -401,6 +402,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
+                         if (info.presentationTimeUs < stopPresentationTimeUs) {
+                             videoBuffers++;
+                             videoBytes += info.size;
++                            desu.inugram.helpers.chat.RoundBitrateBudget.onSample(videoCodec, info.presentationTimeUs, videoBytes + audioBytes);
+                             recordSampleStats(true, info);
+                             recordCodecLatency(info.presentationTimeUs);
+                             writeSample(true, videoCodec.getOutputBuffer(index), info);
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoGlProcessor.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoGlProcessor.java
+index fcdf7c234c8c27ce802aa939486ab832ce7251be..eafb83703156e301566758e715b67b022133983e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoGlProcessor.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoGlProcessor.java
+@@ -212,6 +212,7 @@ final class RoundVideoGlProcessor {
+     /** Display rotation applied to the camera quad; see RoundVideoOverlayRenderer. */
+     private volatile int displayRotation;
+     private volatile boolean recordingStarted;
++    private volatile boolean mirrorOutput;
+     private volatile Runnable firstFrameListener;
+     private Runnable dualSwitchFrameListener;
+     private boolean firstFrameReported;
+@@ -635,6 +636,10 @@ final class RoundVideoGlProcessor {
+     }
+ 
+     @NonNull
++    public void setMirrorOutput(boolean mirror) {
++        mirrorOutput = mirror;
++    }
++
+     public Surface getSecondaryCameraSurface() {
+         if (!dualInputEnabled || secondaryCameraSurface == null) {
+             throw new IllegalStateException("Secondary GL camera surface is unavailable");
+@@ -999,6 +1004,7 @@ final class RoundVideoGlProcessor {
+             turnClockStartNs = turnNewSinceNs = turnFileFrameNs = turnScreenFrameNs = 0L;
+             switchFromFacing = from;
+             switchToFacing = to;
++            mirrorOutput = desu.inugram.helpers.chat.RoundRecorderHelper.shouldMirrorFront(to == RoundVideoSession.CameraFacing.FRONT);
+             configureSwitchTiming(RoundVideoSwitchTimingStore.getAverageMs(from, to));
+             diagnostics.log("synthetic camera switch started: from=" + from
+                     + ", to=" + to
+@@ -1326,6 +1332,7 @@ final class RoundVideoGlProcessor {
+             int cameraTexture = secondary ? secondaryTextureId : textureId;
+             surfaceTexture.updateTexImage();
+             surfaceTexture.getTransformMatrix(matrix);
++            overlayRenderer.setMirrorOutput(mirrorOutput);
+             long timestamp = surfaceTexture.getTimestamp();
+             inputFrames++;
+             long inputCount;
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
+index 27eb2f15f3c24c3796a114bf798f68b1d468f4d1..ab648f04d7dbd96c2a156e4fda25f543478b75e0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoOverlayRenderer.java
+@@ -64,6 +64,7 @@ final class RoundVideoOverlayRenderer {
+ 
+     private static WatermarkAtlas cachedWatermark360;
+     private static WatermarkAtlas cachedWatermark480;
++    private static WatermarkAtlas inu_cachedWatermark640;
+ 
+     private static final String TEXTURE_VERTEX_SHADER =
+             "attribute vec4 aPosition;\n" +
+@@ -280,6 +281,8 @@ final class RoundVideoOverlayRenderer {
+     private final Program watermarkProgram;
+     private final FloatBuffer vertexBuffer;
+     private final FloatBuffer textureBuffer;
++    private final FloatBuffer mirroredVertexBuffer;
++    private boolean mirrorOutput;
+     private FloatBuffer cameraTextureBuffer;
+     private FloatBuffer rotatedCameraTextureBuffer;
+     /**
+@@ -341,6 +344,9 @@ final class RoundVideoOverlayRenderer {
+ 
+         float[] vertexData = new float[48];
+         setVertexCoordinates(vertexData, VERTEX_NORMAL, -1f, 1f, 1f, -1f);
++        float[] mirroredVertexData = new float[12];
++        setVertexCoordinates(mirroredVertexData, 0, 1f, 1f, -1f, -1f);
++        mirroredVertexBuffer = createBuffer(mirroredVertexData);
+         updateCameraTextureBuffers();
+ 
+         GLES20.glGenTextures(textures.length, textures, 0);
+@@ -500,6 +506,10 @@ final class RoundVideoOverlayRenderer {
+         lastHistoryFrameNs = 0;
+     }
+ 
++    void setMirrorOutput(boolean mirror) {
++        mirrorOutput = mirror;
++    }
++
+     void captureSwitchFrame(
+             int cameraTexture,
+             @NonNull float[] textureMatrix,
+@@ -933,14 +943,15 @@ final class RoundVideoOverlayRenderer {
+ 
+     private void bindCameraProgram(CameraProgram program, float[] textureMatrix) {
+         GLES20.glUseProgram(program.program);
+-        vertexBuffer.position(VERTEX_NORMAL);
++        FloatBuffer positionBuffer = mirrorOutput ? mirroredVertexBuffer : vertexBuffer;
++        positionBuffer.position(VERTEX_NORMAL);
+         GLES20.glVertexAttribPointer(
+                 program.positionHandle,
+                 3,
+                 GLES20.GL_FLOAT,
+                 false,
+                 12,
+-                vertexBuffer
++                positionBuffer
+         );
+         FloatBuffer selectedTextureBuffer = swapsTextureAxes(textureMatrix)
+                 ? rotatedCameraTextureBuffer
+@@ -1118,7 +1129,8 @@ final class RoundVideoOverlayRenderer {
+     private static synchronized WatermarkAtlas getWatermarkAtlas(int outputSize) {
+         WatermarkAtlas cached = outputSize == 360
+                 ? cachedWatermark360
+-                : outputSize == 480 ? cachedWatermark480 : null;
++                : outputSize == 480 ? cachedWatermark480
++                : outputSize == 640 ? inu_cachedWatermark640 : null;
+         if (cached != null) return cached;
+ 
+         int textSize = Math.round(outputSize * 372f / 1536f);
+@@ -1176,6 +1188,7 @@ final class RoundVideoOverlayRenderer {
+         lottie.recycle();
+         if (outputSize == 360) cachedWatermark360 = result;
+         else if (outputSize == 480) cachedWatermark480 = result;
++        else if (outputSize == 640) inu_cachedWatermark640 = result;
+         return result;
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoSession.java b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoSession.java
+index ab1e98f566cc348b64f8f2803f45d666c7aaa0e2..dd7fbd49291b6bd3d40587f298867deab9ff407b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoSession.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/recorder/round/RoundVideoSession.java
+@@ -42,10 +42,13 @@ public final class RoundVideoSession {
+ 
+     /** Square resolution written by the video encoder. */
+     public enum OutputResolution {
++        inu_P640(640),
+         /** 480 x 480 output. */
+         P480(480),
+         /** 360 x 360 output. */
+-        P360(360);
++        P360(360),
++        P720(720),
++        P512(512);
+ 
+         private final int size;
+ 
+@@ -437,6 +440,8 @@ public final class RoundVideoSession {
+         private final FrameRate activeFrameRate;
+         private final FlashType flashType;
+         private final float maximumZoomRatio;
++        // entiny: нижняя граница zoom-ratio (CONTROL_ZOOM_RATIO_RANGE) — ниже 1 означает ультраширик
++        private final float minimumZoomRatio;
+ 
+         private CameraCapabilities(
+                 CameraFacing requestedFacing,
+@@ -446,7 +451,8 @@ public final class RoundVideoSession {
+                 FrameRate requestedFrameRate,
+                 FrameRate activeFrameRate,
+                 FlashType flashType,
+-                float maximumZoomRatio
++                float maximumZoomRatio,
++                float minimumZoomRatio
+         ) {
+             this.requestedFacing = requestedFacing;
+             this.activeFacing = activeFacing;
+@@ -456,6 +462,7 @@ public final class RoundVideoSession {
+             this.activeFrameRate = activeFrameRate;
+             this.flashType = flashType;
+             this.maximumZoomRatio = maximumZoomRatio;
++            this.minimumZoomRatio = minimumZoomRatio;
+         }
+ 
+         /** Returns the camera requested for the current or next segment. */
+@@ -482,6 +489,9 @@ public final class RoundVideoSession {
+         /** Returns the maximum zoom ratio exposed by the normalized zoom control. */
+         public float getMaximumZoomRatio() { return maximumZoomRatio; }
+ 
++        /** Returns the minimum zoom ratio exposed by the zoom-ratio control. */
++        public float getMinimumZoomRatio() { return minimumZoomRatio; }
++
+         /** Returns whether the configured camera supports zoom. */
+         public boolean isZoomSupported() { return maximumZoomRatio > 1f; }
+     }
+@@ -920,6 +930,26 @@ public final class RoundVideoSession {
+         return cameraController.setZoom(zoomProgress);
+     }
+ 
++    // entiny: zoom-ratio API для слайдера зуму; ratio нижче 1 потрапляє в ультраширик, якщо камера дозволяє
++
++    /** Applies an absolute zoom ratio clamped to the camera's zoom-ratio range. */
++    @MainThread
++    public boolean setZoomRatio(float ratio) {
++        requireMainThread();
++        if (state != State.RECORDING || cameraSwitching) return false;
++        return cameraController.setZoomRatio(ratio);
++    }
++
++    /** Returns the zoom ratio currently requested from the camera. */
++    public float getZoomRatio() {
++        return cameraController.getZoomRatio();
++    }
++
++    /** Returns the minimum zoom ratio exposed by the zoom-ratio control. */
++    public float getMinimumZoomRatio() {
++        return cameraController.getMinimumZoomRatio();
++    }
++
+     /** Enables the torch of the camera drawn large, or the screen flash when that one is the front camera. */
+     @MainThread
+     public boolean setFlashEnabled(boolean enabled) {
+@@ -1732,7 +1762,8 @@ public final class RoundVideoSession {
+                 requestedFrameRate,
+                 activeFrameRate,
+                 flashType,
+-                maximumZoomRatio
++                maximumZoomRatio,
++                cameraController.getMinimumZoomRatio()
+         ));
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java
+index 3e3ece8c644cf81e1016ee228a14f5907b3887f7..c8aed5a23bb3b741ebffa1de32c809bef73bf7bc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetMedia.java
+@@ -2,7 +2,7 @@ package org.telegram.utils.twidget;
+ 
+ import android.content.Context;
+ import android.text.TextUtils;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.View;
+ 
+ import org.json.JSONObject;
+@@ -350,7 +350,7 @@ public final class WidgetMedia {
+         Entry entry = entries.get(url);
+         if (entry == null) {
+             entry = new Entry(url, object.currentAccount, object.getDialogId(), object.messageOwner.id, botOf(object), media, false);
+-            WidgetSandboxSession.expectSession();
++            if (desu.inugram.helpers.chat.WidgetAutoplayHelper.mayRun(entry.storageKey())) WidgetSandboxSession.expectSession();
+             Entry raced = entries.putIfAbsent(url, entry);
+             if (raced != null) {
+                 entry = raced;
+@@ -391,6 +391,7 @@ public final class WidgetMedia {
+         if (entry == null) return null;
+         // Kill switch (AppGlobalConfig#widgetsDisabled): no runtime, the block keeps its placeholder.
+         if (WidgetSandboxSession.disabledByConfig()) return null;
++        if (inu_isBlocked(url)) return null;
+         synchronized (entry) {
+             if (entry.message == null) {
+                 if (entry.html == null) entry.html = inflate(entry.payload);
+@@ -409,6 +410,25 @@ public final class WidgetMedia {
+         }
+     }
+ 
++    public static boolean inu_isBlocked(String url) {
++        Entry entry = isWidgetUrl(url) ? entries.get(url) : null;
++        return entry != null && !WidgetSandboxSession.disabledByConfig() && !desu.inugram.helpers.chat.WidgetAutoplayHelper.mayRun(entry.storageKey());
++    }
++
++    public static void inu_onAutoplayDisabled() {
++        AndroidUtilities.runOnUIThread(() -> {
++            toMeasure.clear();
++            for (Entry entry : entries.values()) {
++                if (entry.message != null && entry.message.hasSession() && inu_isBlocked(entry.url)) entry.message.unload();
++            }
++        });
++    }
++
++    public static void inu_allow(String url) {
++        Entry entry = isWidgetUrl(url) ? entries.get(url) : null;
++        if (entry != null) desu.inugram.helpers.chat.WidgetAutoplayHelper.allow(entry.storageKey());
++    }
++
+     /** The widget's width in px: the bubble's (`width` 0) or the anchor clamped to [200, bubble]. */
+     public static int widgetWidthPx(String url, int bubbleWidthPx) {
+         Entry entry = isWidgetUrl(url) ? entries.get(url) : null;
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetPng.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetPng.java
+index 0f0d2d21b87454114a9466ec9b8c89bdaef71d57..ccd1085d58ab97a5e0c55b1dbacde329f6e5cc87 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetPng.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetPng.java
+@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory;
+ import android.graphics.Canvas;
+ 
+ import java.io.ByteArrayOutputStream;
++import java.util.Arrays;
+ import java.util.zip.CRC32;
+ import java.util.zip.DataFormatException;
+ import java.util.zip.Deflater;
+@@ -52,7 +53,8 @@ final class WidgetPng {
+ 
+         // The rows the stream gives whole, each led by a valid filter byte (0-4).
+         final int stride = (int) ((width * channels * depth + 7) / 8 + 1);
+-        ByteArrayOutputStream raw = new ByteArrayOutputStream();
++        final long limit = (long) stride * height;
++        RawRows raw = new RawRows();
+         ByteArrayOutputStream ancillary = new ByteArrayOutputStream();
+         // Raw deflate past the 2-byte zlib header: a bad Adler-32 at the end must not take the rows with it.
+         Inflater inflater = new Inflater(true);
+@@ -61,8 +63,9 @@ final class WidgetPng {
+         long intact = 0;
+         try {
+             for (int at = 8; at + 12 <= length && intact < height; ) {
+-                final int size = (int) be32(bytes, at);
+-                if (size > length - at - 12 || type(bytes, at + 4, "IEND")) break;
++                final long declared = be32(bytes, at);
++                if (declared > length - at - 12 || type(bytes, at + 4, "IEND")) break;
++                final int size = (int) declared;
+                 if (type(bytes, at + 4, "IDAT")) {
+                     final int skip = header ? Math.min(2, size) : 0;
+                     header = false;
+@@ -77,19 +80,20 @@ final class WidgetPng {
+                             break;
+                         }
+                         if (produced == 0 && inflater.needsDictionary()) break;
+-                        raw.write(chunk, 0, produced);
+-                        final byte[] data = raw.toByteArray();
++                        raw.write(chunk, 0, (int) Math.min(produced, limit - raw.size()));
++                        final byte[] data = raw.buffer();
++                        final int available = raw.size();
+                         while (intact < height) {
+                             final long row = intact * stride;
+-                            if (row >= data.length) break;
++                            if (row >= available) break;
+                             if ((data[(int) row] & 0xFF) > 4) {
+                                 broken = true;
+                                 break;
+                             }
+-                            if (row + stride > data.length) break;
++                            if (row + stride > available) break;
+                             intact++;
+                         }
+-                        if (produced == 0) break;
++                        if (intact >= height || produced == 0) break;
+                     }
+                     if (broken) break;
+                 } else if (raw.size() == 0 && !type(bytes, at + 4, "IHDR")) {
+@@ -106,8 +110,7 @@ final class WidgetPng {
+         Bitmap image = Bitmap.createBitmap((int) width, (int) height, Bitmap.Config.ARGB_8888);
+         if (intact == 0) return image;
+         // The intact rows as a whole PNG of their own, decoded by BitmapFactory onto the transparent image.
+-        byte[] rows = new byte[(int) (intact * stride)];
+-        System.arraycopy(raw.toByteArray(), 0, rows, 0, rows.length);
++        byte[] rows = Arrays.copyOf(raw.buffer(), (int) (intact * stride));
+         ByteArrayOutputStream png = new ByteArrayOutputStream();
+         png.write(SIGNATURE, 0, SIGNATURE.length);
+         byte[] ihdr = new byte[13];
+@@ -126,6 +129,12 @@ final class WidgetPng {
+         return image;
+     }
+ 
++    private static final class RawRows extends ByteArrayOutputStream {
++        byte[] buffer() {
++            return buf;
++        }
++    }
++
+     private static byte[] deflate(byte[] data) {
+         Deflater deflater = new Deflater();
+         deflater.setInput(data);
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxMessage.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxMessage.java
+index 3f5e659451b230ae4b94d9783fbbf7a76b123f42..e8e03d2e67f5df6b133a6e555ffd15e38a8df807 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxMessage.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxMessage.java
+@@ -207,6 +207,7 @@ public final class WidgetSandboxMessage implements WidgetSandboxSession.Listener
+         if (active) return;
+         // Kill switch: nothing starts, the last frame (if any) stays as it is.
+         if (WidgetSandboxSession.disabledByConfig()) return;
++        if (WidgetMedia.inu_isBlocked(file)) return;
+         active = true;
+         if (session != null) {
+             session.releaseScripts();
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxSession.java b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxSession.java
+index b0f7f0e4ca2759f58da8485376619a36d922519a..4cb553348d8c2b3e15c95e50646173346cee0451 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxSession.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/twidget/WidgetSandboxSession.java
+@@ -398,7 +398,7 @@ public final class WidgetSandboxSession {
+         if (activityManager == null || activityManager.isLowRamDevice()) return;
+         org.telegram.ui.Components.ForegroundDetector detector = org.telegram.ui.Components.ForegroundDetector.getInstance();
+         // A process started for a push, with nothing on screen, keeps no engine: the app's first screen brings it.
+-        if (detector == null || detector.isForeground()) {
++        if ((detector == null || detector.isForeground()) && !desu.inugram.InuConfig.DONT_AUTOPLAY_WIDGETS.getValue()) {
+             try {
+                 WidgetRemoteEngine.INSTANCE.prewarm(context);
+             } catch (Exception e) {
+diff --git a/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/JavaAudioDeviceModule.java b/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/JavaAudioDeviceModule.java
+index 9ecfed24edc4bda2c6006ad77b7e211f2e8c19d7..c3d0828ea58dcc625f3bae2fbee686dd9c4ef94a 100644
+--- a/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/JavaAudioDeviceModule.java
++++ b/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/JavaAudioDeviceModule.java
+@@ -15,6 +15,7 @@ import android.media.AudioAttributes;
+ import android.media.AudioDeviceInfo;
+ import android.media.AudioManager;
+ import android.os.Build;
++import androidx.annotation.Nullable;
+ import androidx.annotation.RequiresApi;
+ import java.util.concurrent.ScheduledExecutorService;
+ import org.jni_zero.NativeMethods;
+@@ -435,6 +436,10 @@ public class JavaAudioDeviceModule implements AudioDeviceModule {
+     return audioInput.setNoiseSuppressorEnabled(enabled);
+   }
+ 
++  public static void inu_setPreferredOutputDevice(@Nullable AudioDeviceInfo device) {
++    WebRtcAudioTrack.inu_setPreferredDevice(device);
++  }
++
+   /**
+    * Start to prefer a specific {@link AudioDeviceInfo} device for recording. Typically this should
+    * only be used if a client gives an explicit option for choosing a physical device to record
+diff --git a/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioTrack.java b/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioTrack.java
+index 58f2743d16c9863ce47c8a5d5abca445bc229400..8e9610779041037a5bf47a36e5642043bdd84e66 100644
+--- a/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioTrack.java
++++ b/TMessagesProj_Modules/webrtc/src/main/java/org/webrtc/audio/WebRtcAudioTrack.java
+@@ -13,6 +13,7 @@ package org.webrtc.audio;
+ import android.annotation.TargetApi;
+ import android.content.Context;
+ import android.media.AudioAttributes;
++import android.media.AudioDeviceInfo;
+ import android.media.AudioFormat;
+ import android.media.AudioManager;
+ import android.media.AudioTrack;
+@@ -276,6 +277,7 @@ class WebRtcAudioTrack {
+     } else {
+       initialBufferSizeInFrames = -1;
+     }
++    inu_onAudioTrackCreated(audioTrack);
+     logMainParameters();
+     logMainParametersExtended();
+     return minBufferSizeInBytes;
+@@ -556,9 +558,41 @@ class WebRtcAudioTrack {
+     speakerMute = mute;
+   }
+ 
++  private static @Nullable AudioDeviceInfo inu_preferredDevice;
++  private static @Nullable AudioTrack inu_currentTrack;
++
++  static synchronized void inu_setPreferredDevice(@Nullable AudioDeviceInfo device) {
++    inu_preferredDevice = device;
++    if (Build.VERSION.SDK_INT >= 23 && inu_currentTrack != null) {
++      try {
++        inu_currentTrack.setPreferredDevice(device);
++      } catch (Throwable e) {
++        Logging.e(TAG, "inu_setPreferredDevice failed", e);
++      }
++    }
++  }
++
++  private static synchronized void inu_onAudioTrackCreated(AudioTrack track) {
++    inu_currentTrack = track;
++    if (Build.VERSION.SDK_INT >= 23 && inu_preferredDevice != null) {
++      try {
++        track.setPreferredDevice(inu_preferredDevice);
++      } catch (Throwable e) {
++        Logging.e(TAG, "inu_setPreferredDevice failed", e);
++      }
++    }
++  }
++
++  private static synchronized void inu_onAudioTrackReleased(@Nullable AudioTrack track) {
++    if (inu_currentTrack == track) {
++      inu_currentTrack = null;
++    }
++  }
++
+   // Releases the native AudioTrack resources.
+   private void releaseAudioResources() {
+     Logging.d(TAG, "releaseAudioResources");
++    inu_onAudioTrackReleased(audioTrack);
+     if (audioTrack != null) {
+       audioTrack.release();
+       audioTrack = null;

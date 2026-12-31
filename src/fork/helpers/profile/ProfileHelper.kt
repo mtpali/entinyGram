@@ -1,5 +1,6 @@
 package desu.inugram.helpers.profile
 
+import org.telegram.messenger.utils.tlutils.TlUtils
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -17,9 +18,11 @@ import android.widget.Toast
 import androidx.collection.LongSparseArray
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.children
 import desu.inugram.InuConfig
 import desu.inugram.helpers.WebAppHelper
+import desu.inugram.helpers.restrictions.OpenUnavailableHelper
+import desu.inugram.helpers.archive.ArchiveExclusionHelper
+import desu.inugram.helpers.archive.ArchiveScope
 import desu.inugram.helpers.chat.BlockedMessagesHelper
 import desu.inugram.helpers.chat.ChatExportHelper
 import desu.inugram.helpers.chat.ChatHelper
@@ -37,7 +40,6 @@ import org.telegram.messenger.DialogObject
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.MessagesController
-import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.MessagesStorage
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
@@ -63,7 +65,7 @@ import org.telegram.ui.Stars.StarsController
 import org.telegram.ui.Stories.StoriesController
 import org.telegram.ui.LaunchActivity
 import java.util.Date
-import java.util.concurrent.ConcurrentHashMap
+import org.telegram.tlgen.*
 
 object ProfileHelper {
     const val ACTION_TOGGLE_HIDE_WALLPAPER = 505
@@ -76,6 +78,9 @@ object ProfileHelper {
     const val ACTION_DELETE_MY_MESSAGES = 512
     const val ACTION_EXPORT_CHAT = 513
     const val ACTION_SHOW_CONTACT_CHANGES = 515
+    const val ACTION_DELETE_EXCLUSION = 516
+    const val ACTION_EDIT_EXCLUSION = 517
+    const val ACTION_TOGGLE_LOCAL_PHOTO = 518
     const val ACTION_DEBUG_CLEAR_CACHE = 599
 
     private const val GRADIENT_FADE_DARK = 0x80000000.toInt()
@@ -208,7 +213,7 @@ object ProfileHelper {
         return InuConfig.PROFILE_ID_MODE.value != InuConfig.ProfileIdModeItem.OFF
     }
 
-    private fun getRawDialogWallpaper(currentAccount: Int, dialogId: Long): TLRPC.WallPaper? {
+    private fun getRawDialogWallpaper(currentAccount: Int, dialogId: Long): TLGen_WallPaper? {
         val controller = MessagesController.getInstance(currentAccount)
         return if (dialogId >= 0) controller.getUserFull(dialogId)?.wallpaper
         else controller.getChatFull(-dialogId)?.wallpaper
@@ -217,7 +222,7 @@ object ProfileHelper {
     @Suppress("DEPRECATION")
     private fun hasRawDialogTheme(currentAccount: Int, dialogId: Long): Boolean {
         val controller = MessagesController.getInstance(currentAccount)
-        val emoticon = if (dialogId >= 0) controller.getUserFull(dialogId)?.theme_emoticon
+        val emoticon = if (dialogId >= 0) TlUtils.getThemeEmoticonOrGiftTitle(controller.getUserFull(dialogId)?.theme)
         else controller.getChatFull(-dialogId)?.theme_emoticon
         return !emoticon.isNullOrEmpty()
     }
@@ -225,6 +230,10 @@ object ProfileHelper {
     @JvmStatic
     fun addMenuItems(fragment: BaseFragment, otherItem: ActionBarMenuItem?, currentAccount: Int, dialogId: Long, resourcesProvider: Theme.ResourcesProvider?) {
         if (otherItem == null) return
+        if (InuConfig.LOCAL_PROFILE_PHOTOS.value && DialogObject.isUserDialog(dialogId) && canHideMessagesFrom(currentAccount, dialogId)) {
+            val label = if (LocalProfilePhotos.hidden(currentAccount, dialogId)) R.string.InuLocalProfilePhotoShow else R.string.InuLocalProfilePhotoHide
+            otherItem.addSubItem(ACTION_TOGGLE_LOCAL_PHOTO, R.drawable.msg_photos, LocaleController.getString(label))
+        }
         if (!InuConfig.DISABLE_CHAT_BACKGROUNDS.value && getRawDialogWallpaper(currentAccount, dialogId) != null) {
             val hidden = ChatHelper.isRemoveWallpaperSetForDialog(currentAccount, dialogId)
             val label = if (hidden) R.string.InuShowCustomWallpaper else R.string.InuHideCustomWallpaper
@@ -282,6 +291,20 @@ object ProfileHelper {
                 )
             }
         }
+        if (ArchiveExclusionHelper.canToggle(currentAccount, dialogId, ArchiveScope.Kind.DELETED)) {
+            otherItem.addSubItem(
+                ACTION_DELETE_EXCLUSION,
+                R.drawable.inu_delete_exclusion,
+                LocaleController.getString(R.string.InuDeleteExclusion),
+            )
+        }
+        if (ArchiveExclusionHelper.canToggle(currentAccount, dialogId, ArchiveScope.Kind.EDITED)) {
+            otherItem.addSubItem(
+                ACTION_EDIT_EXCLUSION,
+                R.drawable.inu_edit_exclusion,
+                LocaleController.getString(R.string.InuEditExclusion),
+            )
+        }
         if (InuConfig.SAVE_USER_INFO.value && !isSelf && dialogId > 0L) {
             otherItem.addSubItem(
                 ACTION_SHOW_CONTACT_CHANGES,
@@ -327,6 +350,11 @@ object ProfileHelper {
     @JvmStatic
     fun handleMenuClick(id: Int, otherItem: ActionBarMenuItem?, currentAccount: Int, dialogId: Long): Boolean {
         when (id) {
+            ACTION_TOGGLE_LOCAL_PHOTO -> {
+                LocalProfilePhotos.toggle(currentAccount, dialogId)
+                val label = if (LocalProfilePhotos.hidden(currentAccount, dialogId)) R.string.InuLocalProfilePhotoShow else R.string.InuLocalProfilePhotoHide
+                (otherItem?.getSubItem(id) as? ActionBarMenuSubItem)?.setText(LocaleController.getString(label))
+            }
             ACTION_TOGGLE_HIDE_WALLPAPER -> ChatHelper.toggleRemoveWallpaper(currentAccount, dialogId)
             ACTION_TOGGLE_HIDE_THEME -> ChatHelper.toggleRemoveTheme(currentAccount, dialogId)
             ACTION_TOGGLE_HIDE_MESSAGES -> {
@@ -352,6 +380,14 @@ object ProfileHelper {
             ACTION_TOGGLE_GHOST_DIALOG -> {
                 val fragment = LaunchActivity.getLastFragment() ?: return true
                 GhostHelper.showChatOverridesDialog(fragment, currentAccount, dialogId)
+            }
+            ACTION_DELETE_EXCLUSION -> {
+                val fragment = LaunchActivity.getLastFragment() ?: return true
+                ArchiveExclusionHelper.showDialog(fragment, currentAccount, dialogId, ArchiveScope.Kind.DELETED)
+            }
+            ACTION_EDIT_EXCLUSION -> {
+                val fragment = LaunchActivity.getLastFragment() ?: return true
+                ArchiveExclusionHelper.showDialog(fragment, currentAccount, dialogId, ArchiveScope.Kind.EDITED)
             }
             ACTION_MARK_AS_READ -> {
                 GhostHelper.markDialogAsRead(currentAccount, dialogId)
@@ -446,7 +482,7 @@ object ProfileHelper {
     }
 
     @JvmStatic
-    fun formatId(userId: Long, chat: TLRPC.Chat?): String {
+    fun formatId(userId: Long, chat: TLGen_Chat?): String {
         val isBotApi = InuConfig.PROFILE_ID_MODE.value == InuConfig.ProfileIdModeItem.BOT_API_ID
         if (userId != 0L) {
             return userId.toString()
@@ -462,7 +498,7 @@ object ProfileHelper {
     }
 
     @JvmStatic
-    fun getIdSubtitle(user: TLRPC.User?, chat: TLRPC.Chat?): String {
+    fun getIdSubtitle(user: TLGen_User?, chat: TLGen_Chat?): String {
         return getDcString(user, chat).ifEmpty { LocaleController.getString(R.string.InuProfileId) }
     }
 
@@ -506,22 +542,19 @@ object ProfileHelper {
                 }
                 WebAppHelper.openTlViewer(fragment, items)
             }.let { opts ->
-                if (userId == 0L && chat != null && chat.date != 0) {
-                    val created = creationDate(chat)
-                    opts.addGap()
-                    if (created != null) {
-                        opts.addText(LocaleController.formatString(R.string.InuCreatedDate, formatDateTime(created * 1000L)), 13)
-                    }
-                    if (isJoinDate(chat)) {
-                        opts.addText(LocaleController.formatString(R.string.InuJoinDate, formatDateTime(chat.date * 1000L)), 13)
+                if (userId == 0L && chat != null) {
+                    ProfileDates.summary(fragment, chat)?.let {
+                        opts.addGap()
+                        opts.addText(it, 13)
                     }
                 }
+                addDates(fragment, opts, userId, chatId)
                 opts
             }.show()
     }
 
     @JvmStatic
-    fun showStopBotAlert(fragment: BaseFragment, user: TLRPC.User) {
+    fun showStopBotAlert(fragment: BaseFragment, user: TLGen_User) {
         val activity = fragment.parentActivity ?: return
         val dialog = AlertDialog.Builder(activity, fragment.resourceProvider)
             .setTitle(LocaleController.getString(R.string.InuStopBot))
@@ -565,16 +598,13 @@ object ProfileHelper {
     }
 
     private fun formatShortDate(dateMs: Long): String {
+        if (desu.inugram.helpers.CalendarHelper.isEnabled()) return desu.inugram.helpers.CalendarHelper.formatYearMonthDay(dateMs, true, java.util.Locale.getDefault())
         val date = Date(dateMs)
         return runCatching {
             FastDateFormat.getDateInstance(FastDateFormat.MEDIUM, LocaleController.getInstance().currentLocale).format(date)
         }.getOrElse {
             LocaleController.getInstance().formatterYear.format(date)
         }
-    }
-
-    private fun formatDateTime(dateMs: Long): String {
-        return LocaleController.getInstance().formatterStats.format(Date(dateMs))
     }
 
     private fun getRegDate(userId: Long): String? {
@@ -593,33 +623,44 @@ object ProfileHelper {
         return "> " + formatShortDate(list.last().date * 1000L)
     }
 
-    private fun hasRegDate(userId: Long, chat: TLRPC.Chat?): Boolean =
-        InuConfig.SHOW_PROFILE_REG_DATE.value && (userId != 0L || chat != null && chat.date != 0)
+    private fun hasRegDate(userId: Long, chat: TLGen_Chat?): Boolean =
+        InuConfig.SHOW_PROFILE_REG_DATE.value && (userId != 0L || chat != null && (ProfileDates.valid(chat.date) || ChatObject.isChannel(chat)))
 
     // entiny: the date lives behind an icon in the ID row, the row of its own stays only when that row is off
     @JvmStatic
-    fun shouldShowRegDateRow(userId: Long, chat: TLRPC.Chat?): Boolean =
+    fun shouldShowRegDateRow(userId: Long, chat: TLGen_Chat?): Boolean =
         !shouldShowIdRow() && hasRegDate(userId, chat)
 
     @JvmStatic
-    fun bindRegDateIcon(fragment: BaseFragment, cell: TextDetailCell, color: Int, userId: Long, chatId: Long) {
+    fun bindRegDateIcon(fragment: BaseFragment, cell: TextDetailCell, color: Int, userId: Long, chatId: Long): Drawable? {
         val chat = if (chatId != 0L) fragment.messagesController.getChat(chatId) else null
-        if (!hasRegDate(userId, chat) || getRegDateValue(userId, chat).isEmpty()) return
-        val icon = ContextCompat.getDrawable(cell.context, R.drawable.msg_calendar2)?.mutate() ?: return
+        if (!hasRegDate(userId, chat) || getRegDateValue(userId, chat).isEmpty()) return null
+        val icon = ContextCompat.getDrawable(cell.context, R.drawable.msg_calendar2)?.mutate() ?: return null
         icon.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
-        cell.setImage(icon, LocaleController.getString(R.string.InuProfileRegDate))
+        val label = if (userId == 0L) R.string.InuProfileDates else R.string.InuProfileRegDate
+        cell.setImage(icon, LocaleController.getString(label))
         cell.setImageClickListener { showRegDate(fragment, userId, chatId) }
+        return icon
+    }
+
+    private fun addDates(fragment: BaseFragment, opts: ItemOptions, userId: Long, chatId: Long) {
+        val chat = ProfileDates.context(fragment, userId, chatId) ?: return
+        opts.add(R.drawable.msg_calendar2, LocaleController.getString(R.string.InuProfileDates)) {
+            ProfileDates.show(fragment, chat, userId, if (userId == 0L) "" else getRegDate(userId).orEmpty())
+        }
     }
 
     private fun showRegDate(fragment: BaseFragment, userId: Long, chatId: Long) {
         val chat = if (chatId != 0L) fragment.messagesController.getChat(chatId) else null
         val value = getRegDateValue(userId, chat)
+        ProfileDates.context(fragment, userId, chatId)?.let {
+            ProfileDates.show(fragment, it, userId, value)
+            return
+        }
         if (value.isEmpty()) return
         val title = if (userId != 0L) LocaleController.getString(R.string.InuProfileRegDateApprox)
         else getRegDateSubtitle(userId, chat, null)
-        BulletinFactory.of(fragment).createSimpleBulletin(
-            title, value.removePrefix("~ "), LocaleController.getString(R.string.Copy),
-        ) { copyRegDate(fragment, value) }.show()
+        BulletinFactory.of(fragment).createSimpleBulletin(title, value.removePrefix("~ ")).show()
     }
 
     private fun copyRegDate(fragment: BaseFragment, value: String) {
@@ -632,7 +673,21 @@ object ProfileHelper {
     }
 
     @JvmStatic
-    fun getRestrictionsText(user: TLRPC.User?, full: TLRPC.UserFull?): String {
+    fun copyChatHandle(fragment: BaseFragment, chat: TLGen_Chat?): Boolean {
+        if (!InuConfig.COPY_USERNAME_AS_HANDLE.value) return false
+        val username = ChatObject.getPublicUsername(chat) ?: return false
+        AndroidUtilities.addToClipboard("@$username")
+        BulletinFactory.of(fragment).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied)).show()
+        return true
+    }
+
+    @JvmStatic
+    fun getRestrictionsText(user: TLGen_User?, full: TLGen_UserFull?, chat: TLGen_Chat?): String {
+        val reasons = OpenUnavailableHelper.reasonText(user?.restriction_reason ?: chat?.restriction_reason)
+        return listOf(getLimitsText(user, full), reasons).filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
+    private fun getLimitsText(user: TLGen_User?, full: TLGen_UserFull?): String {
         if (!InuConfig.PROFILE_RESTRICTIONS.value || user == null || full == null) return ""
         if (user.self || user.bot || user.deleted || UserObject.isService(user.id)) return ""
         return listOfNotNull(
@@ -645,7 +700,7 @@ object ProfileHelper {
     }
 
     @JvmStatic
-    fun getDc(user: TLRPC.User?, chat: TLRPC.Chat?): Int {
+    fun getDc(user: TLGen_User?, chat: TLGen_Chat?): Int {
         if (user?.photo is TLRPC.TL_userProfilePhoto) {
             return (user.photo as TLRPC.TL_userProfilePhoto).dc_id
         }
@@ -659,7 +714,7 @@ object ProfileHelper {
     }
 
     @JvmStatic
-    fun getDcString(user: TLRPC.User?, chat: TLRPC.Chat?): String {
+    fun getDcString(user: TLGen_User?, chat: TLGen_Chat?): String {
         val dc = getDc(user, chat)
         if (dc <= 0) return ""
         return when (dc) {
@@ -672,54 +727,25 @@ object ProfileHelper {
         }
     }
 
-    private val chatCreated = ConcurrentHashMap<Long, Int>()
-    private val chatCreatedPending = ConcurrentHashMap.newKeySet<Long>()
-
-    private fun isJoinDate(chat: TLRPC.Chat): Boolean = ChatObject.isChannel(chat) && !ChatObject.isNotInChat(chat)
-
-    private fun creationDate(chat: TLRPC.Chat): Int? {
-        if (!isJoinDate(chat)) return chat.date.takeIf { it != 0 }
-        chatCreated[chat.id]?.let { return it.takeIf { d -> d != 0 } }
-        fetchCreationDate(chat)
-        return null
-    }
-
-    private fun fetchCreationDate(chat: TLRPC.Chat) {
-        if (!chatCreatedPending.add(chat.id)) return
-        val account = UserConfig.selectedAccount
-        val req = TLRPC.TL_channels_getMessages().apply {
-            channel = MessagesController.getInputChannel(chat)
-            id.add(1)
-        }
-        ConnectionsManager.getInstance(account).sendRequest(req) { response, _ ->
-            val date = (response as? TLRPC.messages_Messages)?.messages
-                ?.firstOrNull { it is TLRPC.TL_messageService && it.action is TLRPC.TL_messageActionChannelCreate }?.date
-            AndroidUtilities.runOnUIThread {
-                chatCreatedPending.remove(chat.id)
-                chatCreated[chat.id] = date ?: 0
-                if (date != null) {
-                    NotificationCenter.getInstance(account)
-                        .postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_CHAT)
-                }
-            }
-        }
-    }
+    private fun isJoinDate(chat: TLGen_Chat): Boolean =
+        ChatObject.isChannel(chat) && !ChatObject.isNotInChat(chat) && !chat.creator && ProfileDates.valid(chat.date)
 
     @JvmStatic
-    fun getRegDateValue(userId: Long, chat: TLRPC.Chat?): String {
+    fun getRegDateValue(userId: Long, chat: TLGen_Chat?): String {
         if (userId != 0L) {
             return getRegDate(userId) ?: ""
         }
-        if (chat != null && chat.date != 0) {
-            val date = creationDate(chat) ?: chat.date
-            return formatDateTime(date * 1000L)
+        if (chat != null) {
+            if (ChatObject.isChannel(chat) && !isJoinDate(chat)) return LocaleController.getString(R.string.InuProfileDates)
+            if (ProfileDates.valid(chat.date)) return ProfileDates.format(chat.date)
         }
         return ""
     }
 
     @JvmStatic
-    fun getRegDateSubtitle(userId: Long, chat: TLRPC.Chat?, user: TLRPC.User?): String {
-        val joinOnly = userId == 0L && chat != null && isJoinDate(chat) && creationDate(chat) == null
+    fun getRegDateSubtitle(userId: Long, chat: TLGen_Chat?, user: TLGen_User?): String {
+        if (userId == 0L && chat != null && ChatObject.isChannel(chat) && !isJoinDate(chat)) return LocaleController.getString(R.string.Calendar)
+        val joinOnly = userId == 0L && chat != null && isJoinDate(chat)
         return LocaleController.getString(if (joinOnly) R.string.InuProfileJoinDate else R.string.InuProfileRegDate)
     }
 
@@ -739,7 +765,13 @@ object ProfileHelper {
 
         ItemOptions.makeOptions(fragment, view)
             .setScrimViewBackground(clipBackground)
-            .add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy)) { copyRegDate(fragment, textToCopy) }
+            .let { opts ->
+                if (userId != 0L || chat == null || !ChatObject.isChannel(chat) || isJoinDate(chat)) {
+                    opts.add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy)) { copyRegDate(fragment, textToCopy) }
+                }
+                addDates(fragment, opts, userId, chatId)
+                opts
+            }
             .show()
     }
 

@@ -149,6 +149,10 @@ object Schemas {
         }
         section(R.string.InuMessageInput) {
             toggle(InuConfig.PASTE_PHOTO_IN_EDIT, R.string.InuPastePhotoInEdit)
+            toggle(InuConfig.MATH_FORMULAS, R.string.InuMathFormulas)
+            toggle(InuConfig.COLLAPSE_LONG_MESSAGES, R.string.InuCollapseLongMessages, R.string.InuCollapseLongMessagesInfo)
+            toggle(InuConfig.CHANNEL_BOTTOM_DISCUSS, R.string.InuChannelBottomDiscuss, R.string.InuChannelBottomDiscussInfo)
+            toggle(InuConfig.FORWARD_COMMENT_AFTER, R.string.InuForwardCommentAfter, R.string.InuForwardCommentAfterInfo)
             toggle(InuConfig.MARKDOWN_LINKS, R.string.InuMarkdownLinks, R.string.InuMarkdownLinksInfo)
             toggle(InuConfig.CONFIRM_BOT_COMMANDS, R.string.InuConfirmBotCommands)
             toggle(InuConfig.POLL_PREVIEW, R.string.InuPollPreview)
@@ -477,6 +481,8 @@ object Schemas {
             link(R.string.InuCameraSound, R.drawable.entiny_camera_sound, slug = "camera-sound-open") { CameraSoundSettingsActivity() }
         }
         section(R.string.InuMediaVideoGif) {
+            toggle(InuConfig.BEST_STORY_POSTS, R.string.InuBestStoryPosts, R.string.InuBestStoryPostsInfo)
+            toggle(InuConfig.BEST_STORY_PLAYBACK, R.string.InuBestStoryPlayback, R.string.InuBestStoryPlaybackInfo)
             toggle(InuConfig.PLAY_VIDEO_FILES, R.string.InuPlayVideoFiles, R.string.InuPlayVideoFilesInfo)
             toggle(InuConfig.SMART_LONG_CAPTIONS, R.string.InuLongCaptions, R.string.InuLongCaptionsInfo)
             toggle(InuConfig.GIF_SEEKBAR, R.string.InuGifSeekbar, R.string.InuGifSeekbarInfo)
@@ -532,6 +538,8 @@ object Schemas {
             toggle(InuConfig.PHONE_COUNTRY, R.string.InuPhoneCountry)
             toggle(InuConfig.PROFILE_PHOTO_GRADIENT_FADE, R.string.InuProfilePhotoGradientFade)
             toggle(InuConfig.REDUCE_PROFILE_MOTION, R.string.InuReduceProfileMotion)
+            toggle(InuConfig.LOCAL_PROFILE_PHOTOS, R.string.InuLocalProfilePhotos, R.string.InuLocalProfilePhotosInfo)
+            toggle(InuConfig.COPY_USERNAME_AS_HANDLE, R.string.InuCopyUsernameAsHandle, R.string.InuCopyUsernameAsHandleInfo)
             toggle(InuConfig.DISABLE_PROFILE_SCROLL_SNAP, R.string.InuDisableProfileScrollSnap)
             toggle(InuConfig.PROFILE_PREFER_MEDIA_TAB, R.string.InuProfilePreferMediaTab)
             toggle(InuConfig.SHOW_PROFILE_GIFT_BUTTON, R.string.InuShowProfileGiftButton)
@@ -564,6 +572,9 @@ object Schemas {
             link(R.string.InuPerAccountPasscode, R.drawable.entiny_account_passcode, visible = { !PasscodeHelper.isSettingsHidden() }, slug = "account-passcode-open") { PasscodeSettingsActivity() }
         }
         section(R.string.PrivacyTitle) {
+            toggle(InuConfig.INCOGNITO_KEYBOARD, R.string.InuIncognitoKeyboard, R.string.InuIncognitoKeyboardInfo)
+            toggle(InuConfig.ANONYMOUS_FILE_NAMES, R.string.InuAnonymousFileNames, R.string.InuAnonymousFileNamesInfo)
+            toggle(InuConfig.HIDE_RECENTS_PREVIEW, R.string.InuHideRecentsPreview, R.string.InuHideRecentsPreviewInfo)
             toggle(InuConfig.HIDE_MY_PHONE_NUMBER, R.string.InuHideMyPhoneNumber)
             toggle(
                 InuConfig.HIDE_SYSTEM_ACCOUNT, R.string.InuHideSystemAccount, R.string.InuHideSystemAccountInfo,
@@ -659,6 +670,7 @@ object Schemas {
         }
         section(R.string.InuAdBlockSection) {
             toggle(InuConfig.HIDE_SPONSORED_MESSAGES, R.string.InuHideSponsoredMessages, R.string.InuHideSponsoredMessagesInfo)
+            toggle(InuConfig.OPEN_UNAVAILABLE_CHATS, R.string.InuOpenUnavailable, R.string.InuOpenUnavailableInfo)
             toggle(InuConfig.HIDE_PROXY_SPONSOR_CHAT, R.string.InuHideProxySponsorChat, R.string.InuHideProxySponsorChatInfo)
             toggle(InuConfig.HIDE_BUSINESS_BOT_BANNER, R.string.InuHideBusinessBotBanner, R.string.InuHideBusinessBotBannerInfo)
         }
@@ -737,6 +749,8 @@ object Schemas {
         }
         section(R.string.InuChatList) {
             toggle(InuConfig.CHAT_LIST_SENDER_AVATAR, R.string.InuChatListSenderAvatar, R.string.InuChatListSenderAvatarInfo, onChange = { _, _ -> desu.inugram.helpers.dialogs.DialogPreviewHelper.refresh() })
+            toggle(InuConfig.SEARCH_SERVER_FILTERS, R.string.InuSearchServerFilters)
+            toggle(InuConfig.ADVANCED_GLOBAL_SEARCH, R.string.InuAdvancedGlobalSearch, R.string.InuAdvancedGlobalSearchInfo)
             toggle(InuConfig.SEARCH_JOINED_CHANNELS, R.string.InuSearchJoinedChannels)
             toggle(InuConfig.HIDE_DIALOGS_MENU, R.string.InuHideDialogsMenu, onChange = { page, _ -> page.rebuildSoft() })
             custom(
@@ -1169,6 +1183,7 @@ object Schemas {
     val PROXY = schema("proxy", R.string.InuProxyPage, R.drawable.entiny_proxy) {
         notice(R.string.InuProxyDisclaimer)
         section(R.string.InuProxyListHeader) {
+            toggle(InuConfig.RESYNC_ON_RECONNECT, R.string.InuReconnectSync, R.string.InuReconnectSyncInfo)
             toggle(InuConfig.PROXY_LIST_TOOLS, R.string.InuProxyListTools, R.string.InuProxyListToolsInfo)
             toggle(InuConfig.PROXY_LIST_MENU, R.string.InuProxyListMenu, R.string.InuProxyListMenuInfo)
             toggle(InuConfig.PROXY_CONNECT_CHOICE, R.string.InuProxyConnectChoice, R.string.InuProxyConnectChoiceInfo)

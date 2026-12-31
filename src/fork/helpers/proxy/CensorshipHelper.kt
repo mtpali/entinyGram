@@ -1,5 +1,7 @@
 package desu.inugram.helpers.proxy
 
+import org.telegram.tlgen.*
+
 import desu.inugram.InuConfig
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.FileLog
@@ -65,7 +67,7 @@ object CensorshipHelper {
 
     @JvmStatic
     fun onSendRequest(request: TLObject?) {
-        if (request is TLRPC.TL_upload_getFile && request.cdn_supported && isTunnelActive()) {
+        if (request is TLMethod_upload_getFile && request.cdn_supported && isTunnelActive()) {
             request.cdn_supported = false
         }
     }

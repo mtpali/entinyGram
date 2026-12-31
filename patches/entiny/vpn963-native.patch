@@ -1,0 +1,1070 @@
+diff --git a/TMessagesProj/jni/CMakeLists.txt b/TMessagesProj/jni/CMakeLists.txt
+index 607006ba680dce0814323ba6c6e354cf50f43728..3acb1b07d9cb13115e42808f64106a3df0d9eb42 100644
+--- a/TMessagesProj/jni/CMakeLists.txt
++++ b/TMessagesProj/jni/CMakeLists.txt
+@@ -141,13 +141,13 @@ target_include_directories(tgnet PUBLIC
+ # the Rust standard library. The engine runs tgnet's sessions (tgnet/EngineHost.h).
+ add_library(tgrust STATIC IMPORTED)
+ set_target_properties(tgrust PROPERTIES
+-        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtgrust.a)
++        IMPORTED_LOCATION ${INU_RUST_BUNDLE_DIR}/lib/${ANDROID_ABI}/libtgrust.a)
+ target_link_libraries(tgnet
+         crypto
+         tgrust)
+ 
+ # Wallet Engine: the generated UniFFI C++20 wrapper over its scaffolding in tgrust.
+-set(WALLET_ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/prebuild/include/wallet-engine)
++set(WALLET_ENGINE_INCLUDE_DIR ${INU_RUST_BUNDLE_DIR}/include/wallet-engine)
+ 
+ add_library(wallet_engine_cpp STATIC
+         ${WALLET_ENGINE_INCLUDE_DIR}/wallet_engine.cpp
+diff --git a/TMessagesProj/jni/SqliteWrapper.cpp b/TMessagesProj/jni/SqliteWrapper.cpp
+index cfd4e0cf0f3c19a8fbc5411df8869ca7e69439d3..ff2800d2d578f13ada80c4e57f2945fea33675f8 100755
+--- a/TMessagesProj/jni/SqliteWrapper.cpp
++++ b/TMessagesProj/jni/SqliteWrapper.cpp
+@@ -231,6 +231,10 @@ JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteDatabase_opendb(JNIEnv *env, jobj
+     int err = sqlite3_open(fileNameStr, &handle);
+     if (SQLITE_OK != err) {
+         throw_sqlite3_exception(env, handle, err);
++        if (handle != nullptr) {
++            sqlite3_close(handle);
++            handle = 0;
++        }
+     } else {
+         // Since 3.53 a REAL turns into text with 17 significant digits; keep the 15 of
+         // earlier versions so values stored or compared as text do not change.
+@@ -321,6 +325,7 @@ JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteCursor_columnByteBufferValue(JNIE
+     }
+     const char *buf = (const char *) sqlite3_column_blob(handle, columnIndex);
+     if (buf == nullptr) {
++        buffer->reuse();
+         return 0;
+     }
+     memcpy(buffer->bytes(), buf, length);
+diff --git a/TMessagesProj/jni/TgNetWrapper.cpp b/TMessagesProj/jni/TgNetWrapper.cpp
+index e193fcb95ec4a07efc6242a2b1dbb0c53d7bd270..75a244dfd3be9ec9e7145646eda1f95b509fbfbd 100644
+--- a/TMessagesProj/jni/TgNetWrapper.cpp
++++ b/TMessagesProj/jni/TgNetWrapper.cpp
+@@ -22,6 +22,7 @@ jmethodID jclass_ConnectionsManager_onRequestClear;
+ jmethodID jclass_ConnectionsManager_onRequestComplete;
+ jmethodID jclass_ConnectionsManager_onRequestQuickAck;
+ jmethodID jclass_ConnectionsManager_onRequestWriteToSocket;
++jmethodID jclass_ConnectionsManager_inu_onRequestReplaced;
+ jmethodID jclass_ConnectionsManager_onUnparsedMessageReceived;
+ jmethodID jclass_ConnectionsManager_onUpdate;
+ jmethodID jclass_ConnectionsManager_onSessionCreated;
+@@ -34,6 +35,7 @@ jmethodID jclass_ConnectionsManager_onBytesReceived;
+ jmethodID jclass_ConnectionsManager_onRequestNewServerIpAndPort;
+ jmethodID jclass_ConnectionsManager_getInitFlags;
+ jmethodID jclass_ConnectionsManager_onPremiumFloodWait;
++jmethodID jclass_ConnectionsManager_inu_onSendServerError;
+ jmethodID jclass_ConnectionsManager_onIntegrityCheckClassic;
+ jmethodID jclass_ConnectionsManager_onCaptchaCheck;
+ jmethodID jclass_ConnectionsManager_onRequestServerError;
+@@ -148,6 +150,12 @@ void failNotRunningRequest(JNIEnv *env, jclass c, jint instanceNum, jint token)
+     return ConnectionsManager::getInstance(instanceNum).failNotRunningRequest(token);
+ }
+ 
++void inu_replaceNotSentRequest(JNIEnv *env, jclass c, jint instanceNum, jint token, jlong object, jint callbackId) {
++    ConnectionsManager::getInstance(instanceNum).inu_replaceNotSentRequest(token, (NativeByteBuffer *) (intptr_t) object, [instanceNum, callbackId](bool replaced) {
++        jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_inu_onRequestReplaced, instanceNum, callbackId, (jboolean) replaced);
++    });
++}
++
+ void receivedIntegrityCheckClassic(JNIEnv *env, jclass c, jint instanceNum, jint requestToken, jstring nonce, jstring token) {
+     const char* nonceStr = env->GetStringUTFChars(nonce, 0);
+     const char* tokenStr = env->GetStringUTFChars(token, 0);
+@@ -386,6 +394,12 @@ class Delegate : public ConnectiosManagerDelegate {
+         jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_onPremiumFloodWait, instanceNum, requestToken, isUpload);
+     }
+ 
++    void inu_onSendServerError(int32_t instanceNum, int32_t code, std::string message) {
++        jstring messageStr = jniEnv[instanceNum]->NewStringUTF(message.c_str());
++        jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_inu_onSendServerError, instanceNum, code, messageStr);
++        jniEnv[instanceNum]->DeleteLocalRef(messageStr);
++    }
++
+     void onIntegrityCheckClassic(int32_t instanceNum, int32_t requestToken, std::string project, std::string nonce) {
+         jstring projectStr = jniEnv[instanceNum]->NewStringUTF(project.c_str());
+         jstring nonceStr = jniEnv[instanceNum]->NewStringUTF(nonce.c_str());
+@@ -532,6 +546,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
+         {"native_applyDnsConfig", "(IJLjava/lang/String;I)V", (void *) applyDnsConfig},
+         {"native_checkProxy", "(ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/telegram/tgnet/RequestTimeDelegate;)J", (void *) checkProxy},
+         {"native_failNotRunningRequest", "(II)V", (void *) failNotRunningRequest},
++        {"native_inu_replaceNotSentRequest", "(IIJI)V", (void *) inu_replaceNotSentRequest},
+         {"native_receivedIntegrityCheckClassic", "(IILjava/lang/String;Ljava/lang/String;)V", (void *) receivedIntegrityCheckClassic},
+         {"native_receivedCaptchaResult", "(IIILjava/lang/String;)V", (void *) receivedCaptchaResult},
+         {"native_isGoodPrime", "([BI)Z", (void *) isGoodPrime},
+@@ -587,6 +602,10 @@ extern "C" int registerNativeTgNetFunctions(JavaVM *vm, JNIEnv *env) {
+     if (jclass_ConnectionsManager_onRequestWriteToSocket == 0) {
+         return JNI_FALSE;
+     }
++    jclass_ConnectionsManager_inu_onRequestReplaced = env->GetStaticMethodID(jclass_ConnectionsManager, "inu_onRequestReplaced", "(IIZ)V");
++    if (jclass_ConnectionsManager_inu_onRequestReplaced == 0) {
++        return JNI_FALSE;
++    }
+     jclass_ConnectionsManager_onRequestQuickAck = env->GetStaticMethodID(jclass_ConnectionsManager, "onRequestQuickAck", "(II)V");
+     if (jclass_ConnectionsManager_onRequestQuickAck == 0) {
+         return JNI_FALSE;
+@@ -639,6 +658,10 @@ extern "C" int registerNativeTgNetFunctions(JavaVM *vm, JNIEnv *env) {
+     if (jclass_ConnectionsManager_onPremiumFloodWait == 0) {
+         return JNI_FALSE;
+     }
++    jclass_ConnectionsManager_inu_onSendServerError = env->GetStaticMethodID(jclass_ConnectionsManager, "inu_onSendServerError", "(IILjava/lang/String;)V");
++    if (jclass_ConnectionsManager_inu_onSendServerError == 0) {
++        return JNI_FALSE;
++    }
+     jclass_ConnectionsManager_onIntegrityCheckClassic = env->GetStaticMethodID(jclass_ConnectionsManager, "onIntegrityCheckClassic", "(IILjava/lang/String;Ljava/lang/String;)V");
+     if (jclass_ConnectionsManager_onIntegrityCheckClassic == 0) {
+         return JNI_FALSE;
+diff --git a/TMessagesProj/jni/audio.c b/TMessagesProj/jni/audio.c
+index 5c10c7ade15739f3e93ff84ff0e04b196d92c1e2..b5d823020acaebde62e99fefca9a4a9f14a068f5 100644
+--- a/TMessagesProj/jni/audio.c
++++ b/TMessagesProj/jni/audio.c
+@@ -292,6 +292,10 @@ void cleanupRecorder() {
+         free(_filePath);
+         _filePath = 0;
+     }
++    if (inopt.comments) {
++        free(inopt.comments);
++        inopt.comments = 0;
++    }
+     memset(&os, 0, sizeof(ogg_stream_state));
+     memset(&inopt, 0, sizeof(oe_enc_opt));
+     memset(&header, 0, sizeof(OpusHeader));
+@@ -432,6 +436,7 @@ int initRecorder(const char *path, opus_int32 sampleRate) {
+     }
+     
+     free(inopt.comments);
++    inopt.comments = 0;
+     
+     return 1;
+ }
+diff --git a/TMessagesProj/jni/gifvideo.cpp b/TMessagesProj/jni/gifvideo.cpp
+index 5379e70f48496cb4bbffd1d9cd97e204566931e9..330fbc273713e4d3c79ed56866f9b02fe86026bf 100644
+--- a/TMessagesProj/jni/gifvideo.cpp
++++ b/TMessagesProj/jni/gifvideo.cpp
+@@ -540,6 +540,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_telegram_ui_Components_AnimatedFileNa
+                     info->audio_stream->codecpar->codec_id == AV_CODEC_ID_ADPCM_IMA_WAV ||
+                     info->audio_stream->codecpar->codec_id == AV_CODEC_ID_OPUS;
+             dataArr[PARAM_NUM_HAS_AUDIO] = 1;
++            dataArr[PARAM_NUM_AUDIO_FRAME_SIZE] = (jint) (info->audio_stream->codecpar->bit_rate / 8 * info->fmt_ctx->duration / AV_TIME_BASE);
+         } else {
+             dataArr[PARAM_NUM_HAS_AUDIO] = 0;
+         }
+@@ -675,10 +676,17 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_telegram_ui_Components_AnimatedFileN
+         }
+         if (video_stream_index != -1) {
+             AVStream* video_stream = info->fmt_ctx->streams[video_stream_index];
+-            if (video_stream->avg_frame_rate.den && video_stream->avg_frame_rate.num) {
+-                fps = av_q2d(video_stream->avg_frame_rate);
+-            } else if(video_stream->r_frame_rate.den && video_stream->r_frame_rate.num) {
+-                fps = av_q2d(video_stream->r_frame_rate);
++            // avg_frame_rate is unusable for matroska/webm (often 0/0, or the mean of a
++            // variable frame rate); r_frame_rate is the smallest rate representing every
++            // timestamp, i.e. an upper bound. Matches the codec split in getVideoInfo.
++            bool preferAverage = video_stream->codecpar->codec_id == AV_CODEC_ID_H264 ||
++                                 video_stream->codecpar->codec_id == AV_CODEC_ID_HEVC;
++            AVRational preferred = preferAverage ? video_stream->avg_frame_rate : video_stream->r_frame_rate;
++            AVRational fallback = preferAverage ? video_stream->r_frame_rate : video_stream->avg_frame_rate;
++            if (preferred.den && preferred.num) {
++                fps = av_q2d(preferred);
++            } else if (fallback.den && fallback.num) {
++                fps = av_q2d(fallback);
+             } else {
+                 /*
+                 int ticks = video_stream->codec->ticks_per_frame;
+@@ -686,7 +694,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_telegram_ui_Components_AnimatedFileN
+                  */
+             }
+         }
+-        dataArr[5] = (int32_t) fps;
++        dataArr[5] = (int32_t) ceil(fps);
+         //(int32_t) (1000 * info->video_stream->duration * av_q2d(info->video_stream->time_base));
+         env->ReleaseIntArrayElements(data, dataArr, 0);
+     }
+diff --git a/TMessagesProj/jni/gram-wallet/src/ton_connect.rs b/TMessagesProj/jni/gram-wallet/src/ton_connect.rs
+index 3b7cb87fdccf92c609350b00a80db063294d2775..830e0fa6c293c9ed5dfc52108499aa059f7df4ea 100644
+--- a/TMessagesProj/jni/gram-wallet/src/ton_connect.rs
++++ b/TMessagesProj/jni/gram-wallet/src/ton_connect.rs
+@@ -125,6 +125,7 @@ impl Session {
+         // The descriptor uses the immutable anchor; the derived session below
+         // exposes the current signing key separately for the MTProto key check.
+         let anchor = rotation_mnemonic_public_key(normalized.to_string())
++            .or_else(|_| private_key_public_key(normalized.to_string()))
+             .map_err(|_| invalid("Invalid wallet recovery phrase"))?;
+         let lifecycle = WalletLifecycle::new(Arc::new(PhraseHost(normalized)));
+         // Gram Wallet currently uses mainnet, as does the Android WalletClient.
+diff --git a/TMessagesProj/jni/intro/IntroRenderer.c b/TMessagesProj/jni/intro/IntroRenderer.c
+index a999f94f2fe1f153160e5881d4a5a5e2aa99c94f..23448dc1b36cdf994a402d85da79f9100f1bbe01 100644
+--- a/TMessagesProj/jni/intro/IntroRenderer.c
++++ b/TMessagesProj/jni/intro/IntroRenderer.c
+@@ -2725,8 +2725,10 @@ JNIEXPORT void Java_org_telegram_messenger_Intro_onSurfaceCreated(JNIEnv *env, j
+ 
+     telegram_sphere = create_textured_rectangle(CSizeMake(150, 150), telegram_sphere_texture);
+     telegram_mask = create_textured_rectangle(CSizeMake(200, 150), telegram_mask_texture);
+-    telegram_plane = create_textured_rectangle(CSizeMake(82, 74), telegram_plane_texture);
+-    telegram_plane.params.anchor = xyzMake(6, -5, 0);
++    telegram_plane = create_textured_rectangle(CSizeMake(120, 108), telegram_plane_texture);
++    // anchor was (6, -5) to compensate for the stock paper-plane art being off-center
++    // in its own bounds; our glyph is symmetric, so no compensation is needed.
++    telegram_plane.params.anchor = xyzMake(0, 0, 0);
+ 
+     fast_body = create_textured_rectangle(CSizeMake(148, 148), fast_body_texture);
+ 
+diff --git a/TMessagesProj/jni/lottie.cpp b/TMessagesProj/jni/lottie.cpp
+index 9926aa567af6eebfee0168706ff3b560fa34eda7..7305be0ec2288c46aed8714998619dfc799354eb 100644
+--- a/TMessagesProj/jni/lottie.cpp
++++ b/TMessagesProj/jni/lottie.cpp
+@@ -134,6 +134,52 @@ static bool writeMetadata(JNIEnv *env, jintArray data, TLottieInstance *instance
+     return true;
+ }
+ 
++// tlottie stretches the composition to the target size, rlottie fitted it preserving aspect ratio
++template<typename Pixel, typename Render>
++static int32_t renderFitted(const TLottieInstance *instance, const AndroidBitmapInfo &info,
++                            void *rawPixels, bool clear, Render render) {
++    const uint32_t contentWidth = tlottie_width(instance);
++    const uint32_t contentHeight = tlottie_height(instance);
++    uint32_t width = info.width;
++    uint32_t height = info.height;
++    if (contentWidth != 0 && contentHeight != 0) {
++        const uint64_t widthByContentHeight = static_cast<uint64_t>(info.width) * contentHeight;
++        const uint64_t heightByContentWidth = static_cast<uint64_t>(info.height) * contentWidth;
++        if (widthByContentHeight > heightByContentWidth) {
++            width = std::max<uint32_t>(1, static_cast<uint32_t>((heightByContentWidth + contentHeight / 2) / contentHeight));
++        } else if (widthByContentHeight < heightByContentWidth) {
++            height = std::max<uint32_t>(1, static_cast<uint32_t>((widthByContentHeight + contentWidth / 2) / contentWidth));
++        }
++    }
++    auto *bytes = static_cast<uint8_t *>(rawPixels);
++    const size_t count = static_cast<size_t>(width) * height;
++    if (width == info.width && height == info.height && info.stride == width * sizeof(Pixel)) {
++        return render(width, height, reinterpret_cast<Pixel *>(bytes), count);
++    }
++    const uint32_t left = (info.width - width) / 2;
++    const uint32_t top = (info.height - height) / 2;
++    auto *region = bytes + static_cast<size_t>(top) * info.stride + left * sizeof(Pixel);
++    std::vector<Pixel> temporary(count);
++    if (!clear) {
++        for (uint32_t y = 0; y < height; ++y) {
++            std::copy_n(reinterpret_cast<const Pixel *>(region + static_cast<size_t>(y) * info.stride),
++                        width, temporary.data() + static_cast<size_t>(y) * width);
++        }
++    }
++    const int32_t result = render(width, height, temporary.data(), count);
++    if (result != TLOTTIE_OK) return result;
++    if (clear) {
++        for (uint32_t y = 0; y < info.height; ++y) {
++            std::fill_n(reinterpret_cast<Pixel *>(bytes + static_cast<size_t>(y) * info.stride), info.width, Pixel{});
++        }
++    }
++    for (uint32_t y = 0; y < height; ++y) {
++        std::copy_n(temporary.data() + static_cast<size_t>(y) * width, width,
++                    reinterpret_cast<Pixel *>(region + static_cast<size_t>(y) * info.stride));
++    }
++    return result;
++}
++
+ } // namespace
+ 
+ extern "C" {
+@@ -197,62 +243,19 @@ JNIEXPORT jint JNICALL Java_org_telegram_ui_Components_RLottieNative_nGetFrame(
+          bitmapInfo.format != ANDROID_BITMAP_FORMAT_A_8)) return 0;
+     void *rawPixels = nullptr;
+     if (AndroidBitmap_lockPixels(env, bitmap, &rawPixels) < 0) return 0;
+-    const size_t count = static_cast<size_t>(bitmapInfo.width) * bitmapInfo.height;
+     int32_t result;
+     if (bitmapInfo.format == ANDROID_BITMAP_FORMAT_A_8) {
+-        std::vector<uint8_t> temporary;
+-        auto *alpha = static_cast<uint8_t *>(rawPixels);
+-        if (bitmapInfo.stride != bitmapInfo.width) {
+-            temporary.resize(count);
+-            alpha = temporary.data();
+-            if (!clear) {
+-                const auto *source = static_cast<const uint8_t *>(rawPixels);
+-                for (uint32_t y = 0; y < bitmapInfo.height; ++y) {
+-                    std::copy_n(source + static_cast<size_t>(y) * bitmapInfo.stride,
+-                                bitmapInfo.width,
+-                                alpha + static_cast<size_t>(y) * bitmapInfo.width);
+-                }
+-            }
+-        }
+-        result = tlottie_render_alpha8_with_options(instance, static_cast<float>(frame),
+-                bitmapInfo.width, bitmapInfo.height, alpha, count, 1,
+-                kDefaultCurveTolerance, clear ? 1 : 0);
+-        if (result == TLOTTIE_OK && !temporary.empty()) {
+-            auto *destination = static_cast<uint8_t *>(rawPixels);
+-            for (uint32_t y = 0; y < bitmapInfo.height; ++y) {
+-                std::copy_n(alpha + static_cast<size_t>(y) * bitmapInfo.width, bitmapInfo.width,
+-                            destination + static_cast<size_t>(y) * bitmapInfo.stride);
+-            }
+-        }
++        result = renderFitted<uint8_t>(instance, bitmapInfo, rawPixels, clear,
++                [&](uint32_t width, uint32_t height, uint8_t *pixels, size_t count) {
++                    return tlottie_render_alpha8_with_options(instance, static_cast<float>(frame),
++                            width, height, pixels, count, 1, kDefaultCurveTolerance, clear ? 1 : 0);
++                });
+     } else {
+-        std::vector<uint32_t> temporary;
+-        auto *pixels = static_cast<uint32_t *>(rawPixels);
+-        if (bitmapInfo.stride != bitmapInfo.width * sizeof(uint32_t)) {
+-            temporary.resize(count);
+-            pixels = temporary.data();
+-            if (!clear) {
+-                const auto *source = static_cast<const uint8_t *>(rawPixels);
+-                for (uint32_t y = 0; y < bitmapInfo.height; ++y) {
+-                    std::copy_n(
+-                            reinterpret_cast<const uint32_t *>(
+-                                    source + static_cast<size_t>(y) * bitmapInfo.stride),
+-                            bitmapInfo.width,
+-                            pixels + static_cast<size_t>(y) * bitmapInfo.width);
+-                }
+-            }
+-        }
+-        result = tlottie_render_with_options(instance, static_cast<float>(frame),
+-                bitmapInfo.width, bitmapInfo.height, pixels, count, 1,
+-                kDefaultCurveTolerance, clear ? 1 : 0);
+-        if (result == TLOTTIE_OK) {
+-            if (!temporary.empty()) {
+-                auto *destination = static_cast<uint8_t *>(rawPixels);
+-                for (uint32_t y = 0; y < bitmapInfo.height; ++y) {
+-                    std::copy_n(pixels + static_cast<size_t>(y) * bitmapInfo.width, bitmapInfo.width,
+-                                reinterpret_cast<uint32_t *>(destination + static_cast<size_t>(y) * bitmapInfo.stride));
+-                }
+-            }
+-        }
++        result = renderFitted<uint32_t>(instance, bitmapInfo, rawPixels, clear,
++                [&](uint32_t width, uint32_t height, uint32_t *pixels, size_t count) {
++                    return tlottie_render_with_options(instance, static_cast<float>(frame),
++                            width, height, pixels, count, 1, kDefaultCurveTolerance, clear ? 1 : 0);
++                });
+     }
+     AndroidBitmap_unlockPixels(env, bitmap);
+     return result == TLOTTIE_OK ? frame : -5;
+diff --git a/TMessagesProj/jni/prebuild/build_rust_bundle.sh b/TMessagesProj/jni/prebuild/build_rust_bundle.sh
+index 747098de6b9d2e404e7b06ac85c3e710ae040594..8a8a764be02fa2c1e5b6fb788405ca8690741590 100755
+--- a/TMessagesProj/jni/prebuild/build_rust_bundle.sh
++++ b/TMessagesProj/jni/prebuild/build_rust_bundle.sh
+@@ -112,10 +112,10 @@ for abi in $ABIS; do
+     fi
+     CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS$1"
+   }
+-  append_rustflag "--remap-path-prefix=$jni_dir=/jni"
+-  append_rustflag "--remap-path-prefix=$target_dir=/rust-bundle-target"
++  append_rustflag "--remap-path-prefix=$(native_path "$jni_dir")=/jni"
++  append_rustflag "--remap-path-prefix=$(native_path "$target_dir")=/rust-bundle-target"
+   append_rustflag "--remap-path-prefix=$rust_sysroot=/rust-sysroot"
+-  append_rustflag "--remap-path-prefix=$rust_cargo_home=/cargo-home"
++  append_rustflag "--remap-path-prefix=$(native_path "$rust_cargo_home")=/cargo-home"
+   append_rustflag "-Cdebuginfo=0"
+   # The Rust code keeps its unwind tables (.eh_frame): panics abort, so nothing unwinds through it, but crash reports
+   # and profilers walk the stack with them. RUST_UNWIND_TABLES=no drops them (about 340 KB on arm64) at the cost
+@@ -140,10 +140,10 @@ for abi in $ABIS; do
+   clang="$NDK_TOOLCHAIN/bin/${clang_triple}${API}-clang"
+   target_env=$(printf '%s' "$rust_target" | tr '-' '_')
+   target_key=$(printf '%s' "$rust_target" | tr '[:lower:]-' '[:upper:]_')
+-  export "CC_$target_env=$clang"
+-  export "CXX_$target_env=$clang++"
++  export "CC_$target_env=$clang$NDK_CLANG_SUFFIX"
++  export "CXX_$target_env=$clang++$NDK_CLANG_SUFFIX"
+   export "AR_$target_env=$ar"
+-  export "CARGO_TARGET_${target_key}_LINKER=$clang"
++  export "CARGO_TARGET_${target_key}_LINKER=$clang$NDK_CLANG_SUFFIX"
+ 
+   echo "Building $abi ($rust_target)"
+   cargo build --lib --locked --profile "$profile" --target "$rust_target"
+diff --git a/TMessagesProj/jni/prebuild/build_wallet_engine.sh b/TMessagesProj/jni/prebuild/build_wallet_engine.sh
+index d8e2267e65795f19baf60fd6e5ab09ebdee1fb1d..663ed8af5dc238c79209061337294b123b941827 100755
+--- a/TMessagesProj/jni/prebuild/build_wallet_engine.sh
++++ b/TMessagesProj/jni/prebuild/build_wallet_engine.sh
+@@ -35,11 +35,11 @@ export CARGO_INCREMENTAL=0
+ rust_sysroot="$(rustc --print sysroot)"
+ rust_cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+ rustflags=(
+-    "--remap-path-prefix=$ENGINE_DIR=/wallet-engine"
+-    "--remap-path-prefix=$ADAPTER_DIR=/gram-wallet"
+-    "--remap-path-prefix=$BUILD_DIR=/wallet-engine-target"
++    "--remap-path-prefix=$(native_path "$ENGINE_DIR")=/wallet-engine"
++    "--remap-path-prefix=$(native_path "$ADAPTER_DIR")=/gram-wallet"
++    "--remap-path-prefix=$(native_path "$BUILD_DIR")=/wallet-engine-target"
+     "--remap-path-prefix=$rust_sysroot=/rust-sysroot"
+-    "--remap-path-prefix=$rust_cargo_home=/cargo-home"
++    "--remap-path-prefix=$(native_path "$rust_cargo_home")=/cargo-home"
+     "-Cdebuginfo=0"
+     "-Crelocation-model=pic"
+ )
+@@ -52,6 +52,7 @@ export CARGO_ENCODED_RUSTFLAGS
+ case "$host_os" in
+     Darwin) host_library=libgram_wallet.dylib ;;
+     Linux) host_library=libgram_wallet.so ;;
++    Windows) host_library=gram_wallet.dll ;;
+ esac
+ echo "Generating Wallet Engine C++ bindings with $(rustc --version)"
+ cargo rustc --manifest-path "$ADAPTER_DIR/Cargo.toml" \
+diff --git a/TMessagesProj/jni/prebuild/common.sh b/TMessagesProj/jni/prebuild/common.sh
+index ca896b2107ca5aba6591c492ef658fdacf88bed2..efd94ef7d0275d1c3b3d96ae63a85c1557d655fb 100755
+--- a/TMessagesProj/jni/prebuild/common.sh
++++ b/TMessagesProj/jni/prebuild/common.sh
+@@ -17,6 +17,9 @@ API="${API:-21}"
+ ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64 x86}"
+ 
+ host_os="$(uname -s)"
++case "$host_os" in
++    MINGW*|MSYS*) host_os=Windows ;;
++esac
+ case "$host_os" in
+     Darwin)
+         DEFAULT_ANDROID_SDK_ROOT="$HOME/Library/Android/sdk"
+@@ -24,6 +27,9 @@ case "$host_os" in
+     Linux)
+         DEFAULT_ANDROID_SDK_ROOT="$HOME/Android/Sdk"
+         ;;
++    Windows)
++        DEFAULT_ANDROID_SDK_ROOT="$(cygpath -m "${LOCALAPPDATA:-$HOME/AppData/Local}")/Android/Sdk"
++        ;;
+     *)
+         echo "ERROR: unsupported host OS: $host_os" >&2
+         return 1 2>/dev/null || exit 1
+@@ -32,6 +38,10 @@ esac
+ 
+ ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$DEFAULT_ANDROID_SDK_ROOT}"
+ ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_SDK_ROOT/ndk/$NDK_VERSION}"
++if [[ "$host_os" == Windows ]]; then
++    ANDROID_SDK_ROOT="$(cygpath -m "$ANDROID_SDK_ROOT")"
++    ANDROID_NDK_HOME="$(cygpath -m "$ANDROID_NDK_HOME")"
++fi
+ TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+ 
+ # Resolve the host-specific LLVM prebuilt directory once for scripts that call
+@@ -63,8 +73,25 @@ case "$host_os" in
+                 ;;
+         esac
+         ;;
++    Windows)
++        NDK_HOST_TAG="windows-x86_64"
++        ;;
+ esac
+ NDK_TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$NDK_HOST_TAG"
++NDK_CLANG_SUFFIX=""
++if [[ "$host_os" == Windows ]]; then
++    NDK_CLANG_SUFFIX=".cmd"
++fi
++
++# MSYS converts single POSIX paths for native tools but not paths packed into
++# one value, such as CARGO_ENCODED_RUSTFLAGS
++native_path() {
++    if [[ "$host_os" == Windows ]]; then
++        cygpath -m "$1"
++    else
++        printf '%s\n' "$1"
++    fi
++}
+ 
+ # Make C/C++ outputs independent from the absolute checkout path.  Clang may
+ # otherwise embed /Users/... on macOS and /home/... on Linux into object files
+@@ -76,7 +103,9 @@ NDK_TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$NDK_HOST_TAG"
+ REPRODUCIBLE_SOURCE_ROOT="${REPRODUCIBLE_SOURCE_ROOT:-/jni}"
+ REPRODUCIBLE_NDK_ROOT="${REPRODUCIBLE_NDK_ROOT:-/android-ndk}"
+ 
+-REPRODUCIBLE_PATH_FLAGS="-ffile-prefix-map=$JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -fdebug-prefix-map=$JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -fmacro-prefix-map=$JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -ffile-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT -fdebug-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT -fmacro-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT"
++# entiny: a POSIX path in CFLAGS makes MSYS rewrite the whole value as a path list for native cargo
++REPRODUCIBLE_JNI_DIR="$(native_path "$JNI_DIR")"
++REPRODUCIBLE_PATH_FLAGS="-ffile-prefix-map=$REPRODUCIBLE_JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -fdebug-prefix-map=$REPRODUCIBLE_JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -fmacro-prefix-map=$REPRODUCIBLE_JNI_DIR=$REPRODUCIBLE_SOURCE_ROOT -ffile-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT -fdebug-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT -fmacro-prefix-map=$ANDROID_NDK_HOME=$REPRODUCIBLE_NDK_ROOT"
+ 
+ # Produce final static-library objects directly. Avoid post-build strip/objcopy,
+ # which can invalidate SHT_LLVM_ADDRSIG used by LLD --icf=safe.
+diff --git a/TMessagesProj/jni/secureid_ocr.cpp b/TMessagesProj/jni/secureid_ocr.cpp
+index a865ef0527708c11c6cb5a5ab3851ba558a1a1dc..ce3fcf8f10aede7ffc6202d1b305b6f96dbb0db4 100644
+--- a/TMessagesProj/jni/secureid_ocr.cpp
++++ b/TMessagesProj/jni/secureid_ocr.cpp
+@@ -508,6 +508,9 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
+ 							break;
+ 						}else{
+ 							// restart the search because now we've (hopefully) found the real padding
++							for(jobject rect : rects){
++								env->DeleteLocalRef(rect);
++							}
+ 							rects.erase(rects.begin(), rects.end());
+ 						}
+ 					}
+@@ -551,6 +554,7 @@ extern "C" JNIEXPORT jobjectArray Java_org_telegram_messenger_MrzRecognizer_bina
+ 				int i=0;
+ 				for(std::vector<jobject>::iterator r=rects.begin();r!=rects.end();++r){
+ 					env->SetObjectArrayElement(lineArray, i, *r);
++					env->DeleteLocalRef(*r);
+ 					i++;
+ 				}
+ 				result.push_back(lineArray);
+@@ -617,6 +621,7 @@ extern "C" JNIEXPORT jstring Java_org_telegram_messenger_MrzRecognizer_performRe
+ 		if(row!=numRows-1)
+ 			res+="\n";
+ 	}
++	AndroidBitmap_unlockPixels(env, bitmap);
+ 	genann_free(ann);
+ 	return env->NewStringUTF(res.c_str());
+ }
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+index 7699f0b43d3ea64bf13a4000fdd1eb29adea416d..240609499993982bbf744fa310c596f6275e979a 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
++++ b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+@@ -128,24 +128,28 @@ ConnectionsManager::~ConnectionsManager() {
+     pthread_mutex_destroy(&mutex);
+ }
+ 
++#define INU_CM_CASE(n) case n: { static ConnectionsManager instance(n); return instance; }
++
+ ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
++    static_assert(MAX_ACCOUNT_COUNT == 16, "extend the INU_CM_CASE list below");
+     switch (instanceNum) {
+-        case 0:
+-            static ConnectionsManager instance0(0);
+-            return instance0;
+-        case 1:
+-            static ConnectionsManager instance1(1);
+-            return instance1;
+-        case 2:
+-            static ConnectionsManager instance2(2);
+-            return instance2;
+-        case 3:
+-            static ConnectionsManager instance3(3);
+-            return instance3;
+-        case 4:
++        INU_CM_CASE(0)
++        INU_CM_CASE(1)
++        INU_CM_CASE(2)
++        INU_CM_CASE(3)
++        INU_CM_CASE(4)
++        INU_CM_CASE(5)
++        INU_CM_CASE(6)
++        INU_CM_CASE(7)
++        INU_CM_CASE(8)
++        INU_CM_CASE(9)
++        INU_CM_CASE(10)
++        INU_CM_CASE(11)
++        INU_CM_CASE(12)
++        INU_CM_CASE(13)
++        INU_CM_CASE(14)
+         default:
+-            static ConnectionsManager instance4(4);
+-            return instance4;
++        INU_CM_CASE(15)
+     }
+ }
+ 
+@@ -194,10 +198,11 @@ void ConnectionsManager::select() {
+                 break;
+             }
+         }
++        bool keepForGeneric = inu_backgroundPauseTime != 0 && llabs(now - inu_backgroundPauseTime) < INU_CONNECTION_BACKGROUND_PENDING_KEEP_TIME;
+         if (!dontSleep) {
+             for (auto & runningRequest : runningRequests) {
+                 Request *request = runningRequest.get();
+-                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload) {
++                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload || (keepForGeneric && request->connectionType & ConnectionTypeGeneric && !request->cancelled)) {
+                     dontSleep = true;
+                     break;
+                 }
+@@ -206,7 +211,7 @@ void ConnectionsManager::select() {
+         if (!dontSleep) {
+             for (auto & iter : requestsQueue) {
+                 Request *request = iter.get();
+-                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload) {
++                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload || (keepForGeneric && request->connectionType & ConnectionTypeGeneric && !request->cancelled)) {
+                     dontSleep = true;
+                     break;
+                 }
+@@ -221,7 +226,7 @@ void ConnectionsManager::select() {
+             return;
+         } else {
+             lastPauseTime = now;
+-            if (LOGS_ENABLED) DEBUG_D("don't sleep because of a recent, upload or download request");
++            if (LOGS_ENABLED) DEBUG_D("don't sleep because of a recent, upload, download or pending generic request");
+         }
+     }
+     if (networkPaused) {
+@@ -658,6 +663,9 @@ bool ConnectionsManager::processRequestResult(Request *request, std::unique_ptr<
+                             request->minStartTime = request->startTime + (request->serverFailureCount > 10 ? 10 : request->serverFailureCount);
+                         }
+                         request->serverFailureCount++;
++                        if (request->serverFailureCount >= 2 && !isWorkerBusy && (request->requestFlags & RequestFlagInvokeAfter) != 0 && delegate != nullptr) {
++                            delegate->inu_onSendServerError(instanceNum, error->error_code, error->error_message);
++                        }
+                     }
+                     discardResponse = true;
+                 } else if (failServerErrors && error->error_code == -504) {
+@@ -1025,6 +1033,28 @@ void ConnectionsManager::switchBackend(bool restart) {
+     });
+ }
+ 
++void ConnectionsManager::inu_replaceNotSentRequest(int32_t token, NativeByteBuffer *data, std::function<void(bool)> onDone) {
++    scheduleTask([&, token, data, onDone] {
++        for (auto queue : {&requestsQueue, &waitingLoginRequests}) {
++            for (auto &request : *queue) {
++                if (request->requestToken != token) {
++                    continue;
++                }
++                auto apiRequest = dynamic_cast<TL_api_request *>(request->rawRequest);
++                if (request->cancelled || request->inu_sent || apiRequest == nullptr) {
++                    break;
++                }
++                apiRequest->request->reuse();
++                apiRequest->request = data;
++                onDone(true);
++                return;
++            }
++        }
++        data->reuse();
++        onDone(false);
++    });
++}
++
+ void ConnectionsManager::removeRequestFromGuid(int32_t requestToken) {
+     auto iter2 = guidsByRequests.find(requestToken);
+     if (iter2 != guidsByRequests.end()) {
+@@ -1777,6 +1807,7 @@ void ConnectionsManager::resumeNetwork(bool partial) {
+         } else {
+             lastPauseTime = 0;
+             lastMonotonicPauseTime = 0;
++            inu_backgroundPauseTime = 0;
+             lastSystemPauseTime = 0;
+             networkPaused = false;
+             if (LOGS_ENABLED) DEBUG_D("wakeup network account%u", instanceNum);
+@@ -1792,7 +1823,7 @@ void ConnectionsManager::pauseNetwork() {
+     if (lastPauseTime != 0) {
+         return;
+     }
+-    lastMonotonicPauseTime = lastPauseTime = getCurrentTimeMonotonicMillis();
++    inu_backgroundPauseTime = lastMonotonicPauseTime = lastPauseTime = getCurrentTimeMonotonicMillis();
+     lastSystemPauseTime = getCurrentTime();
+     scheduleTask([&] {
+         engineSetOnline(false);
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.h b/TMessagesProj/jni/tgnet/ConnectionsManager.h
+index 99bb4ca02ac89a2f46be0be8334578fe8552bde3..84ed31f9b199419c5ce8682fc492cf3909b0bb9a 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManager.h
++++ b/TMessagesProj/jni/tgnet/ConnectionsManager.h
+@@ -87,6 +87,7 @@ public:
+     static void useJavaVM(JavaVM *vm, bool useJavaByteBuffers);
+ #endif
+     void failNotRunningRequest(int32_t token);
++    void inu_replaceNotSentRequest(int32_t token, NativeByteBuffer *data, std::function<void(bool)> onDone);
+     void receivedIntegrityCheckClassic(int32_t requestToken, std::string nonce, std::string token);
+     void receivedCaptchaResult(int32_t requestToken, int32_t generation, std::string token);
+     void moveToDatacenter(uint32_t datacenterId);
+@@ -177,6 +178,7 @@ private:
+     int32_t nextSleepTimeout = CONNECTION_BACKGROUND_KEEP_TIME;
+     int64_t lastPauseTime = 0;
+     int64_t lastMonotonicPauseTime = 0;
++    int64_t inu_backgroundPauseTime = 0;
+     int32_t lastSystemPauseTime = 0;
+     ConnectionState connectionState = ConnectionStateConnecting;
+     std::map<int32_t, std::vector<int32_t>> requestsByGuids;
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManagerEngine.cpp b/TMessagesProj/jni/tgnet/ConnectionsManagerEngine.cpp
+index 017e2c5e67dbc21c1c943bf20b9d3bfcac0d0829..f89fe3350c3a5026edc67062fddcf33293fe9645 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManagerEngine.cpp
++++ b/TMessagesProj/jni/tgnet/ConnectionsManagerEngine.cpp
+@@ -520,6 +520,7 @@ void ConnectionsManager::engineSendRequest(Request *request, EngineSession *sess
+         engine->requests.find(engine->lastInvokeAfterRequest) != engine->requests.end()) {
+         value.invoke_after = engine->lastInvokeAfterRequest;
+     }
++    request->inu_sent = true;
+     mt_session_send(EngineHost::getInstance()->engine(), session->handle, &value);
+     buffer->reuse();
+ 
+diff --git a/TMessagesProj/jni/tgnet/Defines.h b/TMessagesProj/jni/tgnet/Defines.h
+index 40c7f5504e8e08e9ef9762ec39b3907817321534..ae1b71512e576907206cc7d8db4f14de123e6b3f 100644
+--- a/TMessagesProj/jni/tgnet/Defines.h
++++ b/TMessagesProj/jni/tgnet/Defines.h
+@@ -21,7 +21,8 @@
+ #define DEFAULT_DATACENTER_ID INT_MAX
+ #define DC_UPDATE_TIME 60 * 60
+ #define CONNECTION_BACKGROUND_KEEP_TIME 10000
+-#define MAX_ACCOUNT_COUNT 5
++#define INU_CONNECTION_BACKGROUND_PENDING_KEEP_TIME 120000
++#define MAX_ACCOUNT_COUNT 16
+ 
+ #define USE_IPV4_ONLY 0
+ #define USE_IPV6_ONLY 1
+@@ -130,6 +131,7 @@ typedef struct ConnectiosManagerDelegate {
+     virtual void onIntegrityCheckClassic(int32_t instanceNum, int32_t requestToken, std::string project, std::string nonce) = 0;
+     virtual void onCaptchaCheck(int32_t instanceNum, int32_t requestToken, int32_t generation, std::string action, std::string key_id) = 0;
+     virtual void onRequestServerError(int32_t instanceNum, int32_t requestToken, int32_t code, std::string text, int64_t messageId) = 0;
++    virtual void inu_onSendServerError(int32_t instanceNum, int32_t code, std::string message) = 0;
+ } ConnectiosManagerDelegate;
+ 
+ #define AllConnectionTypes ConnectionTypeGeneric | ConnectionTypeDownload | ConnectionTypeUpload
+diff --git a/TMessagesProj/jni/tgnet/Request.h b/TMessagesProj/jni/tgnet/Request.h
+index 345b908aec4c23d8739af2f5afb1cc22e2d432e5..d3296b0d1c21df8656f6accbad62f6e146ec7586 100644
+--- a/TMessagesProj/jni/tgnet/Request.h
++++ b/TMessagesProj/jni/tgnet/Request.h
+@@ -43,6 +43,7 @@ public:
+     int32_t startTime = 0;
+     int64_t startTimeMillis = 0;
+     int32_t minStartTime = 0;
++    bool inu_sent = false;
+     int32_t instanceNum = 0;
+     uint32_t serverFailureCount = 0;
+     // The engine's id of the request while the engine carries it, and the session it went on.
+diff --git a/TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp b/TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp
+index 39bcdd8a6b9d7aa2e5aa9d4af9ffd916895f81bf..6f7ac50b3cb0cfa342b1ee7f797f6a68a46647d5 100644
+--- a/TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp
++++ b/TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp
+@@ -510,7 +510,11 @@ jobject asJavaFinalState(JNIEnv *env, const FinalState &finalState) {
+     jstring debugLog = env->NewStringUTF(finalState.debugLog.c_str());
+     jobject trafficStats = asJavaTrafficStats(env, finalState.trafficStats);
+     auto isRatingSuggested = static_cast<jboolean>(finalState.isRatingSuggested);
+-    return env->NewObject(FinalStateClass, FinalStateInitMethod, persistentState, debugLog, trafficStats, isRatingSuggested);
++    jobject result = env->NewObject(FinalStateClass, FinalStateInitMethod, persistentState, debugLog, trafficStats, isRatingSuggested);
++    env->DeleteLocalRef(persistentState);
++    env->DeleteLocalRef(debugLog);
++    env->DeleteLocalRef(trafficStats);
++    return result;
+ }
+ 
+ jobject asJavaFingerprint(JNIEnv *env, const std::string& hash, const std::string& setup, const std::string& fingerprint) {
+@@ -846,7 +850,9 @@ JNIEXPORT void JNICALL Java_org_telegram_messenger_voip_NativeInstance_prepareFo
+ void onEmitJoinPayload(const std::shared_ptr<PlatformContext>& platformContext, const GroupJoinPayload& payload) {
+     JNIEnv *env = webrtc::AttachCurrentThreadIfNeeded();
+     jobject globalRef = ((AndroidContext *) platformContext.get())->getJavaGroupInstance();
+-    env->CallVoidMethod(globalRef, env->GetMethodID(NativeInstanceClass, "onEmitJoinPayload", "(Ljava/lang/String;I)V"), env->NewStringUTF(payload.json.c_str()), (jint) payload.audioSsrc);
++    jstring json = env->NewStringUTF(payload.json.c_str());
++    env->CallVoidMethod(globalRef, env->GetMethodID(NativeInstanceClass, "onEmitJoinPayload", "(Ljava/lang/String;I)V"), json, (jint) payload.audioSsrc);
++    env->DeleteLocalRef(json);
+ }
+ 
+ extern "C"
+@@ -1268,9 +1274,15 @@ JNIEXPORT void JNICALL Java_org_telegram_messenger_voip_NativeInstance_stopNativ
+     instance->nativeInstance->stop([instance](const FinalState& finalState) {
+         JNIEnv *env = webrtc::AttachCurrentThreadIfNeeded();
+         jobject globalRef = ((AndroidContext *) instance->_platformContext.get())->getJavaPeerInstance();
+-        const std::string &path = tgvoip::jni::JavaStringToStdString(env, JavaObject(env, globalRef).getStringField("persistentStateFilePath"));
++        jclass globalClass = env->GetObjectClass(globalRef);
++        jstring pathString = JavaObject(env, globalRef, globalClass).getStringField("persistentStateFilePath");
++        const std::string path = tgvoip::jni::JavaStringToStdString(env, pathString);
++        env->DeleteLocalRef(pathString);
++        env->DeleteLocalRef(globalClass);
+         savePersistentState(path.c_str(), finalState.persistentState);
+-        env->CallVoidMethod(globalRef, env->GetMethodID(NativeInstanceClass, "onStop", "(Lorg/telegram/messenger/voip/Instance$FinalState;)V"), asJavaFinalState(env, finalState));
++        jobject javaFinalState = asJavaFinalState(env, finalState);
++        env->CallVoidMethod(globalRef, env->GetMethodID(NativeInstanceClass, "onStop", "(Lorg/telegram/messenger/voip/Instance$FinalState;)V"), javaFinalState);
++        env->DeleteLocalRef(javaFinalState);
+         delete instance;
+     });
+ }
+diff --git a/TMessagesProj/jni/wallet/WalletEngineBridge.cpp b/TMessagesProj/jni/wallet/WalletEngineBridge.cpp
+index 275beb769643e85386c8132f00216a8f26fcba98..06f112755d12334e36b27617959f62bddf99145d 100644
+--- a/TMessagesProj/jni/wallet/WalletEngineBridge.cpp
++++ b/TMessagesProj/jni/wallet/WalletEngineBridge.cpp
+@@ -109,6 +109,11 @@ struct ImportProofRequest {
+     }
+ };
+ 
++bool inu_is_private_key(const std::string &phrase) {
++    ImportProofRequest request(phrase);
++    return we::detect_private_key(request.value.recovery_words);
++}
++
+ class OfflineWalletTransport final : public we::WalletStatuslessHost {
+ public:
+     std::vector<uint8_t> execute_statusless(const we::HttpRequest &) override {
+@@ -516,13 +521,15 @@ Java_org_telegram_ui_Wallet_WalletEngine2_nativeSecretPhraseToPublicKey(
+         SensitiveString phrase(static_cast<size_t>(length));
+         env->GetByteArrayRegion(secret_phrase, 0, length, reinterpret_cast<jbyte *>(phrase.value.data()));
+         if (env->ExceptionCheck()) return nullptr;
+-        auto key = we::rotation_mnemonic_public_key(phrase.value);
++        const bool inu_private_key = inu_is_private_key(phrase.value);
++        const size_t inu_anchor_words = inu_private_key ? 1 : 12;
++        auto key = inu_private_key ? we::private_key_public_key(phrase.value) : we::rotation_mnemonic_public_key(phrase.value);
+         ImportProofRequest parsed(phrase.value);
+-        if (parsed.value.recovery_words.size() == 24) {
++        if (parsed.value.recovery_words.size() == inu_anchor_words + 12) {
+             SensitiveString signing_phrase(0);
+             signing_phrase.value.reserve(phrase.value.size());
+-            for (size_t i = 12; i < 24; ++i) {
+-                if (i != 12) signing_phrase.value.push_back(' ');
++            for (size_t i = inu_anchor_words; i < inu_anchor_words + 12; ++i) {
++                if (i != inu_anchor_words) signing_phrase.value.push_back(' ');
+                 signing_phrase.value.append(parsed.value.recovery_words[i]);
+             }
+             key = we::rotation_mnemonic_public_key(signing_phrase.value);
+@@ -571,6 +578,79 @@ Java_org_telegram_ui_Wallet_WalletEngine2_nativeSecretPhraseToAddress(
+     return nullptr;
+ }
+ 
++extern "C" JNIEXPORT jboolean JNICALL
++Java_desu_inugram_helpers_wallet_WalletKeyHelper_nativeIsPrivateKey(JNIEnv *env, jclass, jbyteArray secret_phrase) {
++    if (!secret_phrase) return JNI_FALSE;
++    try {
++        SensitiveString phrase(static_cast<size_t>(env->GetArrayLength(secret_phrase)));
++        env->GetByteArrayRegion(secret_phrase, 0, static_cast<jsize>(phrase.value.size()), reinterpret_cast<jbyte *>(phrase.value.data()));
++        if (env->ExceptionCheck()) return JNI_FALSE;
++        return inu_is_private_key(phrase.value) ? JNI_TRUE : JNI_FALSE;
++    } catch (...) {
++        return JNI_FALSE;
++    }
++}
++
++extern "C" JNIEXPORT jbyteArray JNICALL
++Java_desu_inugram_helpers_wallet_WalletKeyHelper_nativeNormalizePrivateKey(JNIEnv *env, jclass, jbyteArray secret_phrase) {
++    if (!secret_phrase) return nullptr;
++    try {
++        SensitiveString phrase(static_cast<size_t>(env->GetArrayLength(secret_phrase)));
++        env->GetByteArrayRegion(secret_phrase, 0, static_cast<jsize>(phrase.value.size()), reinterpret_cast<jbyte *>(phrase.value.data()));
++        if (env->ExceptionCheck() || !inu_is_private_key(phrase.value)) return nullptr;
++        constexpr auto reason = we::SecretAccessReason::kSignTonConnectProof;
++        auto host = std::make_shared<EphemeralWalletHost>(reason);
++        ImportProofRequest request(phrase.value);
++        auto descriptor = we::WalletLifecycle::init(host)->import_wallet(request.value);
++        auto bytes = host->read_protected_secret({descriptor.secret_ref, reason, ""});
++        auto result = env->NewByteArray(static_cast<jsize>(bytes.size()));
++        if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
++                                           reinterpret_cast<const jbyte *>(bytes.data()));
++        volatile uint8_t *wipe = bytes.data();
++        for (size_t i = 0; i < bytes.size(); ++i) wipe[i] = 0;
++        return result;
++    } catch (const we::wallet_lifecycle_error::InvalidRecoveryPhrase &) {
++        return nullptr;
++    } catch (const std::bad_alloc &) {
++        throw_java(env, "java/lang/OutOfMemoryError", "Could not read private key");
++    } catch (...) {
++        throw_java(env, "java/lang/IllegalStateException", "Could not read private key");
++    }
++    return nullptr;
++}
++
++extern "C" JNIEXPORT jbyteArray JNICALL
++Java_org_telegram_ui_Wallet_WalletEngine2_nativeInuRecoverWalletSecret(JNIEnv *env, jclass, jlong handle, jbyteArray phrase_bytes) {
++    if (!phrase_bytes) return nullptr;
++    try {
++        auto client = get_client(handle);
++        SensitiveString phrase(static_cast<size_t>(env->GetArrayLength(phrase_bytes)));
++        env->GetByteArrayRegion(phrase_bytes, 0, static_cast<jsize>(phrase.value.size()), reinterpret_cast<jbyte *>(phrase.value.data()));
++        if (env->ExceptionCheck()) return nullptr;
++        ImportProofRequest request(phrase.value);
++        SensitiveString secret(0);
++        auto recovered = client.wallet->recover_wallet_secret(request.value.recovery_words);
++        secret.value.swap(recovered.phrase);
++        auto result = env->NewByteArray(static_cast<jsize>(secret.value.size()));
++        if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(secret.value.size()),
++                                           reinterpret_cast<const jbyte *>(secret.value.data()));
++        return result;
++    } catch (const we::wallet_client_error::InvalidProtectedSecret &) {
++        throw_java(env, "java/lang/IllegalArgumentException", "INU_RECOVER_INVALID");
++    } catch (const we::wallet_client_error::EncryptedCommentLookupFailed &) {
++        throw_java(env, "java/lang/IllegalStateException", "INU_RECOVER_NOT_FOUND");
++    } catch (const we::wallet_client_error::WalletIdentityMismatch &) {
++        throw_java(env, "java/lang/IllegalStateException", "INU_RECOVER_REPLACED");
++    } catch (const std::bad_alloc &) {
++        throw_java(env, "java/lang/OutOfMemoryError", "Could not recover wallet secret");
++    } catch (const std::exception &error) {
++        throw_java(env, "java/lang/IllegalStateException", error.what());
++    } catch (...) {
++        throw_java(env, "java/lang/IllegalStateException", "Could not recover wallet secret");
++    }
++    return nullptr;
++}
++
+ extern "C" JNIEXPORT jboolean JNICALL
+ Java_org_telegram_ui_Wallet_WalletEngine2_isValidCellBoc(JNIEnv *env, jclass, jstring boc) {
+     try {
+@@ -644,17 +724,18 @@ Java_org_telegram_ui_Wallet_WalletEngine2_nativeCreateImportProof(
+         auto host = std::make_shared<EphemeralWalletHost>(we::SecretAccessReason::kSignTonConnectProof);
+         auto lifecycle = we::WalletLifecycle::init(host);
+         auto descriptor = lifecycle->import_wallet(request.value);
+-        if (for_import && request.value.recovery_words.size() == 24) {
++        const size_t anchor_words = we::detect_private_key(request.value.recovery_words) ? 1 : 12;
++        if (for_import && request.value.recovery_words.size() == anchor_words + 12) {
+             // The complete phrase was validated above. MTProto import verifies
+             // with the submitted address-derivation key, not the rotated key.
+             // Importing its first half retains the same address and authorizes
+             // that key for this one proof. Wipe discarded signing words first.
+-            for (size_t i = 12; i < request.value.recovery_words.size(); ++i) {
++            for (size_t i = anchor_words; i < request.value.recovery_words.size(); ++i) {
+                 auto &word = request.value.recovery_words[i];
+                 volatile char *data = word.data();
+                 for (size_t j = 0; j < word.size(); ++j) data[j] = 0;
+             }
+-            request.value.recovery_words.resize(12);
++            request.value.recovery_words.resize(anchor_words);
+             host = std::make_shared<EphemeralWalletHost>(we::SecretAccessReason::kSignTonConnectProof);
+             lifecycle = we::WalletLifecycle::init(host);
+             descriptor = lifecycle->import_wallet(request.value);
+diff --git a/TMessagesProj/jni/webm_encoder.c b/TMessagesProj/jni/webm_encoder.c
+index c909fefd3d939b30bc85522b72f325c86ab353cf..3fb64b55d1cdbf7dc32344455256b2d9072e9d8b 100644
+--- a/TMessagesProj/jni/webm_encoder.c
++++ b/TMessagesProj/jni/webm_encoder.c
+@@ -16,6 +16,30 @@ typedef struct {
+     struct SwsContext *sws_ctx;
+ } EncoderContext;
+ 
++static void destroy_encoder(EncoderContext *ctx) {
++    if (!ctx) {
++        return;
++    }
++    if (ctx->sws_ctx) {
++        sws_freeContext(ctx->sws_ctx);
++        ctx->sws_ctx = NULL;
++    }
++    if (ctx->frame) {
++        av_frame_free(&ctx->frame);
++    }
++    if (ctx->codec_ctx) {
++        avcodec_free_context(&ctx->codec_ctx);
++    }
++    if (ctx->fmt_ctx) {
++        if (ctx->fmt_ctx->oformat && !(ctx->fmt_ctx->oformat->flags & AVFMT_NOFILE)) {
++            avio_closep(&ctx->fmt_ctx->pb);
++        }
++        avformat_free_context(ctx->fmt_ctx);
++        ctx->fmt_ctx = NULL;
++    }
++    free(ctx);
++}
++
+ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_video_WebmEncoder_createEncoder(
+     JNIEnv *env, jobject obj,
+     jstring outputPath_,
+@@ -26,38 +50,41 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_video_WebmEncoder_createEnco
+ 
+     int ret;
+     const char* outputPath = (*env)->GetStringUTFChars(env, outputPath_, 0);
++    if (!outputPath) {
++        return (jlong)0;
++    }
+ 
+     EncoderContext* ctx = (EncoderContext*) malloc(sizeof(EncoderContext));
+     if (!ctx) {
+         LOGE("vp9: failed to alloc context");
+-        return (jlong)0;
++        goto fail;
+     }
+     memset(ctx, 0, sizeof(EncoderContext));
+ 
+     avformat_alloc_output_context2(&ctx->fmt_ctx, NULL, "matroska", outputPath);
+     if (!ctx->fmt_ctx) {
+         LOGE("vp9: no context created!");
+-        return (jlong)0;
++        goto fail;
+     }
+ 
+     if (!(ctx->fmt_ctx->oformat->flags & AVFMT_NOFILE)) {
+         ret = avio_open(&ctx->fmt_ctx->pb, outputPath, AVIO_FLAG_WRITE);
+         if (ret < 0) {
+             LOGE("vp9: failed to write open file %d", ret);
+-            return (jlong) 0;
++            goto fail;
+         }
+     }
+ 
+     AVCodec* codec = avcodec_find_encoder(AV_CODEC_ID_VP9);
+     if (!codec) {
+         LOGE("vp9: no encoder found!");
+-        return 0;
++        goto fail;
+     }
+ 
+     ctx->codec_ctx = avcodec_alloc_context3(codec);
+     if (!ctx->codec_ctx) {
+         LOGE("vp9: failed to create codec ctx");
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     ctx->codec_ctx->codec_id = AV_CODEC_ID_VP9;
+@@ -82,7 +109,7 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_video_WebmEncoder_createEnco
+     ctx->video_stream = avformat_new_stream(ctx->fmt_ctx, codec);
+     if (!ctx->video_stream) {
+         LOGE("vp9: failed to create stream");
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     ctx->video_stream->codecpar->codec_id = ctx->codec_ctx->codec_id;
+@@ -95,19 +122,19 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_video_WebmEncoder_createEnco
+     ret = avcodec_open2(ctx->codec_ctx, codec, NULL);
+     if (ret < 0) {
+         LOGE("vp9: failed to open codec %s", av_err2str(ret));
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     ctx->sws_ctx = sws_getContext(width, height, AV_PIX_FMT_RGBA, width, height, AV_PIX_FMT_YUVA420P, 0, 0, 0, 0);
+     if (!ctx->sws_ctx) {
+         LOGE("vp9: failed to sws_ctx");
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     ctx->frame = av_frame_alloc();
+     if (!ctx->frame) {
+         LOGE("vp9: failed to alloc frame");
+-        return (jlong)0;
++        goto fail;
+     }
+ 
+     ctx->frame->format = ctx->codec_ctx->pix_fmt;
+@@ -116,23 +143,28 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_video_WebmEncoder_createEnco
+     ret = av_frame_get_buffer(ctx->frame, 0);
+     if (ret < 0) {
+         LOGE("vp9: failed to get frame buffer %d", ret);
+-        return (jlong)0;
++        goto fail;
+     }
+ 
+     if (avcodec_parameters_from_context(ctx->video_stream->codecpar, ctx->codec_ctx) < 0) {
+         LOGE("vp9: failed to copy codec parameters to stream");
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     ret = avformat_write_header(ctx->fmt_ctx, NULL);
+     if (ret < 0) {
+         LOGE("vp9: failed to write header %d", ret);
+-        return (jlong) 0;
++        goto fail;
+     }
+ 
+     (*env)->ReleaseStringUTFChars(env, outputPath_, outputPath);
+ 
+     return (jlong)ctx;
++
++fail:
++    (*env)->ReleaseStringUTFChars(env, outputPath_, outputPath);
++    destroy_encoder(ctx);
++    return (jlong)0;
+ }
+ 
+ JNIEXPORT jboolean JNICALL Java_org_telegram_messenger_video_WebmEncoder_writeFrame(
+@@ -221,7 +253,7 @@ JNIEXPORT void JNICALL Java_org_telegram_messenger_video_WebmEncoder_stop(
+             break;
+         } else if (ret < 0) {
+             LOGE("vp9: failed to receive packet %d", ret);
+-            return;
++            break;
+         }
+ 
+         av_packet_rescale_ts(&pkt, ctx->codec_ctx->time_base, ctx->video_stream->time_base);
+@@ -239,21 +271,5 @@ JNIEXPORT void JNICALL Java_org_telegram_messenger_video_WebmEncoder_stop(
+         LOGE("vp9: failed to av_write_trailer %d", ret);
+     }
+ 
+-    if (ctx->frame) {
+-        av_frame_free(&ctx->frame);
+-    }
+-    if (ctx->codec_ctx) {
+-        avcodec_free_context(&ctx->codec_ctx);
+-    }
+-    if (ctx->sws_ctx) {
+-        sws_freeContext(ctx->sws_ctx);
+-    }
+-    if (ctx->fmt_ctx) {
+-        if (!(ctx->fmt_ctx->oformat->flags & AVFMT_NOFILE)) {
+-            avio_closep(&ctx->fmt_ctx->pb);
+-        }
+-        avformat_free_context(ctx->fmt_ctx);
+-    }
+-
+-    free(ctx);
++    destroy_encoder(ctx);
+ }
+\ No newline at end of file

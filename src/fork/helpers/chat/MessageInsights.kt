@@ -13,10 +13,12 @@ import org.telegram.tgnet.tl.TL_keyboard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.telegram.tlgen.*
 
 internal object MessageInsights {
+    private val stampFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.US) }
     private fun s(res: Int) = LocaleController.getString(res)
-    private fun stamp(sec: Int): String = SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.US).format(Date(sec * 1000L))
+    private fun stamp(sec: Int): String = stampFormat.get()!!.format(Date(sec * 1000L))
 
     private class Builder(val out: MutableList<DetailItem>) {
         fun add(title: CharSequence, value: Any?, icon: Int = R.drawable.msg_info, full: String? = null) {
@@ -137,7 +139,7 @@ internal object MessageInsights {
         val isVenue = m is TLRPC.TL_messageMediaVenue
         val isLive = m is TLRPC.TL_messageMediaGeoLive
         if (m !is TLRPC.TL_messageMediaGeo && !isVenue && !isLive) return
-        (m.geo as? TLRPC.TL_geoPoint)?.let { g ->
+        (m.geo as? TLGen_GeoPoint_geoPoint)?.let { g ->
             val coords = String.format(Locale.US, "%.6f, %.6f", g.lat, g._long)
             b.add(s(R.string.AttachLocation), coords, R.drawable.msg_location, String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", g.lat, g._long))
             if (g.accuracy_radius > 0) b.add(s(R.string.InuInsAccuracy), "±${g.accuracy_radius} m", R.drawable.msg_location)

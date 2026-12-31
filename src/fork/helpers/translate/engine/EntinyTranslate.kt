@@ -1,5 +1,7 @@
 package desu.inugram.helpers.translate.engine
 
+import org.telegram.tlgen.*
+
 import desu.inugram.InuConfig
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.NotificationCenter
@@ -130,10 +132,10 @@ object EntinyTranslate {
     fun handleWebPage(
         dialogId: Long,
         msgId: Int,
-        original: TLRPC.TL_webPage,
+        original: TLGen_WebPage_webPage,
         parts: List<Pair<Char, String>>,
         toLang: String,
-        callback: Utilities.Callback4<Boolean, Int, TLRPC.TL_webPage, String>,
+        callback: Utilities.Callback4<Boolean, Int, TLGen_WebPage_webPage, String>,
     ): Boolean {
         val effective = resolveProvider(dialogId, UserConfig.selectedAccount) ?: return false
         return TranslateEngine.enqueueWebPage(

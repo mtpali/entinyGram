@@ -1,0 +1,35 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+index 30eba678bdd82b4bd41f568b2f1b814f69c13776..1566f0aabbc8d1dc48b69e3de2b271d790e3ce9d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+@@ -392,7 +392,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+             }
+         }
+         animation.translationY(0).setDuration(getMoveDuration())
+-                .setInterpolator(translationInterpolator)
++                .setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(translationInterpolator))
+                 .setListener(new AnimatorListenerAdapter() {
+                     @Override
+                     public void onAnimationStart(Animator animator) {
+@@ -1004,7 +1004,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+         if (withThanos) {
+             animatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+         } else if (translationInterpolator != null) {
+-            animatorSet.setInterpolator(translationInterpolator);
++            animatorSet.setInterpolator(desu.inugram.helpers.theme.SpringMotion.list(translationInterpolator));
+         }
+         animatorSet.setDuration((long) (getMoveDuration() * (withThanos ? 1.9f : 1f)));
+         animatorSet.addListener(new AnimatorListenerAdapter() {
+@@ -1550,10 +1550,11 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+ 
+         if (holder == greetingsSticker) {
+             animatorSet.setDuration(350);
+-            animatorSet.setInterpolator(new OvershootInterpolator());
++            animatorSet.setInterpolator(desu.inugram.helpers.theme.SpringMotion.spatial(new OvershootInterpolator()));
+         } else {
+             animatorSet.setStartDelay(currentDelay);
+             animatorSet.setDuration(DEFAULT_DURATION);
++            desu.inugram.helpers.theme.SpringMotion.applyTo(animatorSet);
+         }
+ 
+         animatorSet.addListener(new AnimatorListenerAdapter() {

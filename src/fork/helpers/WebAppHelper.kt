@@ -2,6 +2,7 @@ package desu.inugram.helpers
 
 import android.text.TextUtils
 import android.util.Base64
+import desu.inugram.ui.MessageDetailsActivity
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R

@@ -84,8 +84,12 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
             )
             items.add(UItem.asCustom(deletedMarkCell).apply { id = CELL_DELETED_MARK })
             items.add(UItem.asButton(BUTTON_ARCHIVE_SCOPE, R.drawable.entiny_search, LocaleController.getString(R.string.InuArchiveScope), ArchiveScopeActivity.summary(ArchiveScope.Kind.DELETED)))
+            items.add(UItem.asShadow(SHADOW_SCOPE_DELETED, LocaleController.getString(R.string.InuArchiveScopeUserNote)))
             items.add(UItem.asCheck(TOGGLE_SAVE_DELETED_OWN, LocaleController.getString(R.string.InuSaveDeletedOwn)).setChecked(InuConfig.SAVE_DELETED_OWN.value))
             items.add(mkTwoLineCheckItem(TOGGLE_SKIP_DELETED_BOT, R.string.InuSkipDeletedBot, R.string.InuSkipDeletedBotInfo, InuConfig.SKIP_DELETED_BOT_MESSAGES.value))
+            items.add(mkTwoLineCheckItem(TOGGLE_KEEP_DELETED_NOTIFICATIONS, R.string.InuKeepDeletedNotifications, R.string.InuKeepDeletedNotificationsInfo, InuConfig.KEEP_DELETED_NOTIFICATIONS.value))
+            items.add(mkTwoLineCheckItem(TOGGLE_DISABLE_DELETED_REPLIES, R.string.InuDisableDeletedReplies, R.string.InuDisableDeletedRepliesInfo, InuConfig.DISABLE_DELETED_REPLIES.value))
+            items.add(mkTwoLineCheckItem(TOGGLE_QUOTE_DELETED_REPLIES, R.string.InuQuoteDeletedReplies, R.string.InuQuoteDeletedRepliesInfo, InuConfig.QUOTE_DELETED_REPLIES.value))
             items.add(mkSplitCheckItem(TOGGLE_ARCHIVE_MEDIA_ENABLED, R.string.InuArchiveAttachmentsSave, R.string.InuArchiveAttachmentsInfo, InuConfig.ARCHIVE_MEDIA_ENABLED.value))
         }
         items.add(mkTwoLineCheckItem(TOGGLE_KEEP_REMOVED_CHATS, R.string.InuKeepRemovedChats, R.string.InuKeepRemovedChatsInfo, InuConfig.KEEP_REMOVED_CHATS.value))
@@ -102,6 +106,7 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
         )
         if (InuConfig.SAVE_EDITED_MESSAGES.value) {
             items.add(UItem.asButton(BUTTON_SCOPE_EDITED, R.drawable.entiny_search, LocaleController.getString(R.string.InuArchiveScope), ArchiveScopeActivity.summary(ArchiveScope.Kind.EDITED)))
+            items.add(UItem.asShadow(SHADOW_SCOPE_EDITED, LocaleController.getString(R.string.InuArchiveScopeUserNote)))
             items.add(
                 mkTwoLineCheckItem(
                     TOGGLE_EDIT_HISTORY_DIFF,
@@ -187,6 +192,9 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
                 listView?.adapter?.update(true)
             }
             TOGGLE_SKIP_DELETED_BOT -> view.updateSettingsCheck(InuConfig.SKIP_DELETED_BOT_MESSAGES.toggle())
+            TOGGLE_KEEP_DELETED_NOTIFICATIONS -> view.updateSettingsCheck(InuConfig.KEEP_DELETED_NOTIFICATIONS.toggle())
+            TOGGLE_DISABLE_DELETED_REPLIES -> view.updateSettingsCheck(InuConfig.DISABLE_DELETED_REPLIES.toggle())
+            TOGGLE_QUOTE_DELETED_REPLIES -> view.updateSettingsCheck(InuConfig.QUOTE_DELETED_REPLIES.toggle())
             TOGGLE_KEEP_REMOVED_CHATS -> view.updateSettingsCheck(InuConfig.KEEP_REMOVED_CHATS.toggle())
             TOGGLE_SAVE_LAST_SEEN -> view.updateSettingsCheck(InuConfig.SAVE_LAST_SEEN.toggle())
             TOGGLE_SAVE_CONTACT_PHOTOS -> {
@@ -213,10 +221,15 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
     companion object {
         private val TOGGLE_SAVE_DELETED_MESSAGES = InuUtils.generateId()
         private val TOGGLE_SKIP_DELETED_BOT = InuUtils.generateId()
+        private val TOGGLE_KEEP_DELETED_NOTIFICATIONS = InuUtils.generateId()
+        private val TOGGLE_DISABLE_DELETED_REPLIES = InuUtils.generateId()
+        private val TOGGLE_QUOTE_DELETED_REPLIES = InuUtils.generateId()
         private val TOGGLE_DELETED_MESSAGES_TRANSPARENT = InuUtils.generateId()
         private val CELL_DELETED_MARK = InuUtils.generateId()
         private val BUTTON_ARCHIVE_SCOPE = InuUtils.generateId()
         private val BUTTON_SCOPE_EDITED = InuUtils.generateId()
+        private val SHADOW_SCOPE_DELETED = InuUtils.generateId()
+        private val SHADOW_SCOPE_EDITED = InuUtils.generateId()
         private val TOGGLE_ARCHIVE_MEDIA_ENABLED = InuUtils.generateId()
         private val TOGGLE_SAVE_DELETED_OWN = InuUtils.generateId()
         private val TOGGLE_KEEP_REMOVED_CHATS = InuUtils.generateId()
@@ -242,7 +255,7 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
         val PAGE = SearchRegistry.Page(
             slug = "anti-deletion",
             titleRes = R.string.InuAntiDeletion,
-            iconRes = R.drawable.entiny_saved_messages,
+            iconRes = R.drawable.entiny_anti_deletion,
             factory = ::AntiDeletionSettingsActivity,
             parentTitleRes = R.string.InuRootPrivacy,
             entries = listOf(
@@ -260,6 +273,9 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
                 SearchRegistry.Entry("deleted-mark", R.string.InuDeletedMark, CELL_DELETED_MARK),
                 SearchRegistry.Entry("save-deleted-own", R.string.InuSaveDeletedOwn, TOGGLE_SAVE_DELETED_OWN),
                 SearchRegistry.Entry("skip-deleted-bot-messages", R.string.InuSkipDeletedBot, TOGGLE_SKIP_DELETED_BOT),
+                SearchRegistry.Entry("keep-deleted-notifications", R.string.InuKeepDeletedNotifications, TOGGLE_KEEP_DELETED_NOTIFICATIONS),
+                SearchRegistry.Entry("disable-deleted-replies", R.string.InuDisableDeletedReplies, TOGGLE_DISABLE_DELETED_REPLIES),
+                SearchRegistry.Entry("quote-deleted-replies", R.string.InuQuoteDeletedReplies, TOGGLE_QUOTE_DELETED_REPLIES),
                 SearchRegistry.Entry("keep-removed-chats", R.string.InuKeepRemovedChats, TOGGLE_KEEP_REMOVED_CHATS),
                 SearchRegistry.Entry("save-edited-messages", R.string.InuSaveEditedMessages, TOGGLE_SAVE_EDITED_MESSAGES),
                 SearchRegistry.Entry("edit-history-diff", R.string.InuEditHistoryDiff, TOGGLE_EDIT_HISTORY_DIFF),

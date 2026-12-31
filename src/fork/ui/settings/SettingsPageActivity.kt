@@ -222,6 +222,7 @@ abstract class SettingsPageActivity : UniversalFragment() {
         when (view) {
             is NotificationsCheckCell -> view.isChecked = checked
             is TextCheckCell -> view.isChecked = checked
+            else -> view.updateSettingsCheck(checked)
         }
     }
 

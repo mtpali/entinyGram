@@ -1,5 +1,7 @@
 package desu.inugram.helpers.chat
 
+import org.telegram.tlgen.*
+
 import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -261,13 +263,13 @@ object ForwardProHelper {
             id = topic.id
             peer_id = MessagesController.getInstance(alert.currentAccount).getPeer(dialogId)
             this.message = ""
-            action = TLRPC.TL_messageActionTopicCreate().apply { title = topic.title }
+            action = TLGen_MessageAction_messageActionTopicCreate().apply { title = topic.title }
         }
         return MessageObject(alert.currentAccount, message, false, false).apply { isTopicMainMessage = true }
     }
 
     @JvmStatic
-    fun isTopicSelected(alert: ShareAlert, dialog: TLRPC.Dialog?, topic: TLRPC.TL_forumTopic?): Boolean {
+    fun isTopicSelected(alert: ShareAlert, dialog: TLGen_Dialog?, topic: TLRPC.TL_forumTopic?): Boolean {
         if (dialog == null || topic == null) return false
         return alert.selectedDialogTopics[alert.selectedDialogs.get(dialog.id)]?.id == topic.id
     }

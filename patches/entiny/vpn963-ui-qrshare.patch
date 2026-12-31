@@ -1,0 +1,74 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrGlass.java b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrGlass.java
+index 977390bfb3fd78524c7f4dac2d85dcb513d78692..c4051f0a9dc6b875ef096e796ce96d718037df57 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrGlass.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrGlass.java
+@@ -63,6 +63,7 @@ public final class QrGlass {
+ 
+     /** The sheen over the top of r, inside the caller's clip of the glass shape. */
+     static void drawSheen(Canvas c, RectF r, boolean light, float alpha) {
++        if (desu.inugram.InuConfig.DISABLE_GLASS_GLARE.getValue()) return;
+         sheenDst.set(r.left, r.top, r.right, r.top + Math.min(r.height(), dp(SHEEN_DP)));
+         sheenPaint.setAlpha(sheenAlpha(light, alpha));
+         c.drawBitmap(sheenRamp(), null, sheenDst, sheenPaint);
+@@ -70,6 +71,7 @@ public final class QrGlass {
+ 
+     /** The sheen of a rounded rect without a clip: the ramp as a shader of the rounded rect itself. */
+     public static void drawSheenRound(Canvas c, RectF r, float radius, boolean light, float alpha) {
++        if (desu.inugram.InuConfig.DISABLE_GLASS_GLARE.getValue()) return;
+         final Bitmap ramp = sheenRamp();
+         if (sheenShader == null) {
+             sheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); // below the ramp: 0
+@@ -100,6 +102,7 @@ public final class QrGlass {
+      * there, the crescents are tinted per scene): the caller draws it itself.
+      */
+     public static boolean drawRim(Canvas c, RectF r, float radius, int grp, float alpha) {
++        if (desu.inugram.InuConfig.DISABLE_GLASS_GLARE.getValue()) return true;
+         if (!QrRender.hasNodes()) return false;
+         if (alpha <= 0.004f) return true;
+         ensureRims();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrScanOverlay.java b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrScanOverlay.java
+index 504a8503ead35f6e88e3d12fee7cd3af98946c0e..624e3c4104afbc09e2757eacdbf826f5d9db68a4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrScanOverlay.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrScanOverlay.java
+@@ -30,7 +30,7 @@ import android.text.StaticLayout;
+ import android.text.TextPaint;
+ import android.text.TextUtils;
+ import android.util.SparseArray;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.TextureView;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrShareView.java b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrShareView.java
+index c2861090126197087526d5aba1e2598cfca98731..e04e1c7dd5aafa847592820c5d2d974efeb68e39 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrShareView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/QrShareView.java
+@@ -28,7 +28,7 @@ import android.text.StaticLayout;
+ import android.text.TextPaint;
+ import android.text.TextUtils;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.animation.AnimationUtils;
+@@ -5002,6 +5002,7 @@ public class QrShareView extends View {
+      * inset < 0 grows the rim geometry. shape == null → a round rect (r, radius).
+      */
+     private void drawDarkOut(Canvas c, Path shape, RectF r, float radius, float alpha) {
++        if (desu.inugram.InuConfig.DISABLE_GLASS_GLARE.getValue()) return;
+         if (shape == null && QrGlass.drawRim(c, r, radius, rimGroup(), alpha)) return; // baked (see QrGlass)
+         ensureRims();
+         final int grp = rimGroup();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/RimPainter.java b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/RimPainter.java
+index 884ca5c64d66eb3d7a1e5501ad5fb8108d921231..2d0c857d4fcc1e2eee37c0f88463c0900cb66b0c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/QrShare/RimPainter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/QrShare/RimPainter.java
+@@ -59,6 +59,7 @@ final class RimPainter {
+     /** layered = drawn into an offscreen layer without the real pixels beneath: no Plus (it would turn grey). */
+     void draw(Canvas c, RectF rect, float radius, int grp, float alpha, boolean layered) {
+         if (alpha <= 0.004f) return;
++        if (desu.inugram.InuConfig.DISABLE_GLASS_GLARE.getValue()) return;
+         if (QrGlass.drawRim(c, rect, radius, grp, alpha)) return; // baked: the same outline as the QR screen's
+         ensure();
+         final float[] gk = RimTune.g[grp];

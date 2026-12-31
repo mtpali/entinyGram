@@ -1,0 +1,116 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketFilterSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketFilterSheet.java
+index e489150d06a90e4ebfbdc4a30fe7e85ae681330e..42a564ba2eb5e17f9127962bc93f562434953c2f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketFilterSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketFilterSheet.java
+@@ -70,7 +70,7 @@ import android.graphics.PixelFormat;
+ import android.graphics.Rect;
+ import android.graphics.drawable.ColorDrawable;
+ import android.os.Bundle;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import androidx.core.graphics.ColorUtils;
+ import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketSearchSuggest.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketSearchSuggest.java
+index c07f4ff7206f1dd7864a123da69d49f7c5424264..27456b80314dde0d13b69e54b1413cdfe378525f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketSearchSuggest.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMarketSearchSuggest.java
+@@ -49,7 +49,7 @@ import android.graphics.Typeface;
+ import android.graphics.drawable.LayerDrawable;
+ import android.text.Layout;
+ import android.text.TextPaint;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.ViewGroup;
+ import org.telegram.ui.Components.CubicBezierInterpolator;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
+index 52ed66fc3910eb4a75eb2fa405989d2e1db54c5a..8198e38e042c14bf62ece71988998bd073ddfc04 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftMessageBottomSheet.java
+@@ -557,6 +557,11 @@ public class GiftMessageBottomSheet extends BottomSheet {
+         return false;
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(GiftMessageBottomSheet.class) && (commentView == null || !commentView.isPopupShowing());
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (commentView != null && commentView.isPopupShowing()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
+index fd9c1c2fbf9bdbc26025876bfe108664c8a0e980..6d375fe77ea0b57246c49bdac7ae2c1184a8791d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftRecipientSheet.java
+@@ -985,6 +985,11 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
+         adapter.update(false);
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(GiftRecipientSheet.class) && simpleActionBar.getOpenMenuOverlay() == null && !simpleActionBar.isSearchFieldVisible();
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (simpleActionBar.onBackPressed()) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
+index 1abaf9857ff5a319fd9461660347bea873e66923..47c0ab31d32d6419d48ad952fa2dfcd69640472d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
+@@ -1392,6 +1392,10 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
+ 
+             imageView = new BackupImageView(context);
+             imageView.getImageReceiver().setAutoRepeat(0);
++            if (desu.inugram.helpers.profile.ProfileHelper.reduceMotion()) {
++                imageView.getImageReceiver().setAllowStartLottieAnimation(false);
++                imageView.getImageReceiver().setAllowStartAnimation(false);
++            }
+             card.addView(imageView, imageViewLayoutParams = LayoutHelper.createFrame(80, 80, Gravity.CENTER, 0, 12, 0, 12));
+ 
+             lockView = new PremiumLockIconView(context, PremiumLockIconView.TYPE_GIFT_LOCK, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ProfileGiftsContainer.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ProfileGiftsContainer.java
+index 9da5d240e6c052280ef419a4eb30c08c64a8c652..82569b0568e60aaec3ac5052726c9d0bbf5a190d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ProfileGiftsContainer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ProfileGiftsContainer.java
+@@ -33,7 +33,7 @@ import android.text.TextWatcher;
+ import android.util.Pair;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+-import android.view.HapticFeedbackConstants;
++import desu.inugram.helpers.vibration.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.View;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ResaleGiftsFragment.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ResaleGiftsFragment.java
+index 457566480a4d46d9b78a36a7c8b6d130d0639e0d..3e7613fd7ce58fb284acd4fbc087d1c1877c4324 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ResaleGiftsFragment.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/ResaleGiftsFragment.java
+@@ -348,7 +348,9 @@ public class ResaleGiftsFragment extends BaseFragment implements NotificationCen
+         glass.setViews(fragmentView, listView, simpleActionBar, resourceProvider);
+         // the top row: the list never passes under the back button, its glass is the background color, no lens
+         simpleActionBar.setButtonsGlass(glass.factoryColor);
++        if (!desu.inugram.helpers.theme.NonIslandHelper.applyClassicHeaderBackground(listTopOverlay, null, resourceProvider, glass)) {
+         listTopOverlay.setBackground(glass.createActionBarFadeDrawable(listTopOverlay));
++        }
+         simpleActionBar.setBackground(null);
+ 
+         header = new GiftMarketHeader(this, glass, resourceProvider, headerDelegate);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
+index 15b46a0eed1c3a3156da7c0c2102bd5bf331d0d3..7796165fbbdbe116277b94c33f18b04e36664aeb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/SendGiftSheet.java
+@@ -1012,6 +1012,11 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
+         super.dismiss();
+     }
+ 
++    @Override
++    public boolean inu_canPredictiveBack() {
++        return inu_canPredictiveBack(SendGiftSheet.class) && messageEdit.editTextEmoji.getEmojiPadding() <= 0 && !messageEdit.editTextEmoji.isKeyboardVisible();
++    }
++
+     @Override
+     public void onBackPressed() {
+         if (messageEdit.editTextEmoji.getEmojiPadding() > 0) {

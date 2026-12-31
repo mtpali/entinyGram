@@ -12,8 +12,7 @@ import org.telegram.messenger.R
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.RequestDelegate
 import org.telegram.tgnet.TLObject
-import org.telegram.tgnet.TLRPC
-import org.telegram.tgnet.tl.TL_update
+import org.telegram.tlgen.*
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.Components.BulletinFactory
 
@@ -24,6 +23,7 @@ class FeedChatIntegration(
     private var channelsChangedCallback: Runnable? = null
     private var destroyed = false
     private var initialScrollApplied = false
+    private var openAtNewest = false
     private var pendingDividerScroll = false
     private var pendingInitialScrollRestore: ScrollAnchor? = null
     private var reactionsRefreshScheduled = false
@@ -169,8 +169,8 @@ class FeedChatIntegration(
             pendingReactionIds.removeAt(0)
             if (ids.isEmpty()) continue
             val peer = messagesController.getInputPeer(dialogId)
-            if (peer == null || peer is TLRPC.TL_inputPeerEmpty) continue
-            val request = TLRPC.TL_messages_getMessagesReactions()
+            if (peer == null || peer is TLGen_InputPeer_inputPeerEmpty) continue
+            val request = TLMethod_messages_getMessagesReactions()
             request.peer = peer
             request.id.addAll(ids)
             val token = connectionsManager.sendRequest(request, RequestDelegate { response, _ -> onReactionsLoaded(response) })
@@ -184,9 +184,9 @@ class FeedChatIntegration(
     }
 
     private fun onReactionsLoaded(response: TLObject?) {
-        if (response !is TLRPC.Updates) return
+        if (response !is TLGen_Updates) return
         for (update in response.updates) {
-            if (update is TL_update.TL_updateMessageReactions) {
+            if (update is TLGen_Update_updateMessageReactions) {
                 update.updateUnreadState = false
             }
         }
@@ -521,6 +521,11 @@ class FeedChatIntegration(
 
         val feedController = FeedController.getInstance(currentAccount)
         val initialUnreadScroll = feedController.consumeInitialUnreadScroll()
+        if (openAtNewest) {
+            openAtNewest = false
+            applyUnreadDivider(false)
+            return
+        }
         val savedPosition = feedController.savedScrollPosition
         val savedRow = if (savedPosition != null) feedController.getMessage(savedPosition.dialogId, savedPosition.messageId) else null
 
@@ -723,6 +728,15 @@ class FeedChatIntegration(
         if (newestVisibleIndex == Int.MIN_VALUE || dividerIndex >= newestVisibleIndex) return false
         host.scrollToMessageAnimated(dividerIndex, AndroidUtilities.dp(UNREAD_DIVIDER_SCROLL_OFFSET_DP.toFloat()))
         host.invalidateVisiblePart()
+        return true
+    }
+
+    fun jumpToUnloadedNewest(): Boolean {
+        val feedController = FeedController.getInstance(currentAccount)
+        if (!host.isListReady() || !feedController.hasUnloadedNewer()) return false
+        feedController.clearScrollPosition()
+        openAtNewest = true
+        host.reloadFeed()
         return true
     }
 

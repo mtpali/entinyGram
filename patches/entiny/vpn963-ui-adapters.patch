@@ -1,0 +1,920 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/ContactsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/ContactsAdapter.java
+index 98eb1c81ce7687d0a72632e6713cabc0d866f045..84a3c3c8195b7fb3fd38c3e1f77231c356d6bbc1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/ContactsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/ContactsAdapter.java
+@@ -474,7 +474,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
+                 break;
+             }
+             case USER_CELL: {
+-                UserCell cell = new UserCell(mContext, 58, 1, false);
++                UserCell cell = new UserCell(mContext, 58, 1, false, false, null, true);
+                 cell.setCallCellStyle(58);
+                 view = cell;
+                 break;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+index 600299c245e56dde2d45080cf6fdb3e21e84d2f1..8675496beae983ae92a8292e9caffea921928121 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java
+@@ -111,7 +111,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             VIEW_TYPE_GRAY_SECTION = 20,
+             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
+             VIEW_TYPE_HEADER_3 = 22,
+-            VIEW_TYPE_DIALOG_COMMUNITY = 23;
++            VIEW_TYPE_DIALOG_COMMUNITY = 23,
++            VIEW_TYPE_DIALOG_EXTRA = 900;
+ 
+     private Context mContext;
+     private ArchiveHintCell archiveHintCell;
+@@ -138,7 +139,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+     RecyclerListView recyclerListView;
+     private PullForegroundDrawable pullForegroundDrawable;
+     ArrayList<ItemInternal> itemInternals = new ArrayList<>();
+-    ArrayList<ItemInternal> oldItems = new ArrayList<>();
+ 
+     private Drawable arrowDrawable;
+ 
+@@ -374,6 +374,20 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             }
+         }
+ 
++        public ItemInternal(desu.inugram.helpers.dialogs.DialogEntriesHelper.Entry dialog) {
++            super(VIEW_TYPE_DIALOG_EXTRA, true);
++            this.dialog = dialog;
++            Integer currentId = dialogsHeaderStableIds.get(dialog.key);
++            if (currentId != null) {
++                stableId = currentId;
++            } else {
++                stableId = stableIdPointer++;
++                dialogsHeaderStableIds.put(dialog.key, stableId);
++            }
++            pinned = dialog.pinned;
++            isForumCell = dialog.isForum();
++        }
++
+         public ItemInternal(int viewTypeMeUrl, TLGen_RecentMeUrl recentMeUrl) {
+             super(viewTypeMeUrl, true);
+             this.recentMeUrl = recentMeUrl;
+@@ -426,6 +440,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                         isForumCell == itemInternal.isForumCell &&
+                         pinned == itemInternal.pinned;
+             }
++            if (viewType == VIEW_TYPE_DIALOG_EXTRA) {
++                return stableId == itemInternal.stableId && isForumCell == itemInternal.isForumCell && pinned == itemInternal.pinned;
++            }
+             if (viewType == VIEW_TYPE_HEADER_2) {
+                 return dialog != null && itemInternal.dialog != null && dialog.id == itemInternal.dialog.id && dialog.isFolder == itemInternal.dialog.isFolder;
+             }
+@@ -547,6 +564,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+ 
+     boolean isCalculatingDiff;
+     boolean updateListPending;
++    private long inu_diffGeneration;
+     private final static boolean ALLOW_UPDATE_IN_BACKGROUND = BuildVars.DEBUG_PRIVATE_VERSION;
+ 
+     public void updateList(Runnable saveScrollPosition) {
+@@ -555,8 +573,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             return;
+         }
+         isCalculatingDiff = true;
+-        oldItems = new ArrayList<>();
+-        oldItems.addAll(itemInternals);
++        ArrayList<ItemInternal> oldItems = new ArrayList<>(itemInternals);
+         updateItemList();
+         ArrayList<ItemInternal> newItems = new ArrayList<>(itemInternals);
+         itemInternals = oldItems;
+@@ -579,7 +596,15 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+ 
+             @Override
+             public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+-                return oldItems.get(oldItemPosition).viewType == newItems.get(newItemPosition).viewType;
++                ItemInternal oldItem = oldItems.get(oldItemPosition);
++                ItemInternal newItem = newItems.get(newItemPosition);
++                return oldItem.viewType == newItem.viewType && (oldItem.viewType != VIEW_TYPE_DIALOG_EXTRA ||
++                        ((desu.inugram.helpers.dialogs.DialogEntriesHelper.Entry) oldItem.dialog).hasSameContent((desu.inugram.helpers.dialogs.DialogEntriesHelper.Entry) newItem.dialog));
++            }
++
++            @Override
++            public Object getChangePayload(int oldItemPosition, int newItemPosition) {
++                return Boolean.TRUE;
+             }
+         };
+         if (itemInternals.size() < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {
+@@ -588,21 +613,26 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             if (saveScrollPosition != null) {
+                 saveScrollPosition.run();
+             }
++            String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+             itemInternals = newItems;
+             result.dispatchUpdatesTo(this);
++            desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "diff", inu_oldHead);
+         } else {
++            final long generation = ++inu_diffGeneration;
+             Utilities.searchQueue.postRunnable(() -> {
+                 DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
+                 AndroidUtilities.runOnUIThread(() -> {
+-                    if (!isCalculatingDiff) {
++                    if (generation != inu_diffGeneration) {
+                         return;
+                     }
+                     isCalculatingDiff = false;
+                     if (saveScrollPosition != null) {
+                         saveScrollPosition.run();
+                     }
++                    String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+                     itemInternals = newItems;
+                     result.dispatchUpdatesTo(this);
++                    desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "diffAsync", inu_oldHead);
+                     if (updateListPending) {
+                         updateListPending = false;
+                         updateList(saveScrollPosition);
+@@ -616,11 +646,15 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+     @Override
+     public void notifyDataSetChanged() {
+         if (isCalculatingDiff) {
++            ++inu_diffGeneration;
+             itemInternals = new ArrayList<>();
++            updateListPending = false;
+         }
+         isCalculatingDiff = false;
++        String inu_oldHead = desu.inugram.helpers.dialogs.DialogsListDebugHelper.isEnabled() ? desu.inugram.helpers.dialogs.DialogsListDebugHelper.describeHead(this, currentAccount) : null;
+         updateItemList();
+         super.notifyDataSetChanged();
++        desu.inugram.helpers.dialogs.DialogsListDebugHelper.onListUpdated(this, currentAccount, "reset", inu_oldHead);
+     }
+ 
+ 
+@@ -678,20 +712,23 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+         View view;
+         switch (viewType) {
+             case VIEW_TYPE_DIALOG_COMMUNITY:
+-                DialogCell dialogCell2 = new DialogCell(parentFragment, mContext, true, false, currentAccount, null);
++                DialogCell dialogCell2 = new DialogCell(parentFragment, mContext, true, false, currentAccount, parentFragment.getResourceProvider());
+                 if (communityId != 0) {
+                     dialogCell2.insideCommunityList = true;
+                     dialogCell2.insideCommunityListNoDialog = true;
+                 }
+                 view = dialogCell2;
+                 break;
++            case VIEW_TYPE_DIALOG_EXTRA:
++                view = new DialogCell(parentFragment, mContext, true, false, currentAccount, parentFragment.getResourceProvider());
++                break;
+             case VIEW_TYPE_FORWARD_TO_STORIES_CELL:
+             case VIEW_TYPE_DIALOG:
+                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO ||
+                     dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
+                     view = new ProfileSearchCell(mContext);
+                 } else {
+-                    DialogCell dialogCell = new DialogCell(parentFragment, mContext, true, false, currentAccount, null);
++                    DialogCell dialogCell = new DialogCell(parentFragment, mContext, true, false, currentAccount, parentFragment.getResourceProvider());
+                     if (showOpenBotButton()) {
+                         dialogCell.allowBotOpenButton(true, this::onOpenBot);
+                     }
+@@ -708,7 +745,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                     view = dialogCell;
+                 }
+                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
+-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
++                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, parentFragment.getResourceProvider());
+                 }
+                 break;
+             case VIEW_TYPE_REQUIREMENTS:
+@@ -890,7 +927,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             default: {
+                 view = new TextCell(mContext);
+                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
+-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
++                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, parentFragment.getResourceProvider());
+                 }
+                 break;
+             }
+@@ -967,6 +1004,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                 }
+                 break;
+             }
++            case VIEW_TYPE_DIALOG_EXTRA: {
++                DialogCell cell = (DialogCell) holder.itemView;
++                ((desu.inugram.helpers.dialogs.DialogEntriesHelper.Entry) getItem(i)).bind(cell, dialogsType, folderId);
++                cell.checkHeight();
++                break;
++            }
+             case VIEW_TYPE_DIALOG: {
+                 TLGen_Dialog dialog = (TLGen_Dialog) getItem(i);
+                 Object nextObject = getItem(i + 1);
+@@ -1237,6 +1280,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                 break;
+             }
+         }
++        
+         if (i >= dialogsCount + 1) {
+             holder.itemView.setAlpha(1f);
+         }
+@@ -1265,7 +1309,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+         int toIndex = fixPosition(toPosition);
+         TLGen_Dialog fromDialog = dialogs.get(fromIndex);
+         TLGen_Dialog toDialog = dialogs.get(toIndex);
+-        if (dialogsType == 7 || dialogsType == 8) {
++        if (desu.inugram.helpers.dialogs.PinHelper.swapLocalPins(currentAccount, folderId, dialogsType == 7 || dialogsType == 8 ? MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0] : null, fromDialog.id, toDialog.id)) {
++        } else if (dialogsType == 7 || dialogsType == 8) {
+             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
+             int idx1 = filter.pinnedDialogs.get(fromDialog.id);
+             int idx2 = filter.pinnedDialogs.get(toDialog.id);
+@@ -1277,7 +1322,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+             toDialog.pinnedNum = oldNum;
+         }
+         Collections.swap(dialogs, fromIndex, toIndex);
+-        updateList(null);
++        if (!isCalculatingDiff && fromPosition >= 0 && fromPosition < itemInternals.size() && toPosition >= 0 && toPosition < itemInternals.size()) {
++            itemInternals.add(toPosition, itemInternals.remove(fromPosition));
++            notifyItemMoved(fromPosition, toPosition);
++        } else {
++            updateList(null);
++        }
+     }
+ 
+     @Override
+@@ -1518,7 +1568,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+ 
+         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+             int size = itemInternals.size();
+-            boolean hasArchive = folderId == 0 && dialogsType == 0 && MessagesController.getInstance(currentAccount).dialogs_dict.get(DialogObject.makeFolderDialogId(1)) != null;
++            boolean hasArchive = folderId == 0 && dialogsType == 0 && MessagesController.getInstance(currentAccount).dialogs_dict.get(DialogObject.makeFolderDialogId(1)) != null && !desu.inugram.helpers.dialogs.PullActionHelper.hideArchiveRow();
+             View parent = (View) getParent();
+             int height;
+             int blurOffset = 0;
+@@ -1554,7 +1604,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                 int cellHeight = AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 76 : 70);
+                 int dialogsHeight = 0;
+                 for (int i = 0; i < size; i++) {
+-                    if (itemInternals.get(i).viewType == VIEW_TYPE_DIALOG) {
++                    if (itemInternals.get(i).viewType == VIEW_TYPE_DIALOG || itemInternals.get(i).viewType == VIEW_TYPE_DIALOG_EXTRA) {
+                         if (itemInternals.get(i).isForumCell && !collapsedView) {
+                             dialogsHeight += AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91);
+                         } else {
+@@ -1874,10 +1924,52 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
+                 }
+             }
+         }
++        inu_addExtraEntries();
++    }
++
++    private void inu_addExtraEntries() {
++        if (communityId != 0) {
++            return;
++        }
++        java.util.List<desu.inugram.helpers.dialogs.DialogEntriesHelper.Entry> linked = desu.inugram.helpers.dialogs.DialogEntriesHelper.getEntries(currentAccount, dialogsType, folderId, isOnlySelect);
++        int next = 0;
++        for (int i = 0; i < itemInternals.size() && next < linked.size(); i++) {
++            ItemInternal item = itemInternals.get(i);
++            if (item.viewType != VIEW_TYPE_DIALOG || item.dialog == null) {
++                continue;
++            }
++            boolean last = i + 1 >= itemInternals.size() || itemInternals.get(i + 1).viewType != VIEW_TYPE_DIALOG;
++            if (!item.pinned && !item.isFolder) {
++                while (next < linked.size() && (linked.get(next).pinned || linked.get(next).last_message_date >= item.dialog.last_message_date)) {
++                    itemInternals.add(i++, new ItemInternal(linked.get(next++)));
++                }
++            }
++            if (last) {
++                while (next < linked.size()) {
++                    itemInternals.add(++i, new ItemInternal(linked.get(next++)));
++                }
++            }
++        }
++        if (next < linked.size() && isEmpty) {
++            for (int i = 0; i < itemInternals.size(); i++) {
++                if (itemInternals.get(i).viewType != VIEW_TYPE_EMPTY) {
++                    continue;
++                }
++                isEmpty = false;
++                itemInternals.remove(i);
++                while (next < linked.size()) {
++                    itemInternals.add(i++, new ItemInternal(linked.get(next++)));
++                }
++                if (i == itemInternals.size()) {
++                    itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));
++                }
++                break;
++            }
++        }
+     }
+ 
+     public int getItemHeight(int position) {
+-        if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG) {
++        if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG || itemInternals.get(position).viewType == VIEW_TYPE_DIALOG_EXTRA) {
+             if (itemInternals.get(position).isForumCell && !collapsedView) {
+                 return AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91) + 1;
+             } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+index 872412e039c34b79c8fa9b05f0a19cc6fcf07363..c030941010244b022452109413b9bb62280f8f9e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+@@ -133,6 +133,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+     private final ArrayList<String> searchResultHashtags = new ArrayList<>();
+     public final ArrayList<TLGen_SponsoredPeer> sponsoredPeers = new ArrayList<>();
+     private final HashSet<byte[]> seenSponsoredPeers = new HashSet<>();
++    private desu.inugram.helpers.search.SearchTopAction inu_topAction;
+     private String lastSearchText;
+     private boolean searchWas;
+     private int reqId = 0;
+@@ -311,6 +312,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         this.itemAnimator = itemAnimator;
+         this.dialogsActivity = dialogsActivity;
+         this.resourcesProvider = resourcesProvider;
++        if (dialogsActivity != null) {
++            currentAccount = dialogsActivity.getCurrentAccount();
++        }
+         searchAdapterHelper = new SearchAdapterHelper(false) {
+             @Override
+             protected boolean filter(TLObject obj) {
+@@ -320,6 +324,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         searchAdapterHelper.setDelegate(new SearchAdapterHelper.SearchAdapterHelperDelegate() {
+             @Override
+             public void onDataSetChanged(int searchId) {
++                if (inu_advancedSearch != null) return;
+                 waitingResponseCount--;
+                 lastGlobalSearchId = searchId;
+                 if (lastLocalSearchId != searchId) {
+@@ -355,6 +360,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             }
+         });
+         searchAdapterHelper.setAllowGlobalResults(allowGlobalSearch);
++        searchAdapterHelper.currentAccount = currentAccount;
+         mContext = context;
+         needMessagesSearch = messagesSearch;
+         dialogsType = type;
+@@ -376,6 +382,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+     }
+ 
+     public void loadMoreSearchMessages() {
++        if (inu_advancedSearch != null && reqId != 0 && lastMessagesSearchFilterFlags == currentMessagesFilter.flags) return;
+         if (reqForumId != 0 && reqId != 0) {
+             return;
+         }
+@@ -517,6 +524,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         notifyDataSetChanged();
+     }
+ 
++    private desu.inugram.helpers.search.GlobalMessageSearch inu_advancedSearch;
++    private int inu_rawOffset, inu_emptyPages;
++    private long inu_rawPeer;
++
+     private void searchMessagesInternal(final String query, int searchId) {
+         if (needMessagesSearch == 0 || TextUtils.isEmpty(lastMessagesSearchString) && TextUtils.isEmpty(query)) {
+             return;
+@@ -529,7 +540,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             filteredRecentQuery = null;
+             searchResultMessages.clear();
+             searchForumResultMessages.clear();
+-            lastReqId = 0;
++            lastReqId++;
++            inu_rawOffset = 0;
+             lastMessagesSearchString = null;
+             lastMessagesSearchFilterFlags = 0;
+             searchWas = false;
+@@ -556,12 +568,31 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         req.limit = 20;
+         req.q = query;
+         req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
++        final desu.inugram.helpers.search.GlobalMessageSearch advanced = inu_advancedSearch;
++        if (advanced != null) {
++            if (!advanced.valid()) {
++                searchResultMessages.clear();
++                messagesSearchEndReached = true;
++                forceLoadingMessages = false;
++                lastMessagesSearchString = query;
++                waitingResponseCount = Math.max(0, waitingResponseCount - 1);
++                if (delegate != null) delegate.searchStateChanged(waitingResponseCount > 0, true);
++                notifyDataSetChanged();
++                return;
++            }
++            advanced.configure(req);
++        }
+         req.flags |= 1;
+         req.folder_id = folderId;
+         if (!query.equals(lastMessagesSearchString)) {
+             forceLoadingMessages = false;
+         }
+-        if (query.equals(lastMessagesSearchString) && lastMessagesSearchFilterFlags == currentMessagesFilter.flags && !searchResultMessages.isEmpty() && lastMessagesSearchId == lastSearchId) {
++        if (advanced != null && inu_rawOffset != 0 && query.equals(lastMessagesSearchString)
++                && lastMessagesSearchFilterFlags == currentMessagesFilter.flags && lastMessagesSearchId == lastSearchId) {
++            req.offset_id = inu_rawOffset;
++            req.offset_rate = nextSearchRate;
++            req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(inu_rawPeer);
++        } else if (advanced == null && query.equals(lastMessagesSearchString) && lastMessagesSearchFilterFlags == currentMessagesFilter.flags && !searchResultMessages.isEmpty() && lastMessagesSearchId == lastSearchId) {
+             MessageObject lastMessage = searchResultMessages.get(searchResultMessages.size() - 1);
+             req.offset_id = lastMessage.getId();
+             req.offset_rate = nextSearchRate;
+@@ -572,10 +603,15 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             req.offset_id = 0;
+             req.offset_peer = new TLGen_InputPeer_inputPeerEmpty();
+         }
++        if (req.offset_id == 0 || advanced == null) {
++            inu_rawOffset = inu_emptyPages = 0;
++        }
+         lastMessagesSearchString = query;
+         lastMessagesSearchFilterFlags = currentMessagesFilter.flags;
+         lastReqId++;
+         final int currentReqId = lastReqId;
++        final int requestedFlags = currentMessagesFilter.flags;
++        final long previousPeer = inu_rawPeer;
+         reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+             final ArrayList<MessageObject> messageObjects = new ArrayList<>();
+             if (error == null) {
+@@ -594,7 +630,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                     TLRPC.Message message = res.messages.get(a);
+                     MessageObject messageObject = new MessageObject(currentAccount, message, usersMap, chatsMap, false, true);
+                     messageObjects.add(messageObject);
+-                    messageObject.setQuery(query);
++                    messageObject.setQuery(req.q);
+                 }
+             }
+             HashSet<Pair<Boolean, Long>> dialogIdsToGetMaxRead = new HashSet<>();
+@@ -611,8 +647,18 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 }
+             }
+             Runnable done = () -> {
+-                if (currentReqId == lastReqId && (searchId <= 0 || searchId == lastSearchId)) {
+-                    waitingResponseCount--;
++                if (currentReqId != lastReqId || advanced != inu_advancedSearch) return;
++                reqId = 0;
++                if (searchId <= 0 || searchId == lastSearchId) {
++                    waitingResponseCount = Math.max(0, waitingResponseCount - 1);
++                    if (advanced != null && error != null) {
++                        if (req.offset_id == 0) searchResultMessages.clear();
++                        messagesSearchEndReached = true;
++                        forceLoadingMessages = false;
++                        if (delegate != null) delegate.searchStateChanged(waitingResponseCount > 0, true);
++                        notifyDataSetChanged();
++                        return;
++                    }
+                     if (error == null) {
+                         currentMessagesQuery = query;
+                         TLGen_messages_Messages res = (TLGen_messages_Messages) response;
+@@ -623,6 +669,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                             searchResultMessages.clear();
+                         }
+                         nextSearchRate = res.next_rate;
++                        int previousSize = searchResultMessages.size();
++                        if (advanced != null && !res.messages.isEmpty()) {
++                            TLRPC.Message last = res.messages.get(res.messages.size() - 1);
++                            inu_rawOffset = last.id;
++                            inu_rawPeer = MessageObject.getPeerId(last.peer_id);
++                        }
+                         for (int a = 0; a < res.messages.size(); a++) {
+                             TLRPC.Message message = res.messages.get(a);
+                             long did = MessageObject.getDialogId(message);
+@@ -631,6 +683,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                                 continue;
+                             }
+                             MessageObject msg = messageObjects.get(a);
++                            if (advanced != null && (msg == null || !advanced.visible(currentAccount, message))) continue;
+                             if (!searchForumResultMessages.isEmpty()) {
+                                 boolean foundDuplicate = false;
+                                 for (int i = 0; i < searchForumResultMessages.size(); ++i) {
+@@ -654,6 +707,23 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                         }
+                         searchWas = true;
+                         messagesSearchEndReached = res.messages.size() != 20;
++                        if (advanced != null && !messagesSearchEndReached) {
++                            if (inu_rawOffset == 0 || (req.offset_id == inu_rawOffset && previousPeer == inu_rawPeer && req.offset_rate == res.next_rate)) {
++                                messagesSearchEndReached = true;
++                            } else if (previousSize != searchResultMessages.size()) {
++                                inu_emptyPages = 0;
++                            } else if (++inu_emptyPages <= 4 && inu_rawOffset != 0) {
++                                AndroidUtilities.runOnUIThread(() -> {
++                                    if (advanced == inu_advancedSearch && currentReqId == lastReqId && searchId == lastSearchId && reqId == 0
++                                            && requestedFlags == currentMessagesFilter.flags && req.folder_id == folderId && !messagesSearchEndReached) {
++                                        waitingResponseCount++;
++                                        searchMessagesInternal(query, searchId);
++                                    }
++                                }, 350);
++                            } else {
++                                messagesSearchEndReached = true;
++                            }
++                        }
+                         if (searchId > 0) {
+                             lastMessagesSearchId = searchId;
+                             if (lastLocalSearchId != searchId) {
+@@ -677,10 +747,21 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                         notifyDataSetChanged();
+                     }
+                 }
+-                reqId = 0;
++            };
++            Runnable publish = () -> {
++                if (advanced == null || error != null) {
++                    AndroidUtilities.runOnUIThread(done);
++                    return;
++                }
++                Utilities.searchQueue.postRunnable(() -> {
++                    for (int i = 0; i < messageObjects.size(); i++) {
++                        if (!advanced.matchesContent(messageObjects.get(i))) messageObjects.set(i, null);
++                    }
++                    AndroidUtilities.runOnUIThread(done);
++                });
+             };
+             if (dialogIdsToGetMaxRead.isEmpty()) {
+-                AndroidUtilities.runOnUIThread(done);
++                publish.run();
+             } else {
+                 MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
+                     MessagesController messagesController = MessagesController.getInstance(currentAccount);
+@@ -691,7 +772,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                         final int dialog_read_max = MessagesStorage.getInstance(currentAccount).getDialogReadMaxSync(out, did);
+                         read_max.put(did, dialog_read_max);
+                     }
+-                    AndroidUtilities.runOnUIThread(done);
++                    publish.run();
+                 });
+             }
+         }, ConnectionsManager.RequestFlagFailOnServerErrors);
+@@ -904,6 +985,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             filteredRecentSearchObjects.clear();
+             recentSearchObjects.clear();
+             recentSearchObjectsById.clear();
++            desu.inugram.helpers.dialogs.LinkedChatsHelper.clearRecentSearch(currentAccount);
+             queryFilter = new StringBuilder("1");
+         }
+         final StringBuilder finalQueryFilter = queryFilter;
+@@ -947,6 +1029,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+     }
+ 
+     private void setRecentSearch(ArrayList<RecentSearchObject> arrayList, LongSparseArray<RecentSearchObject> hashMap) {
++        desu.inugram.helpers.dialogs.LinkedChatsHelper.addRecentSearch(currentAccount, dialogsType, arrayList);
+         recentSearchObjects = arrayList;
+         recentSearchObjectsById = hashMap;
+         for (int a = 0; a < recentSearchObjects.size(); a++) {
+@@ -997,10 +1080,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+ 
+     private void updateSearchResults(final ArrayList<Object> result, final ArrayList<CharSequence> names, final ArrayList<TLGen_User> encUsers,  final ArrayList<ContactsController.Contact> contacts, final int searchId) {
+         AndroidUtilities.runOnUIThread(() -> {
+-            waitingResponseCount--;
+             if (searchId != lastSearchId) {
+                 return;
+             }
++            waitingResponseCount--;
+             lastLocalSearchId = searchId;
+             if (lastGlobalSearchId != searchId) {
+                 searchAdapterHelper.clear();
+@@ -1038,17 +1121,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                         long finalDialogId = dialogId;
+                         MessagesStorage.getInstance(currentAccount).getDialogFolderId(dialogId, param -> {
+                             if (param != -1) {
+-                                TLGen_Dialog newDialog = new TLGen_Dialog_dialog();
+-                                newDialog.id = finalDialogId;
+-                                if (param != 0) {
+-                                    newDialog.folder_id = param;
+-                                }
+-                                if (obj instanceof TLGen_Chat) {
+-                                    newDialog.flags = ChatObject.isChannel((TLGen_Chat) obj) ? 1 : 0;
+-                                }
+-                                MessagesController.getInstance(currentAccount).dialogs_dict.put(finalDialogId, newDialog);
+-                                MessagesController.getInstance(currentAccount).getAllDialogs().add(newDialog);
+-                                MessagesController.getInstance(currentAccount).sortDialogs(null);
++                                MessagesController.getInstance(currentAccount).inu_putStubDialog(finalDialogId, param);
+                             }
+                         });
+                     }
+@@ -1073,6 +1146,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 }
+             }
+             MessagesController.getInstance(currentAccount).putUsers(encUsers, true);
++            if (filterDialogIds == null) {
++                desu.inugram.helpers.dialogs.LinkedChatsHelper.addSearchResults(currentAccount, dialogsType, lastSearchText, result, names);
++            }
+             searchResult = result;
+             searchResultNames = names;
+          //   searchContacts = contacts;
+@@ -1125,6 +1201,27 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         } else {
+             query = null;
+         }
++        inu_topAction = desu.inugram.helpers.search.SearchTopAction.parse(query, currentAccount, action -> {
++            if (!TextUtils.equals(text, lastSearchText)) return;
++            inu_topAction = action;
++            notifyDataSetChanged();
++        });
++        final boolean wasAdvanced = inu_advancedSearch != null;
++        inu_advancedSearch = dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && needMessagesSearch != 0
++                && query != null && delegate != null && delegate.getSearchForumDialogId() == 0
++                ? desu.inugram.helpers.search.GlobalMessageSearch.parse(query) : null;
++        final boolean advancedMessages = inu_advancedSearch != null;
++        if (wasAdvanced || advancedMessages) {
++            inu_rawOffset = inu_emptyPages = 0;
++            inu_rawPeer = 0;
++            lastReqId++;
++            if (reqId != 0) ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
++            reqId = 0;
++            searchResultMessages.clear();
++            lastMessagesSearchString = null;
++            messagesSearchEndReached = false;
++            forceLoadingMessages = false;
++        }
+         filterRecent(query);
+         if (!TextUtils.equals(sponsoredQuery, query)) {
+             sponsoredQuery = query;
+@@ -1133,7 +1230,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 ConnectionsManager.getInstance(currentAccount).cancelRequest(sponsoredReqId, true);
+                 sponsoredReqId = 0;
+             }
+-            if (query == null || query.length() < 4 || UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
++            if (query == null || query.length() < 4 || desu.inugram.InuConfig.HIDE_SPONSORED_MESSAGES.getValue() || (UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled())) {
++                sponsoredQuery = null;
++            } else if (advancedMessages) {
+                 sponsoredQuery = null;
+             } else {
+                 final TLMethod_contacts_getSponsoredPeers req = new TLMethod_contacts_getSponsoredPeers();
+@@ -1238,7 +1337,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             }
+ 
+             String hashtag = null, hashtagUsername = null;
+-            if (allowPublicPosts && query != null) {
++            if (!advancedMessages && allowPublicPosts && query != null) {
+                 String tquery = query.trim();
+                 if (tquery.length() > 1 && (tquery.charAt(0) == '#' || tquery.charAt(0) == '$')) {
+                     int atIndex = tquery.indexOf('@');
+@@ -1270,7 +1369,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                     if (searchId != lastSearchId) {
+                         return;
+                     }
+-                    if (needMessagesSearch != 2 && dialogsType != DialogsActivity.DIALOGS_TYPE_GROUPS_ONLY && dialogsType != DialogsActivity.DIALOGS_TYPE_CHANNELS_ONLY && delegate.getSearchForumDialogId() == 0) {
++                    if (!advancedMessages && needMessagesSearch != 2 && dialogsType != DialogsActivity.DIALOGS_TYPE_GROUPS_ONLY && dialogsType != DialogsActivity.DIALOGS_TYPE_CHANNELS_ONLY && delegate.getSearchForumDialogId() == 0) {
+                         searchAdapterHelper.queryServerSearch(
+                             query,
+                             true,
+@@ -1285,7 +1384,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                             delegate != null ? delegate.getSearchForumDialogId() : 0
+                         );
+                     } else {
+-                        waitingResponseCount -= 2;
++                        waitingResponseCount -= advancedMessages ? 1 : 2;
+                     }
+                     if (needMessagesSearch == 0 || dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
+                         waitingResponseCount--;
+@@ -1359,7 +1458,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+     @Override
+     public int getItemCount() {
+         if (waitingResponseCount == 3) {
+-            return 0;
++            return inu_topAction != null ? 1 : 0;
+         }
+         int count = 0;
+         if (!publicPosts.isEmpty()) {
+@@ -1426,10 +1525,17 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         if (localMessagesSearchEndReached) {
+             localMessagesLoadingRow = count;
+         }
++        if (inu_topAction != null) {
++            count++;
++        }
+         return currentItemCount = count;
+     }
+ 
+     public Object getItem(int i) {
++        if (inu_topAction != null) {
++            if (i == 0) return inu_topAction;
++            i--;
++        }
+         if (!publicPosts.isEmpty()) {
+             if (i > 0 && i - 1 < publicPosts.size()) {
+                 return publicPosts.get(i - 1);
+@@ -1537,6 +1643,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+         if (!searchWas) {
+             return false;
+         }
++        if (inu_topAction != null) {
++            if (i == 0) return false;
++            i--;
++        }
+         if (!searchResultHashtags.isEmpty()) {
+             return false;
+         }
+@@ -1704,13 +1814,15 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 view = messagesEmptyLayout = new EmptyLayout(mContext, resourcesProvider, () -> {
+                     currentMessagesFilter = Filter.All;
+                     searchResultMessages.clear();
+-                    if (messagesSectionPosition >= 0 && messagesSectionPosition < getItemCount()) {
+-                        notifyItemChanged(messagesSectionPosition);
+-                    }
++                    forceLoadingMessages = true;
++                    notifyDataSetChanged();
+                     loadMoreSearchMessages();
+                 });
+                 messagesEmptyLayout.setQuery(lastMessagesSearchString);
+                 break;
++            case desu.inugram.helpers.search.SearchTopAction.VIEW_TYPE:
++                view = new TextCell(mContext, 23, false, false, resourcesProvider);
++                break;
+             case VIEW_TYPE_ADD_BY_PHONE:
+             default:
+                 view = new TextCell(mContext, 16, false);
+@@ -1748,6 +1860,11 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 String un = null;
+                 ArrayList<TLGen_Username> usernames = null;
+                 Object obj = getItem(position);
++                desu.inugram.helpers.dialogs.LinkedChatsHelper.LinkedDialog inu_linked = obj instanceof desu.inugram.helpers.dialogs.LinkedChatsHelper.LinkedDialog ? (desu.inugram.helpers.dialogs.LinkedChatsHelper.LinkedDialog) obj : null;
++                cell.inu_setLinkedAccount(inu_linked != null ? inu_linked.account : -1);
++                if (inu_linked != null) {
++                    obj = desu.inugram.helpers.dialogs.LinkedChatsHelper.getPeer(inu_linked);
++                }
+ 
+                 if (obj instanceof TLGen_SponsoredPeer) {
+                     final TLGen_SponsoredPeer sponsoredPeer = (TLGen_SponsoredPeer) obj;
+@@ -1782,6 +1899,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                     user = MessagesController.getInstance(currentAccount).getUser(encryptedChat.user_id);
+                 }
+ 
++                if (inu_topAction != null) {
++                    position--;
++                }
+                 if (!publicPosts.isEmpty()) {
+                     position -= publicPosts.size() + 1;
+                 }
+@@ -1904,7 +2024,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 }
+                 cell.setChecked(false, false);
+                 boolean savedMessages = false;
+-                if (user != null && user.id == selfUserId && dialogsType != DialogsActivity.DIALOGS_TYPE_BOT_SELECT_VERIFY) {
++                if (user != null && user.id == (inu_linked != null ? UserConfig.getInstance(inu_linked.account).getClientUserId() : selfUserId) && dialogsType != DialogsActivity.DIALOGS_TYPE_BOT_SELECT_VERIFY) {
+                     name = LocaleController.getString(R.string.SavedMessages);
+                     username = null;
+                     savedMessages = true;
+@@ -1942,6 +2062,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+             }
+             case VIEW_TYPE_GRAY_SECTION: {
+                 final GraySectionCell cell = (GraySectionCell) holder.itemView;
++                if (inu_topAction != null) {
++                    position--;
++                }
+                 if (!searchResultHashtags.isEmpty()) {
+                     cell.setText(LocaleController.getString(R.string.Hashtags), LocaleController.getString(R.string.ClearButton), v -> {
+                         if (delegate != null) {
+@@ -2193,6 +2316,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                 profileSearchCell.setData(contact, null, ContactsController.formatName(contact.first_name, contact.last_name), PhoneFormat.getInstance().format("+" + contact.shortPhones.get(0)), false, false);
+                 break;
+             }
++            case desu.inugram.helpers.search.SearchTopAction.VIEW_TYPE: {
++                TextCell cell = (TextCell) holder.itemView;
++                desu.inugram.helpers.search.SearchTopAction action = inu_topAction;
++                if (action != null) {
++                    cell.setTextAndIcon(action.getLabel(), action.getIconRes(), false);
++                }
++                break;
++            }
+         }
+     }
+ 
+@@ -2212,6 +2343,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+ 
+     @Override
+     public int getItemViewType(int i) {
++        if (inu_topAction != null) {
++            if (i == 0) return desu.inugram.helpers.search.SearchTopAction.VIEW_TYPE;
++            i--;
++        }
+         if (!searchResultHashtags.isEmpty()) {
+             return i == 0 ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_HASHTAG_CELL;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MentionsAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MentionsAdapter.java
+index 693abe9f050ce5bbaacda21f87aed7ec01dae26d..f408e9f2c3ca5a52d966f88c0b666fcb76da090a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MentionsAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MentionsAdapter.java
+@@ -104,7 +104,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+     private final boolean stories;
+     private TLGen_ChatFull info;
+     private SearchAdapterHelper searchAdapterHelper;
+-    private ArrayList<TLObject> searchResultUsernames;
++    public ArrayList<TLObject> searchResultUsernames;
+     private LongSparseArray<TLObject> searchResultUsernamesMap;
+     private Runnable searchGlobalRunnable;
+     private String hintHashtag;
+@@ -123,11 +123,12 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+     private long searchResultBotContextSwitchUserId;
+     private TLGen_InlineBotSwitchPM searchResultBotContextSwitch;
+     private TLGen_InlineBotWebView searchResultBotWebViewSwitch;
+-    private MentionsAdapterDelegate delegate;
++    public MentionsAdapterDelegate delegate;
+     private LongSparseArray<TLGen_BotInfo> botInfo;
+     private int resultStartPosition;
+     private int resultLength;
+     private String lastText;
++    private int inu_emojiSearchGeneration;
+     private boolean lastForSearch;
+     private boolean lastUsernameOnly;
+     private int lastPosition;
+@@ -137,6 +138,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+     private boolean isDarkTheme;
+     private int botsCount;
+     private boolean inlineMediaEnabled = true;
++    public boolean inu_viaRestricted;
+     private int channelLastReqId;
+     private int channelReqId;
+     private boolean isSearchingMentions;
+@@ -498,7 +500,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+         if (!inlineMediaEnabled && foundContextBot != null && parentFragment != null) {
+             TLGen_Chat chat = parentFragment.getCurrentChat();
+             if (chat != null) {
+-                inlineMediaEnabled = ChatObject.canSendStickers(chat);
++                inlineMediaEnabled = ChatObject.inu_canSendInline(chat);
+                 if (inlineMediaEnabled) {
+                     searchResultUsernames = null;
+                     notifyDataSetChanged();
+@@ -572,7 +574,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+             if (parentFragment != null) {
+                 TLGen_Chat chat = parentFragment.getCurrentChat();
+                 if (chat != null) {
+-                    inlineMediaEnabled = ChatObject.canSendStickers(chat);
++                    inlineMediaEnabled = ChatObject.inu_canSendInline(chat);
++                    inu_viaRestricted = !inlineMediaEnabled;
++                    inlineMediaEnabled = true;
+                     if (!inlineMediaEnabled) {
+                         notifyDataSetChanged();
+                         delegate.needChangePanelVisibility(true);
+@@ -970,6 +974,8 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+             AndroidUtilities.cancelRunOnUIThread(searchGlobalRunnable);
+             searchGlobalRunnable = null;
+         }
++        desu.inugram.helpers.search.SearchFromHelper.cancel();
++        inu_emojiSearchGeneration++;
+         if (checkAgainRunnable != null) {
+             AndroidUtilities.cancelRunOnUIThread(checkAgainRunnable);
+             checkAgainRunnable = null;
+@@ -1197,7 +1203,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+                             resultLength = result.length() + 1;
+                             break;
+                         }
+-                    } else if (ch == '#') {
++                    } else if (ch == '#' && !desu.inugram.InuConfig.HIDE_HASHTAG_SUGGESTIONS.getValue()) {
+                         if (ChatObject.isChannelAndNotMegaGroup(currentChat) && !TextUtils.isEmpty(ChatObject.getPublicUsername(currentChat))) {
+                             hintHashtag = text.substring(a);
+                             if (hintHashtag.length() < 4 || !hintHashtag.matches("^[#$][\\p{L}_-]+$"))
+@@ -1530,6 +1536,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+             } else {
+                 showUsersResult(newResult, newMap, true);
+             }
++            if (forSearch && desu.inugram.InuConfig.SEARCH_FROM_GLOBAL.getValue()) {
++                desu.inugram.helpers.search.SearchFromHelper.queryAndMerge(this, currentAccount, usernameString);
++            }
+         } else if (foundType == 1) {
+             ArrayList<String> newResult = new ArrayList<>();
+             String hashtagString = result.toString().toLowerCase();
+@@ -1608,7 +1617,11 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+                 MediaDataController.getInstance(currentAccount).fetchNewEmojiKeywords(newLanguage);
+             }
+             lastSearchKeyboardLanguage = newLanguage;
++            final int emojiSearchGeneration = inu_emojiSearchGeneration;
+             MediaDataController.getInstance(currentAccount).getEmojiSuggestions(lastSearchKeyboardLanguage, result.toString(), false, (param, alias) -> {
++                if (emojiSearchGeneration != inu_emojiSearchGeneration) {
++                    return;
++                }
+                 searchResultSuggestions = param;
+                 searchResultHashtags = null;
+                 stickers = null;
+@@ -1663,6 +1676,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
+             }
+         }
+         searchResultUsernamesMap = newMap;
++        if (desu.inugram.InuConfig.SEARCH_FROM_GLOBAL.getValue()) {
++            desu.inugram.helpers.search.SearchFromHelper.mergeCached(this);
++        }
+         if (cancelDelayRunnable != null) {
+             AndroidUtilities.cancelRunOnUIThread(cancelDelayRunnable);
+             cancelDelayRunnable = null;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MessagesSearchAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MessagesSearchAdapter.java
+index a55dd2ff0b58b4a51f8aa086bc32c2084b9dc226..359ca63baf1d9369d89f17c6ac561c215609c895 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MessagesSearchAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/MessagesSearchAdapter.java
+@@ -152,6 +152,7 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
+ 
+     @Override
+     public void notifyDataSetChanged() {
++        if (searchType == desu.inugram.helpers.feed.FeedMessageUtils.SEARCH_TYPE_FEED) return;
+         final int oldItemsCount = getItemCount();
+ 
+         containsStories = false;//storiesList != null && storiesList.getCount() > 0;
+@@ -179,6 +180,12 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
+             flickerCount = hasMore && loadedCount != 0 ? Utilities.clamp(MediaDataController.getInstance(currentAccount).getSearchCount() - loadedCount, 3, 0) : 0;
+         }
+ 
++        if (searchType == 0) {
++            desu.inugram.helpers.search.SearchMediaScan inu_scan = desu.inugram.helpers.search.SearchFilterHelper.scanForGuid(currentAccount, fragment.getClassGuid());
++            if (inu_scan != null) {
++                flickerCount = inu_scan.getLoading() ? 3 : 0;
++            }
++        }
+         final int newItemsCount = getItemCount();
+ 
+         if (oldItemsCount < newItemsCount) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/SearchAdapterHelper.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/SearchAdapterHelper.java
+index 84e6156ef5fbe1e0413aab8cbcfd08115cc2bb49..b12c3d22eb997a5bfd722169dc5faf2faa56d49f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/SearchAdapterHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/SearchAdapterHelper.java
+@@ -80,7 +80,7 @@ public class SearchAdapterHelper {
+     private ArrayList<Object> localSearchResults;
+     private ArrayList<DialogsSearchAdapter.RecentSearchObject> localRecentResults;
+ 
+-    private int currentAccount = UserConfig.selectedAccount;
++    public int currentAccount = UserConfig.selectedAccount;
+ 
+     private String lastFoundChannel;
+ 

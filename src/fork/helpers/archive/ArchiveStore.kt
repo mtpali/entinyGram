@@ -1,5 +1,6 @@
 package desu.inugram.helpers.archive
 
+import android.util.Base64
 import android.util.Log
 import desu.inugram.helpers.InuDatabaseHelper.DialogCacheStat
 import desu.inugram.helpers.InuUtils
@@ -27,20 +28,43 @@ object ArchiveStore {
         val deletedAt: Long, val attempts: Int?, val paths: List<String>,
     )
 
-    internal fun legacyMedia(db: SQLiteDatabase, limit: Int): List<LegacyMedia> = db.readList(
-        "SELECT t.user_id, t.dialog_id, t.msg_id, d.file_key, d.message, COALESCE(d.deleted_at, d.date, 0), m.attempts, d.msg_id FROM (" +
-            "SELECT user_id, dialog_id, msg_id FROM entiny_kept_media UNION SELECT user_id, dialog_id, msg_id FROM entiny_media_tasks LIMIT ?) t " +
-            "LEFT JOIN entiny_deleted d ON d.user_id = t.user_id AND d.dialog_id = t.dialog_id AND d.msg_id = t.msg_id " +
-            "LEFT JOIN entiny_media_tasks m ON m.user_id = t.user_id AND m.dialog_id = t.dialog_id AND m.msg_id = t.msg_id", limit,
-    ) { c ->
-        val paths = db.readList(
-            "SELECT path FROM entiny_kept_media WHERE user_id = ? AND dialog_id = ? AND msg_id = ? AND path IS NOT NULL",
-            c.longValue(0), c.longValue(1), c.intValue(2),
-        ) { it.stringValue(0) }
-        LegacyMedia(
-            c.longValue(0), c.longValue(1), c.intValue(2), !c.isNull(7), c.stringValue(3), readArchivedMessage(c, 4, c.longValue(1), c.intValue(2)),
-            c.longValue(5), if (c.isNull(6)) null else c.intValue(6), paths,
-        )
+    internal fun legacyMedia(db: SQLiteDatabase, limit: Int): List<LegacyMedia> {
+        val rows = db.readList(
+            "SELECT t.user_id, t.dialog_id, t.msg_id, d.file_key, d.message, COALESCE(d.deleted_at, d.date, 0), m.attempts, d.msg_id FROM (" +
+                "SELECT user_id, dialog_id, msg_id FROM entiny_kept_media UNION SELECT user_id, dialog_id, msg_id FROM entiny_media_tasks LIMIT ?) t " +
+                "LEFT JOIN entiny_deleted d ON d.user_id = t.user_id AND d.dialog_id = t.dialog_id AND d.msg_id = t.msg_id " +
+                "LEFT JOIN entiny_media_tasks m ON m.user_id = t.user_id AND m.dialog_id = t.dialog_id AND m.msg_id = t.msg_id", limit,
+        ) { c ->
+            LegacyMedia(
+                c.longValue(0), c.longValue(1), c.intValue(2), !c.isNull(7), c.stringValue(3), readArchivedMessage(c, 4, c.longValue(1), c.intValue(2)),
+                c.longValue(5), if (c.isNull(6)) null else c.intValue(6), emptyList(),
+            )
+        }
+        if (rows.isEmpty()) return rows
+        val pathsByKey = HashMap<Triple<Long, Long, Int>, MutableList<String>>()
+        for (batch in rows.chunked(50)) {
+            val predicate = batch.joinToString(" OR ") { "(user_id = ? AND dialog_id = ? AND msg_id = ?)" }
+            val args = Array<Any>(batch.size * 3) { i ->
+                val row = batch[i / 3]
+                when (i % 3) {
+                    0 -> row.userId
+                    1 -> row.dialogId
+                    else -> row.msgId
+                }
+            }
+            db.queryFinalized(
+                "SELECT user_id, dialog_id, msg_id, path FROM entiny_kept_media WHERE path IS NOT NULL AND ($predicate)",
+                *args,
+            ).useCursor { c ->
+                while (c.next()) {
+                    pathsByKey.getOrPut(Triple(c.longValue(0), c.longValue(1), c.intValue(2))) { ArrayList(2) }.add(c.stringValue(3))
+                }
+            }
+        }
+        return rows.map { row ->
+            val paths = pathsByKey[Triple(row.userId, row.dialogId, row.msgId)] ?: return@map row
+            LegacyMedia(row.userId, row.dialogId, row.msgId, row.archived, row.fileKey, row.message, row.deletedAt, row.attempts, paths)
+        }
     }
 
     internal fun setFileKey(db: SQLiteDatabase, item: LegacyMedia, key: String) =
@@ -177,26 +201,77 @@ object ArchiveStore {
         ) { c -> IndexRow(c.longValue(0), c.intValue(1), if (edits) 0L else c.longValue(2), if (edits) null else readFileKey(c, 3)) }
     }
 
-    fun writeArchiveJson(archive: Archive, out: java.io.Writer): Int {
+    // entiny: files collects key to path, the position of a key is its name inside the exported zip
+    internal fun writeAyu(archive: Archive, file: java.io.File, files: LinkedHashMap<String, String>): Int {
+        val names = HashMap<String, String>()
         var count = 0
-        fun q(s: String?): String = if (s == null) "null" else org.json.JSONObject.quote(s)
-        out.write("{\n\"deleted\": [")
-        fun writeRows(table: String, authors: Boolean) {
-            val columns = "dialog_id, msg_id, date, text, $FILE_PATH" + if (authors) ", from_id" else ""
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.beginTransaction()
+            try {
+                val output = AyuExport(db, archive.userId)
+                for (edit in listOf(false, true)) {
+                    val table = if (edit) "entiny_edits" else "entiny_deleted"
+                    val blobs = if (edit) "entities, media" else "message"
+                    val sql = "SELECT dialog_id, msg_id, date, text, from_id, file_key, $FILE_PATH, $blobs " +
+                        "FROM $table $FILE_JOIN WHERE ${archive.own} ORDER BY date ASC"
+                    archive.db.queryFinalized(sql).useCursor { c ->
+                        while (c.next()) {
+                            val path = if (c.isNull(5) || c.isNull(6)) null else c.stringValue(6)
+                            val entry = if (path == null || !java.io.File(path).isFile) null else {
+                                val key = c.stringValue(5)
+                                names.getOrPut(key) { AyuExport.attachment(files.size, path).also { files[key] = path } }
+                            }
+                            val message = if (edit) null else readMessageBlob(c, 7)
+                            val entities = if (!edit) message?.entities else readTl(c, 7) {
+                                TLRPC.TL_textWithEntities.TLdeserialize(it, it.readInt32(false), false)?.entities
+                            }
+                            val media = if (!edit) message?.media else readTl(c, 8) {
+                                TLRPC.MessageMedia.TLdeserialize(it, it.readInt32(false), false)
+                            }
+                            output.insert(edit, c.longValue(0), c.intValue(1), c.intValue(2), c.stringValue(3).orEmpty(),
+                                c.longValue(4), entry, message, entities, media)
+                            count++
+                        }
+                    }
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+        return count
+    }
+
+    fun writeArchiveJson(archive: Archive, out: java.io.Writer, files: LinkedHashMap<String, String>): Int {
+        var count = 0
+        val names = HashMap<String, String>()
+        fun q(s: String): String = org.json.JSONObject.quote(s)
+        out.write("{\n\"user_id\": ${archive.userId},\n\"deleted\": [")
+        fun writeRows(table: String, blobs: List<String>) {
+            val columns = "dialog_id, msg_id, date, text, from_id, file_key, $FILE_PATH, ${blobs.joinToString()}"
             archive.db.queryFinalized("SELECT $columns FROM $table $FILE_JOIN WHERE ${archive.own} ORDER BY date ASC").useCursor { c ->
                 var first = true
                 while (c.next()) {
                     if (!first) out.write(",")
                     first = false
                     count++
-                    val from = if (authors) "\"from_id\":${c.longValue(5)}," else ""
-                    out.write("\n{\"dialog_id\":${c.longValue(0)},\"msg_id\":${c.intValue(1)},${from}\"date\":${c.intValue(2)},\"text\":${q(c.stringValue(3))},\"media_path\":${q(c.stringValue(4))}}")
+                    out.write("\n{\"dialog_id\":${c.longValue(0)},\"msg_id\":${c.intValue(1)},\"date\":${c.intValue(2)},\"text\":${q(c.stringValue(3).orEmpty())},\"from_id\":${c.longValue(4)}")
+                    val path = if (c.isNull(5) || c.isNull(6)) null else c.stringValue(6)
+                    if (path != null && java.io.File(path).isFile) {
+                        val key = c.stringValue(5)
+                        val name = names.getOrPut(key) { "files/${files.size}".also { files[key] = path } }
+                        out.write(",\"key\":${q(key)},\"file\":\"$name\"")
+                    }
+                    blobs.forEachIndexed { index, name ->
+                        if (!c.isNull(7 + index)) out.write(",\"$name\":\"${Base64.encodeToString(c.byteArrayValue(7 + index), Base64.NO_WRAP)}\"")
+                    }
+                    out.write("}")
                 }
             }
         }
-        writeRows("entiny_deleted", true)
+        writeRows("entiny_deleted", listOf("message"))
         out.write("\n],\n\"edits\": [")
-        writeRows("entiny_edits", false)
+        writeRows("entiny_edits", listOf("entities", "media"))
         out.write("\n]\n}\n")
         return count
     }
@@ -266,6 +341,45 @@ object ArchiveStore {
         } finally {
             query.dispose()
         }
+    }
+
+    // entiny: a record imported without its file gets it on a later import
+    internal fun attachImported(archive: Archive, dialogId: Long, msgId: Int, message: TLRPC.Message, fileKey: String): Boolean {
+        if (deletedFileKey(archive, dialogId, msgId) != null) return false
+        val saved = archive.db.readList("SELECT message FROM entiny_deleted WHERE ${archive.own} AND dialog_id = ? AND msg_id = ?", dialogId, msgId) {
+            readMessageBlob(it, 0)
+        }.firstOrNull()
+        val keep = saved?.media != null && saved.media !is TLRPC.TL_messageMediaEmpty
+        val query = archive.db.executeFast(
+            "UPDATE entiny_deleted SET file_key = ?1, message = COALESCE(?2, message) WHERE ${archive.own} AND dialog_id = ?3 AND msg_id = ?4"
+        )
+        try {
+            query.bindString(1, fileKey)
+            if (keep) query.bindNull(2) else query.bindTlObject(2, message)
+            query.bindLong(3, dialogId)
+            query.bindInteger(4, msgId)
+            query.step()
+        } finally {
+            query.dispose()
+        }
+        return true
+    }
+
+    internal fun attachImportedEdit(archive: Archive, dialogId: Long, msgId: Int, date: Int, text: String, media: TLRPC.MessageMedia?, fileKey: String): Boolean {
+        val id = archive.db.readList(
+            "SELECT id FROM entiny_edits WHERE ${archive.own} AND dialog_id = ? AND msg_id = ? AND date = ? AND text = ? AND file_key IS NULL LIMIT 1",
+            dialogId, msgId, date, text,
+        ) { it.longValue(0) }.firstOrNull() ?: return false
+        val query = archive.db.executeFast("UPDATE entiny_edits SET file_key = ?1, media = COALESCE(media, ?2) WHERE id = ?3")
+        try {
+            query.bindString(1, fileKey)
+            if (media == null) query.bindNull(2) else query.bindTlObject(2, media)
+            query.bindLong(3, id)
+            query.step()
+        } finally {
+            query.dispose()
+        }
+        return true
     }
 
     fun cloneMedia(media: TLRPC.MessageMedia?): TLRPC.MessageMedia? =

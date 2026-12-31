@@ -1,3 +1,10 @@
+# VPN963 · Telegram 13.5.0
+
+Based on entinyGram/android v13.5.0-release.1 (d3d2164b23efa200ae34402877917941fb0cd848) and Telegram Android 6121048fa20114a8a44534ffad0758a5587be63d.
+The fork keeps its Persian calendar, Force LTR, saved texts and composer tab, original download names, Forward Pro topic routing and private history recovery.
+New options include advanced global search, combined server filters, story quality, local profile photos and reconnect sync.
+The application excludes the plugin runtime, marketplace, development provider, SDK and plugin-based voice transcription.
+
 # entinyGram features
 
 > non-exhaustive list of what this fork adds, tweaks or fixes vs stock telegram android.

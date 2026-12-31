@@ -24,7 +24,7 @@ import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
-import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.*
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.BackupImageView
 import org.telegram.ui.Components.LayoutHelper
@@ -107,7 +107,7 @@ class DrawerActionCell(context: Context) : FrameLayout(context) {
     }
 
 
-    fun setBot(bot: TLRPC.TL_attachMenuBot) {
+    fun setBot(bot: TLGen_AttachMenuBot_attachMenuBot) {
         currentId = bot.bot_id.toInt()
         try {
             textView.setTextColor(Theme.getColor(Theme.key_chats_menuItemText))

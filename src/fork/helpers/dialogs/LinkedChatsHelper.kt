@@ -26,7 +26,7 @@ import org.telegram.messenger.UserConfig
 import org.telegram.messenger.UserObject
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
-import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.*
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem
 import org.telegram.ui.ActionBar.ActionBarPopupWindow
 import org.telegram.ui.ActionBar.AlertDialog
@@ -42,7 +42,7 @@ import org.telegram.ui.Components.ItemOptions
 import org.telegram.ui.DialogsActivity
 
 object LinkedChatsHelper {
-    class LinkedDialog(account: Int, val link: Link, val scope: Int, dialog: TLRPC.Dialog) : DialogEntriesHelper.Entry(account, "$account:${dialog.id}") {
+    class LinkedDialog(account: Int, val link: Link, val scope: Int, dialog: TLGen_Dialog) : DialogEntriesHelper.Entry(account, "$account:${dialog.id}") {
         init {
             id = dialog.id
             last_message_date = dialog.last_message_date
@@ -116,10 +116,16 @@ object LinkedChatsHelper {
         get() = InuConfig.LINKED_CHATS_LIST.value
         set(value) {
             InuConfig.LINKED_CHATS_LIST.value = value
+            syncObservers()
         }
 
     private val pendingRecents = HashSet<Link>()
     private val resumedFragments: MutableSet<BaseFragment> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    private val activeObservers: MutableSet<Observer> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+    private fun syncObservers() {
+        for (observer in activeObservers) observer.sync()
+    }
 
     private fun findAccount(userId: Long): Int? = (0 until UserConfig.MAX_ACCOUNT_COUNT).firstOrNull {
         val config = UserConfig.getInstance(it)
@@ -139,7 +145,7 @@ object LinkedChatsHelper {
         return links.filter { it.hostUserId == hostUserId }
     }
 
-    private fun getLoadedDialog(link: Link): TLRPC.Dialog? =
+    private fun getLoadedDialog(link: Link): TLGen_Dialog? =
         findAccount(link.sourceUserId)?.let { MessagesController.getInstance(it).dialogs_dict.get(link.dialogId) }
 
     private fun canLink(dialogId: Long): Boolean =
@@ -148,6 +154,7 @@ object LinkedChatsHelper {
     @JvmStatic
     fun getDialogs(account: Int, dialogsType: Int, folderId: Int, onlySelect: Boolean): List<LinkedDialog> {
         if (!InuConfig.LINKED_CHATS.value || links.isEmpty() || folderId != 0 || onlySelect) return emptyList()
+        syncObservers()
         val controller = MessagesController.getInstance(account)
         if (!controller.dialogsLoaded) return emptyList()
         val filter = when (dialogsType) {
@@ -172,7 +179,7 @@ object LinkedChatsHelper {
             if (filter != null && !filter.includesDialog(AccountInstance.getInstance(source), link.dialogId, dialog)) continue
             result.add(LinkedDialog(source, link, scope, dialog))
         }
-        if (pinsPruned) InuConfig.LINKED_CHATS_LIST.save()
+        if (pinsPruned) InuConfig.LINKED_CHATS_LIST.saveAsync()
         result.sortWith(compareByDescending<LinkedDialog> { it.link.pins[scope] ?: Int.MIN_VALUE }.thenByDescending { it.last_message_date })
         return result
     }
@@ -185,7 +192,7 @@ object LinkedChatsHelper {
 
     private fun setSearchDate(adapter: DialogsSearchAdapter, dialog: LinkedDialog, date: Int) {
         dialog.link.searchDate = date
-        InuConfig.LINKED_CHATS_LIST.save()
+        InuConfig.LINKED_CHATS_LIST.saveAsync()
         adapter.loadRecentSearch()
     }
 
@@ -208,7 +215,7 @@ object LinkedChatsHelper {
     @JvmStatic
     fun clearRecentSearch(account: Int) {
         getLinks(account).forEach { it.searchDate = 0 }
-        InuConfig.LINKED_CHATS_LIST.save()
+        InuConfig.LINKED_CHATS_LIST.saveAsync()
     }
 
     @JvmStatic
@@ -341,7 +348,7 @@ object LinkedChatsHelper {
             } else {
                 dialog.link.pins[dialog.scope] = (System.currentTimeMillis() / 1000).toInt()
             }
-            InuConfig.LINKED_CHATS_LIST.save()
+            InuConfig.LINKED_CHATS_LIST.saveAsync()
             reloadDialogs()
         }
         if (!DialogObject.isUserDialog(dialog.id) || !UserObject.isUserSelf(controller.getUser(dialog.id))) {
@@ -401,6 +408,8 @@ object LinkedChatsHelper {
 
     class Observer(private val fragment: DialogsActivity) : NotificationCenter.NotificationCenterDelegate {
         private val accounts = getOtherAccounts(fragment.currentAccount)
+        private var attached = false
+        private var detached = false
 
         private fun hasLinks(source: Int): Boolean {
             if (!InuConfig.LINKED_CHATS.value || links.isEmpty()) return false
@@ -409,9 +418,16 @@ object LinkedChatsHelper {
             return links.any { it.hostUserId == hostUserId && it.sourceUserId == sourceUserId }
         }
 
+        private fun shouldRun(): Boolean =
+            !detached && InuConfig.LINKED_CHATS.value && links.isNotEmpty() && accounts.any(::hasLinks)
+
         // a partial resume wakes the paused connection for about 10 seconds without marking the account online
         private val keepAwake = object : Runnable {
             override fun run() {
+                if (!shouldRun()) {
+                    sync()
+                    return
+                }
                 if (!ApplicationLoader.mainInterfacePaused) {
                     for (account in accounts) {
                         if (hasLinks(account)) ConnectionsManager.getInstance(account).resumeNetworkMaybe()
@@ -422,21 +438,35 @@ object LinkedChatsHelper {
         }
 
         init {
-            for (account in accounts) {
-                val center = NotificationCenter.getInstance(account)
-                center.addObserver(this, NotificationCenter.dialogsNeedReload)
-                center.addObserver(this, NotificationCenter.updateInterfaces)
+            activeObservers.add(this)
+            sync()
+        }
+
+        fun sync() {
+            val want = shouldRun()
+            if (want == attached) return
+            attached = want
+            if (want) {
+                for (account in accounts) {
+                    val center = NotificationCenter.getInstance(account)
+                    center.addObserver(this, NotificationCenter.dialogsNeedReload)
+                    center.addObserver(this, NotificationCenter.updateInterfaces)
+                }
+                keepAwake.run()
+            } else {
+                AndroidUtilities.cancelRunOnUIThread(keepAwake)
+                for (account in accounts) {
+                    val center = NotificationCenter.getInstance(account)
+                    center.removeObserver(this, NotificationCenter.dialogsNeedReload)
+                    center.removeObserver(this, NotificationCenter.updateInterfaces)
+                }
             }
-            keepAwake.run()
         }
 
         fun detach() {
-            AndroidUtilities.cancelRunOnUIThread(keepAwake)
-            for (account in accounts) {
-                val center = NotificationCenter.getInstance(account)
-                center.removeObserver(this, NotificationCenter.dialogsNeedReload)
-                center.removeObserver(this, NotificationCenter.updateInterfaces)
-            }
+            detached = true
+            activeObservers.remove(this)
+            sync()
         }
 
         override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {

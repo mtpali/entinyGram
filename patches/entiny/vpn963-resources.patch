@@ -1,192 +1,118 @@
-diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
-index b5f91ded8c..e456b37e12 100644
---- a/TMessagesProj/src/main/AndroidManifest.xml
-+++ b/TMessagesProj/src/main/AndroidManifest.xml
-@@ -20,6 +20,7 @@
-     <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
- 
-     <uses-permission android:name="android.permission.READ_CLIPBOARD"/>
-+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
-     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-     <uses-permission android:name="android.permission.INTERNET" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-@@ -29,6 +30,7 @@
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-@@ -60,6 +62,7 @@
-     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS"/>
-     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
-     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
-     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
- 
-@@ -90,6 +93,10 @@
-             <action android:name="android.intent.action.VIEW"/>
-             <data android:scheme="ton"/>
-         </intent>
-+        <intent>
-+            <action android:name="android.intent.action.PROCESS_TEXT"/>
-+            <data android:mimeType="text/plain"/>
-+        </intent>
-     </queries>
- 
-     <application
-@@ -123,6 +130,7 @@
-             android:enabled="true"
-             android:name="org.telegram.messenger.DefaultIcon"
-             android:targetActivity="org.telegram.ui.LaunchActivity"
-+            android:theme="@style/Theme.TMessages.Start"
-             android:exported="true">
- 
-             <intent-filter>
-@@ -133,12 +141,13 @@
-             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-         </activity-alias>
- 
-+
-         <activity-alias
-             android:enabled="false"
--            android:name="org.telegram.messenger.VintageIcon"
-+            android:name="org.telegram.messenger.StockIcon"
-             android:targetActivity="org.telegram.ui.LaunchActivity"
--            android:icon="@mipmap/icon_6_launcher"
--            android:roundIcon="@mipmap/icon_6_launcher_round"
-+            android:icon="@mipmap/ic_launcher_stock"
-+            android:roundIcon="@mipmap/ic_launcher_stock_round"
-             android:exported="true">
- 
-             <intent-filter>
-@@ -149,21 +158,8 @@
-             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-         </activity-alias>
- 
--        <activity-alias
--            android:enabled="false"
--            android:name="org.telegram.messenger.AquaIcon"
--            android:targetActivity="org.telegram.ui.LaunchActivity"
--            android:icon="@mipmap/icon_4_launcher"
--            android:roundIcon="@mipmap/icon_4_launcher_round"
--            android:exported="true">
- 
--            <intent-filter>
--                <action android:name="android.intent.action.MAIN" />
--                <category android:name="android.intent.category.LAUNCHER" />
--                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
--            </intent-filter>
--            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
--        </activity-alias>
-+
- 
-         <activity-alias
-             android:enabled="false"
-@@ -270,6 +266,9 @@
-                 <data android:host="telegram.dog" android:scheme="https" />
-                 <data android:host="t.me" android:scheme="http" />
-                 <data android:host="t.me" android:scheme="https" />
-+                <!-- keepassdx finds the list of "privileged apps" by querying intent handlers for their homepage bruh -->
-+                <data android:host="www.keepassdx.com" android:scheme="http" />
-+                <data android:host="www.keepassdx.com" android:scheme="https" />
-             </intent-filter>
-             <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:priority="1">
-                 <action android:name="android.intent.action.VIEW"/>
-@@ -402,6 +401,12 @@
-             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
-             android:exported="true">
-         </activity>
-+        <activity
-+            android:name="desu.inugram.ui.AccountPickerActivity"
-+            android:taskAffinity=""
-+            android:excludeFromRecents="true"
-+            android:theme="@style/Theme.TMessages.TransparentWithAlerts"
-+            android:exported="true"/>
-         <activity
-             android:name="org.telegram.ui.PopupNotificationActivity"
-             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
-@@ -520,8 +525,11 @@
-             android:name=".NotificationsService"
-             android:enabled="true"
-             android:exported="true"
--            android:foregroundServiceType="dataSync"
--        />
-+            android:foregroundServiceType="specialUse">
-+            <property
-+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-+                android:value="Keeps the connection alive so notifications arrive in the background" />
-+        </service>
-         <service
-             android:name=".NotificationRepeat"
-             android:exported="false"
-@@ -607,12 +615,6 @@
-             </intent-filter>
-         </receiver>
- 
--        <receiver android:name=".RefererReceiver" android:exported="true" android:permission="android.permission.INSTALL_PACKAGES">
--            <intent-filter>
--                <action android:name="com.android.vending.INSTALL_REFERRER" />
--            </intent-filter>
--        </receiver>
--
-         <receiver android:name=".WearReplyReceiver" android:enabled="true"/>
- 
-         <service
-@@ -636,6 +638,12 @@
- 
-         <receiver android:name=".NotificationDismissReceiver" android:exported="false"/>
- 
-+        <receiver android:name="desu.inugram.helpers.LauncherRecoveryReceiver" android:exported="false">
-+            <intent-filter>
-+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-+            </intent-filter>
-+        </receiver>
-+
-         <receiver android:name=".voip.VoIPActionsReceiver" android:exported="false"/>
- 
-         <receiver android:name=".ShortcutResultReceiver" android:exported="false"/>
-@@ -717,25 +725,6 @@
- 
-         <meta-data android:name="com.google.android.gms.wallet.api.enabled" android:value="true" />
- 
--        <!--
--        <meta-data android:name="com.google.android.gms.car.notification.SmallIcon" android:resource="@drawable/ic_player" />
--        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
--
--        <service
--            android:name="org.telegram.messenger.car.TelegramCarAppService"
--            android:exported="true"
--            android:foregroundServiceType="connectedDevice">
--            <intent-filter>
--                <action android:name="androidx.car.app.CarAppService" />
--                <category android:name="androidx.car.app.category.MESSAGING" />
--            </intent-filter>
--        </service>
--
--        <meta-data
--            android:name="androidx.car.app.minCarApiLevel"
--            android:value="5" />
--        -->
--
-         <meta-data android:name="com.google.android.gms.vision.DEPENDENCIES" android:value="face,barcode" />
- 
-         <meta-data android:name="android.max_aspect" android:value="2.5" />
-@@ -743,6 +732,12 @@
-             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-             android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider" />
- 
-+        <service android:name="desu.inugram.helpers.push.UnifiedPushService" android:exported="false">
-+            <intent-filter>
-+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT"/>
-+            </intent-filter>
-+        </service>
-+
-     </application>
- 
- </manifest>
+diff --git a/TMessagesProj/src/main/res/drawable/icplaceholder.jpg b/TMessagesProj/src/main/res/drawable/icplaceholder.jpg
+deleted file mode 100644
+index 579c21a8f2eb8c9bce93154a5ca9c22ae0eaac91..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 3078
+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
+
+diff --git a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+deleted file mode 100644
+index 5a996b470104c6adb98e56fce38b82aee63f5743..0000000000000000000000000000000000000000
+--- a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/icon_background" />
+-    <foreground android:drawable="@mipmap/icon_foreground" />
+-    <monochrome android:drawable="@drawable/icon_plane" />
+-</adaptive-icon>
+\ No newline at end of file
+diff --git a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+deleted file mode 100644
+index 527bf8f90b385c52bcbaffa494677946a999b31a..0000000000000000000000000000000000000000
+--- a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/icon_background_round" />
+-    <foreground android:drawable="@mipmap/icon_foreground_round" />
+-    <monochrome android:drawable="@drawable/icon_plane" />
+-</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock.xml b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..be01b10663d84d305a03c21f5ea9f7f54420c718
+--- /dev/null
++++ b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_background" />
++    <foreground android:drawable="@mipmap/icon_foreground" />
++    <monochrome android:drawable="@drawable/icon_plane" />
++</adaptive-icon>
+diff --git a/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock_round.xml b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock_round.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..527bf8f90b385c52bcbaffa494677946a999b31a
+--- /dev/null
++++ b/TMessagesProj/src/main/res/mipmap-anydpi-v26/ic_launcher_stock_round.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@drawable/icon_background_round" />
++    <foreground android:drawable="@mipmap/icon_foreground_round" />
++    <monochrome android:drawable="@drawable/icon_plane" />
++</adaptive-icon>
 diff --git a/TMessagesProj/src/main/res/mipmap-hdpi/ic_launcher.png b/TMessagesProj/src/main/res/mipmap-hdpi/ic_launcher.png
 deleted file mode 100644
 index 82f029a1ab16cc7163d2505cfd9c9b12415c37f7..0000000000000000000000000000000000000000
@@ -1481,8 +1407,56 @@ z1vj6IYZ=$B+Z+_Z%n{-mCF`vlkg4?PLrLJi#2Sw)Y7jb#7aSant3X0dOc{t9il1Dx
 z9l7z+?Xhp@aWcFEAD@-!Ay_J6OiC+U<COR>4|ec{ikI$hX%rU2>N=g3OpaS1bAPWH
 OpsJ|xvRd9O`2PT=s<Pq$
 
+diff --git a/TMessagesProj/src/main/res/raw/liquid_glass_arrow_shader.agsl b/TMessagesProj/src/main/res/raw/liquid_glass_arrow_shader.agsl
+index 750247167bec11aaf0504e748ec1bb63da800f7f..23476fc46a90566f560365e16c4a0d100846e078 100644
+--- a/TMessagesProj/src/main/res/raw/liquid_glass_arrow_shader.agsl
++++ b/TMessagesProj/src/main/res/raw/liquid_glass_arrow_shader.agsl
+@@ -7,6 +7,7 @@ uniform float4 radius;
+ uniform float thickness;
+ uniform float refract_index;
+ uniform float refract_intensity;
++uniform float refract_angle;
+ uniform float4 foreground_color_premultiplied;
+ // the arrow: its height, the radius of its tip, of the fillets at the edge, the half width of the stripe it changes
+ uniform float4 arrow;
+@@ -82,7 +83,10 @@ half4 main(in float2 fragCoord) {
+   half n_cos = max(thickness + sd, 0.0) / thickness;
+   half n_cos2 = n_cos * n_cos;
+   half n_sin = sqrt(1.0 - n_cos2);
+-  half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
++  half2 normal_xy = half2((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos);
++  half ca = cos(refract_angle), sa = sin(refract_angle);
++  normal_xy = half2(normal_xy.x * ca - normal_xy.y * sa, normal_xy.x * sa + normal_xy.y * ca);
++  half3 normal = normalize(half3(normal_xy, n_sin));
+ 
+   half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
+   half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
+diff --git a/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl b/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
+index dbcbdf72884141849784c689405feb679f96a3e2..aee35c5c8900db29e69a55c6e3bf084b998f03d1 100644
+--- a/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
++++ b/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
+@@ -6,6 +6,7 @@ uniform float4 radius;
+ uniform float thickness;
+ uniform float refract_index;
+ uniform float refract_intensity;
++uniform float refract_angle;
+ uniform float4 foreground_color_premultiplied;
+ 
+ half sdfRect(half2 p, half4 r) {
+@@ -33,7 +34,10 @@ half4 main(in float2 fragCoord) {
+   half n_cos = max(thickness + sd, 0.0) / thickness;
+   half n_cos2 = n_cos * n_cos;
+   half n_sin = sqrt(1.0 - n_cos2);
+-  half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
++  half2 normal_xy = half2((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos);
++  half ca = cos(refract_angle), sa = sin(refract_angle);
++  normal_xy = half2(normal_xy.x * ca - normal_xy.y * sa, normal_xy.x * sa + normal_xy.y * ca);
++  half3 normal = normalize(half3(normal_xy, n_sin));
+ 
+   half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
+   half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
 diff --git a/TMessagesProj/src/main/res/values-ar/strings.xml b/TMessagesProj/src/main/res/values-ar/strings.xml
-index 8b87004325..b6bc891f62 100644
+index 8b87004325f8332e8a3d7cd80ce2e3546ee1d2ea..b6bc891f6202d6bec150eec5ae599cdf2a174034 100644
 --- a/TMessagesProj/src/main/res/values-ar/strings.xml
 +++ b/TMessagesProj/src/main/res/values-ar/strings.xml
 @@ -1,7 +1,7 @@
@@ -1496,58 +1470,46 @@ index 8b87004325..b6bc891f62 100644
      <string name="English">الإنجليزية</string>
      <string name="LanguageNameInEnglish">Arabic</string>
 diff --git a/TMessagesProj/src/main/res/values-de/strings.xml b/TMessagesProj/src/main/res/values-de/strings.xml
-index a7d8ec659d..a04ae51778 100644
+index 9054784adf306c7e7896850a13e31e0e079eab93..a04ae51778c33c59b8e23f9f591f5daff05d67ce 100644
 --- a/TMessagesProj/src/main/res/values-de/strings.xml
 +++ b/TMessagesProj/src/main/res/values-de/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Deutsch</string>
      <string name="English">Englisch</string>
      <string name="LanguageNameInEnglish">German</string>
 diff --git a/TMessagesProj/src/main/res/values-es/strings.xml b/TMessagesProj/src/main/res/values-es/strings.xml
-index fb7b4e3c5a..a769d6ca42 100644
+index 4779808ea7c23530c6acc528702ce474a3ed35bf..a769d6ca42c54519b3b58ac199a9746fc5506298 100644
 --- a/TMessagesProj/src/main/res/values-es/strings.xml
 +++ b/TMessagesProj/src/main/res/values-es/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Español</string>
      <string name="English">Inglés</string>
      <string name="LanguageNameInEnglish">Spanish</string>
-@@ -1258,7 +1258,7 @@
-     <string name="PermissionDrawAboveOtherAppsTitle">Modo imagen en imagen</string>
-     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Superposición del videochat</string>
-     <!--Intro view-->
--    <string name="Page1Title">entinyGram</string>
-+    <string name="Page1Title">Telegram</string>
-     <string name="Page2Title">Rápido</string>
-     <string name="Page3Title">Gratuito</string>
-     <string name="Page4Title">Seguro</string>
 diff --git a/TMessagesProj/src/main/res/values-it/strings.xml b/TMessagesProj/src/main/res/values-it/strings.xml
-index 5887cfd2dd..9e7b976553 100644
+index 3e7688d9df5c64b11f0eba1e9a15992d9ac47ef1..9e7b976553e0a871d37f1aabbca7afb0d29f6453 100644
 --- a/TMessagesProj/src/main/res/values-it/strings.xml
 +++ b/TMessagesProj/src/main/res/values-it/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Italiano</string>
      <string name="English">Inglese</string>
      <string name="LanguageNameInEnglish">Italian</string>
 diff --git a/TMessagesProj/src/main/res/values-ko/strings.xml b/TMessagesProj/src/main/res/values-ko/strings.xml
-index 6f75e2efd9..680b79cc7e 100644
+index 6f75e2efd92b5e25392462aaca5890959b82eb4e..680b79cc7eeaba8c651282307647dc6d21d133d8 100644
 --- a/TMessagesProj/src/main/res/values-ko/strings.xml
 +++ b/TMessagesProj/src/main/res/values-ko/strings.xml
 @@ -1,7 +1,7 @@
@@ -1560,120 +1522,386 @@ index 6f75e2efd9..680b79cc7e 100644
      <string name="LanguageName">한국어</string>
      <string name="English">영어</string>
      <string name="LanguageNameInEnglish">한국어</string>
+diff --git a/TMessagesProj/src/main/res/values-night/styles.xml b/TMessagesProj/src/main/res/values-night/styles.xml
+deleted file mode 100644
+index e5a85d925bf016bba0dc51fd5d90af8f3944bddc..0000000000000000000000000000000000000000
+--- a/TMessagesProj/src/main/res/values-night/styles.xml
++++ /dev/null
+@@ -1,37 +0,0 @@
+-<!--
+-  ~ This is the source code of Telegram for Android v. 5.x.x.
+-  ~ It is licensed under GNU GPL v. 2 or later.
+-  ~ You should have received a copy of the license in this archive (see LICENSE).
+-  ~
+-  ~ Copyright Nikolai Kudashov, 2013-2018.
+-  -->
+-
+-<resources
+-    xmlns:android="http://schemas.android.com/apk/res/android">
+-
+-    <!--THEMES-->
+-
+-    <style name="Theme.TMessages.Start" parent="Theme.AppCompat.DayNight">
+-        <item name="android:windowActionBar">false</item>
+-        <item name="android:windowNoTitle">true</item>
+-        <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
+-        <item name="android:colorBackground">#1f2732</item>
+-        <item name="android:windowBackground">#1f2732</item>
+-        <item name="android:windowContentOverlay">@null</item>
+-        <item name="android:colorPrimaryDark">#1c242e</item>
+-        <item name="android:colorPrimary">#232d3a</item>
+-        <item name="android:navigationBarColor">#000000</item>
+-        <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
+-        <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">#1f2732</item>
+-    </style>
+-
+-    <style name="ActionBar.Transparent.TMessages.Start" parent="android:style/Widget.Material.Light.ActionBar">
+-        <item name="android:background">#ff232d3a</item>
+-        <item name="android:textColor">#ffffff</item>
+-        <item name="android:logo">@drawable/transparent</item>
+-        <item name="android:title">""</item>
+-    </style>
+-
+-</resources>
 diff --git a/TMessagesProj/src/main/res/values-nl/strings.xml b/TMessagesProj/src/main/res/values-nl/strings.xml
-index 9270b7b568..067f56f0b1 100644
+index f3df87e855c711234ab6173c35b9d0aea5239bfb..067f56f0b173ccee585410e4e9975e2bca505509 100644
 --- a/TMessagesProj/src/main/res/values-nl/strings.xml
 +++ b/TMessagesProj/src/main/res/values-nl/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
+     <string name="AppName">Telegram</string>
 -    <string name="AppNameBeta">Telegram-bèta</string>
-+    <string name="AppName">Telegram</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Nederlands</string>
      <string name="English">Engels</string>
      <string name="LanguageNameInEnglish">Dutch</string>
 diff --git a/TMessagesProj/src/main/res/values-pt-rBR/strings.xml b/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
-index 6fa003fc77..8e5843ef50 100644
+index 03d0ba337b61f6361e2ee62ceba6bff54ba65a22..8e5843ef50758e1e1f0d76bff39dcb3a4f6beed6 100644
 --- a/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
 +++ b/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Português (Brasil)</string>
      <string name="English">Inglês</string>
      <string name="LanguageNameInEnglish">Portuguese (Brazil)</string>
-@@ -1192,7 +1192,7 @@
-     <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
-     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Chat de vídeo flutuante</string>
-     <!--Intro view-->
--    <string name="Page1Title">entinyGram</string>
-+    <string name="Page1Title">Telegram</string>
-     <string name="Page2Title">Rápido</string>
-     <string name="Page3Title">Gratuito</string>
-     <string name="Page4Title">Seguro</string>
 diff --git a/TMessagesProj/src/main/res/values-ru/strings.xml b/TMessagesProj/src/main/res/values-ru/strings.xml
-index 44192ee4a6..9cd0602497 100644
+index 24c5629206c22db9e0f5e0574ec9a933f7834d55..9cd0602497fc287e368be31b42f5e6df038c3f41 100644
 --- a/TMessagesProj/src/main/res/values-ru/strings.xml
 +++ b/TMessagesProj/src/main/res/values-ru/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Русский</string>
      <string name="English">Английский</string>
      <string name="LanguageNameInEnglish">Russian</string>
-@@ -209,7 +209,7 @@
-     <string name="CheckYourNewEmailSubtitle">Введите код, который пришёл на указанный Вами адрес %1$s.</string>
-     <string name="LoginOrSingInWithGoogle">или</string>
-     <!--Intro view-->
--    <string name="Page1Title">entinyGram</string>
-+    <string name="Page1Title">Telegram</string>
-     <string name="Page2Title">Быстрый</string>
-     <string name="Page3Title">Бесплатный</string>
-     <string name="Page4Title">Безопасный</string>
 diff --git a/TMessagesProj/src/main/res/values-uk/strings.xml b/TMessagesProj/src/main/res/values-uk/strings.xml
-index 47675428cd..c0080f8583 100644
+index d46834430ef7db108e67f7633d2332dcea260948..c0080f8583337be6cb24ecdd5eec175ac884c5e9 100644
 --- a/TMessagesProj/src/main/res/values-uk/strings.xml
 +++ b/TMessagesProj/src/main/res/values-uk/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">Українська</string>
      <string name="English">Англійська</string>
      <string name="LanguageNameInEnglish">Ukrainian</string>
-@@ -222,7 +222,7 @@
-     <string name="CheckYourNewEmailSubtitle">Введіть код, який ми щойно надіслали на вашу нову е-пошту %1$s.</string>
-     <string name="LoginOrSingInWithGoogle">або</string>
-     <!--Intro view-->
--    <string name="Page1Title">entinyGram</string>
-+    <string name="Page1Title">Telegram</string>
-     <string name="Page2Title">Швидкий</string>
-     <string name="Page3Title">Безплатний</string>
-     <string name="Page4Title">Захищений</string>
+diff --git a/TMessagesProj/src/main/res/values-v21/styles.xml b/TMessagesProj/src/main/res/values-v21/styles.xml
+index 23b8f95b952622628d6f096811852ceb0eae84e3..32538ea86f7f0855c2fdd639a104212516c1b85b 100644
+--- a/TMessagesProj/src/main/res/values-v21/styles.xml
++++ b/TMessagesProj/src/main/res/values-v21/styles.xml
+@@ -23,6 +23,7 @@
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:forceDarkAllowed">false</item>
++        <item name="android:isLightTheme">false</item>
+     </style>
+ 
+     <style name="Theme.TMessages" parent="Theme.AppCompat.Light">
+@@ -50,6 +51,11 @@
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+         <item name="android:forceDarkAllowed">false</item>
++        <item name="android:isLightTheme">false</item>
++    </style>
++
++    <style name="Theme.TMessages.InuLight" parent="Theme.TMessages">
++        <item name="android:isLightTheme">true</item>
+     </style>
+ 
+     <style name="Theme.TMessages.Dark" parent="Theme.AppCompat.DayNight">
+diff --git a/TMessagesProj/src/main/res/values-v31/styles.xml b/TMessagesProj/src/main/res/values-v31/styles.xml
+index acec6de2c4eb412d1f40555498913540e17f6612..8cce280fd0b3e88643f1139202cd08bc679383d6 100644
+--- a/TMessagesProj/src/main/res/values-v31/styles.xml
++++ b/TMessagesProj/src/main/res/values-v31/styles.xml
+@@ -28,7 +28,8 @@
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tg_splash_320</item>
++        <item name="android:isLightTheme">false</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/inu_splash_320</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+         <item name="android:windowSplashScreenBackground">?android:windowBackground</item>
+     </style>
+@@ -58,6 +59,7 @@
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+         <item name="android:forceDarkAllowed">false</item>
++        <item name="android:isLightTheme">false</item>
+     </style>
+ 
+     <style name="Theme.TMessages.Dark" parent="Theme.AppCompat.DayNight">
 diff --git a/TMessagesProj/src/main/res/values/strings.xml b/TMessagesProj/src/main/res/values/strings.xml
-index dbec6a369c..c1df00bc54 100644
+index bd7cad0fed85732cb82b588740dd3c255d1031d3..d343f3e101a244dbb73784bada9975d31dec65b1 100644
 --- a/TMessagesProj/src/main/res/values/strings.xml
 +++ b/TMessagesProj/src/main/res/values/strings.xml
 @@ -1,7 +1,7 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
--    <string name="AppName">entinyGram</string>
--    <string name="AppNameBeta">entinyGram Beta</string>
-+    <string name="AppName">Telegram</string>
+     <string name="AppName">Telegram</string>
+-    <string name="AppNameBeta">Telegram Beta</string>
 +    <string name="AppNameBeta">Telegram</string>
      <string name="LanguageName">English</string>
      <string name="English">English</string>
      <string name="LanguageNameInEnglish">English</string>
-@@ -2775,8 +2775,8 @@
-     <string name="AuthAnotherClientUrl">This code can be used to allow someone to log in to your Telegram account.\n\nTo confirm Telegram login, please go to Settings &gt; Devices &gt; Scan QR and scan the code.</string>
-     <string name="QRCodePermissionNoCameraWithHint">**Telegram** needs camera access so that you can scan QR codes. Tap Settings -> Permissions, and turn **Camera** on.</string>
-     <string name="SetProfilePhoto">Set Profile Photo</string>
--    <string name="AppUpdate">Update entinyGram</string>
--    <string name="AppUpdateBeta">Update entinyGram Beta</string>
-+    <string name="AppUpdate">Update Telegram</string>
-+    <string name="AppUpdateBeta">Update Telegram Beta</string>
-     <string name="AppUpdateVersionAndSize">Version %1$s • %2$s</string>
-     <string name="AppBetaUpdateVersion">Version %1$s (%2$s)</string>
-     <string name="AppUpdateDownloading">Downloading %1$d%%...</string>
-@@ -4223,7 +4223,7 @@
-     <string name="ViewMessageStatistic">Message Statistic</string>
-     <string name="ViewMessage">Open Message</string>
-     <!--Intro view-->
--    <string name="Page1Title">entinyGram</string>
-+    <string name="Page1Title">Telegram</string>
-     <string name="Page2Title">Fast</string>
-     <string name="Page3Title">Free</string>
-     <string name="Page4Title">Secure</string>
+@@ -6015,8 +6015,8 @@
+     <string name="TopicClosedByAdmin">The topic is closed</string>
+     <string name="AlmostDone">Almost done</string>
+     <string name="TopicEmptyViewDescription">Send first message to start the topic</string>
+-    <string name="NotificationTopicExceptionsDesctription_one">%s, %d exception</string>
+-    <string name="NotificationTopicExceptionsDesctription_other">%s, %d exceptions</string>
++    <string name="NotificationTopicExceptionsDesctription_one">%1$s, %2$d exception</string>
++    <string name="NotificationTopicExceptionsDesctription_other">%1$s, %2$d exceptions</string>
+     <string name="FloatingDebugEnable">Enable floating debug</string>
+     <string name="FloatingDebugDisable">Disable floating debug</string>
+     <string name="DebugClearLocalDatabaseSuccess">Cleared local database.</string>
+@@ -6692,10 +6692,10 @@
+     <string name="StorySave">Save to profile</string>
+     <string name="StorySavedTitle_one">%d story saved to your profile</string>
+     <string name="StorySavedTitle_other">%d stories saved to your profile</string>
+-    <string name="StoryAddedToAlbumTitle_one">%d story saved to **%s**</string>
+-    <string name="StoryAddedToAlbumTitle_other">%d stories saved to **%s**</string>
+-    <string name="StoryRemovedFromAlbumTitle_one">%d story removed from **%s**</string>
+-    <string name="StoryRemovedFromAlbumTitle_other">%d stories removed from**%s**</string>
++    <string name="StoryAddedToAlbumTitle_one">%1$d story saved to **%2$s**</string>
++    <string name="StoryAddedToAlbumTitle_other">%1$d stories saved to **%2$s**</string>
++    <string name="StoryRemovedFromAlbumTitle_one">%1$d story removed from **%2$s**</string>
++    <string name="StoryRemovedFromAlbumTitle_other">%1$d stories removed from**%2$s**</string>
+     <string name="StorySavedSubtitle">Saved stories can be viewed by others on your profile until you remove them.</string>
+     <string name="StoryArchived_one">%d story is hidden from your profile</string>
+     <string name="StoryArchived_other">%d stories are hidden from your profile</string>
+@@ -6960,8 +6960,8 @@
+     <string name="SortByReactions">Reactions First</string>
+     <string name="SortByReposts">Reposts First</string>
+     <string name="SortByTime">Newest First</string>
+-    <string name="StoryViewsSortDescription">Choose the order for the  list of viewers.</string>
+-    <string name="StoryReactionsSortDescription">Choose the order for the  list of reactions.</string>
++    <string name="StoryViewsSortDescription">Choose the order for the list of viewers.</string>
++    <string name="StoryReactionsSortDescription">Choose the order for the list of reactions.</string>
+     <string name="NoContactsViewed">None of your contacts viewed this story.</string>
+     <string name="Viewers">Viewers</string>
+     <string name="StealthModeConfirmTitle">You are in Stealth Mode now</string>
+@@ -7379,8 +7379,8 @@
+     <string name="UnconfirmedAuthSingleBot">%1$s connected to your account from %2$s. Was this you?</string>
+     <string name="UnconfirmedAuthMultiple_one">We detected new %d login to your account. Is it you?</string>
+     <string name="UnconfirmedAuthMultiple_other">We detected new %d logins to your account. Is it you?</string>
+-    <string name="UnconfirmedAuthMultipleFrom_one">We detected new %d login to your account from %s. Is it you?</string>
+-    <string name="UnconfirmedAuthMultipleFrom_other">We detected new %d logins to your account from %s. Is it you?</string>
++    <string name="UnconfirmedAuthMultipleFrom_one">We detected new %1$d login to your account from %2$s. Is it you?</string>
++    <string name="UnconfirmedAuthMultipleFrom_other">We detected new %1$d logins to your account from %2$s. Is it you?</string>
+     <string name="UnconfirmedAuthDeniedTitle_one">New Login Prevented</string>
+     <string name="UnconfirmedAuthDeniedTitle_other">New Logins Prevented</string>
+     <string name="UnconfirmedAuthDeniedMessageSingle">We have terminated the login attempt from %s.</string>
+@@ -8999,12 +8999,12 @@
+     <string name="Gift2HideChannelInfo">You can hide your name and message from all visitors of this channel except its admins.</string>
+     <string name="Gift2HideSelf">Hide My Name</string>
+     <string name="Gift2HideSelfInfo">Hide my name and message from visitors to my profile</string>
+-    <string name="Gift2AuctionInfo_one">%d gift is dropped at varying intervals to the top %d bidder by bid amount.</string>
+-    <string name="Gift2AuctionInfo_other">%d gifts are dropped at varying intervals to the top %d bidders by bid amount.</string>
+-    <string name="Gift2AuctionInfoLearnMore2_one">%d gift is dropped at varying intervals to the top %d bidder by bid amount. **Learn More >**</string>
+-    <string name="Gift2AuctionInfoLearnMore2_other">%d gifts are dropped at varying intervals to the top %d bidders by bid amount. **Learn More >**</string>
+-    <string name="Gift2AuctionInfo2_one">Top **%d** bidder will get an **%s**\nthis round.</string>
+-    <string name="Gift2AuctionInfo2_other">Top **%d** bidders will get an **%s**\nthis round.</string>
++    <string name="Gift2AuctionInfo_one">%1$d gift is dropped at varying intervals to the top %2$d bidder by bid amount.</string>
++    <string name="Gift2AuctionInfo_other">%1$d gifts are dropped at varying intervals to the top %2$d bidders by bid amount.</string>
++    <string name="Gift2AuctionInfoLearnMore2_one">%1$d gift is dropped at varying intervals to the top %2$d bidder by bid amount. **Learn More >**</string>
++    <string name="Gift2AuctionInfoLearnMore2_other">%1$d gifts are dropped at varying intervals to the top %2$d bidders by bid amount. **Learn More >**</string>
++    <string name="Gift2AuctionInfo2_one">Top **%1$d** bidder will get an **%2$s**\nthis round.</string>
++    <string name="Gift2AuctionInfo2_other">Top **%1$d** bidders will get an **%2$s**\nthis round.</string>
+     <string name="Gift2AuctionInfo3">**%1$s** gifts are dropped in **%2$d** rounds\nto the top **%3$d** bidders. %4$s</string>
+     <string name="Gift2AuctionTableStarted">Started</string>
+     <string name="Gift2AuctionTableEnded">Ended</string>
+@@ -9071,7 +9071,7 @@
+     <string name="Gift2SendYourBalance_other">Your balance is %d Stars</string>
+     <string name="Gift2ActionTitle">Gift from </string>
+     <string name="Gift2ActionTitleTo">Gift for </string>
+-    <string name="Gift2AveragePriceHint">**%d Stars** is the average sale price for **%s** gifts.</string>
++    <string name="Gift2AveragePriceHint">**%1$d Stars** is the average sale price for **%2$s** gifts.</string>
+     <string name="Gift2ActionWonActionText">You bought this gift at auction for %s Stars.</string>
+     <string name="Gift2ActionUpgradeTitle">Upgrade from </string>
+     <string name="Gift2ActionUpgradeUnknownTitle">Upgrade from unknown</string>
+@@ -9175,8 +9175,8 @@
+     <string name="Gift2InfoConverted_other">You converted this gift to **%d** Stars.</string>
+     <string name="Gift2InfoChannelConverted_one">Your channel converted this gift to **%d** Star.</string>
+     <string name="Gift2InfoChannelConverted_other">Your channel converted this gift to **%d** Stars.</string>
+-    <string name="Gift2InfoOutConverted_one">%2$s converted this gift to **%d** Star.</string>
+-    <string name="Gift2InfoOutConverted_other">%2$s converted this gift to **%d** Stars.</string>
++    <string name="Gift2InfoOutConverted_one">%2$s converted this gift to **%1$d** Star.</string>
++    <string name="Gift2InfoOutConverted_other">%2$s converted this gift to **%1$d** Stars.</string>
+     <string name="Gift2InfoOutPinned">%1$s kept this gift in your Profile.</string>
+     <string name="Gift2InSenderHidden2">Only you can see the senderʼs name.</string>
+     <string name="Gift2InSenderMessageHidden2">Only you can see the senderʼs name and message.</string>
+@@ -10266,30 +10266,30 @@
+     <string name="SuggestAPostBelowHint">Tap here to suggest a post for %s</string>
+     <string name="SuggestAPostBelowSubtitle">Tap to offer a price for publishing</string>
+     <string name="SuggestAPostBelowSubtitleStars">⭐️ %s for publishing anytime</string>
+-    <string name="SuggestAPostBelowSubtitleStarsAndTime">⭐️ %s %s</string>
++    <string name="SuggestAPostBelowSubtitleStarsAndTime">⭐️ %1$s %2$s</string>
+     <string name="SuggestAPostTooMuch">You can offer maximum %s</string>
+     <string name="SuggestAPostTooSmall">You must offer minimum %s</string>
+ 
+     <string name="SuggestionAgreementReached">🤝 **Agreement Reached!**</string>
+ 
+-    <string name="SuggestionAgreementReachedUser1">📆 Your post will be automatically published on **%s** **%s**</string>
++    <string name="SuggestionAgreementReachedUser1">📆 Your post will be automatically published on **%1$s** **%2$s**</string>
+     <string name="SuggestionAgreementReachedUser1PresentPerfect">📆 Your post has been published on **%s**</string>
+-    <string name="SuggestionAgreementReachedUser1PastSimple">📆 Your post was automatically published on **%s** **%s**</string>
+-    <string name="SuggestionAgreementReachedAdmin1">📆 This post will be automatically published **%s** **%s**</string>
++    <string name="SuggestionAgreementReachedUser1PastSimple">📆 Your post was automatically published on **%1$s** **%2$s**</string>
++    <string name="SuggestionAgreementReachedAdmin1">📆 This post will be automatically published **%1$s** **%2$s**</string>
+     <string name="SuggestionAgreementReachedAdmin1PresentPerfect">📆 This post has been published on **%s**</string>
+-    <string name="SuggestionAgreementReachedAdmin1PastSimple">📆 This post was automatically published on **%s** **%s**</string>
++    <string name="SuggestionAgreementReachedAdmin1PastSimple">📆 This post was automatically published on **%1$s** **%2$s**</string>
+ 
+     <string name="SuggestionAgreementReachedUser2">💰 You have been charged ⭐️ **%s**.</string>
+-    <string name="SuggestionAgreementReachedAdmin2">💰 **%s** has been charged ⭐️ **%s**.</string>
+-    <string name="SuggestionAgreementReachedUser3Stars">⏳ **%s** will receive your **Stars** once the post has been live for **%d** hours.</string>
+-    <string name="SuggestionAgreementReachedAdmin3Stars">⏳ **%s** will receive the **Stars** once the post has been live for **%d** hours.</string>
+-    <string name="SuggestionAgreementReachedUser4Stars">🔁 If **%s** removes the post before it has been live for **%d** hours, your **Stars** will be refunded.</string>
+-    <string name="SuggestionAgreementReachedAdmin4Stars">🔁 If **%s** removes the post before it has been live for **%d** hours, **Stars** will be refunded to user.</string>
++    <string name="SuggestionAgreementReachedAdmin2">💰 **%1$s** has been charged ⭐️ **%2$s**.</string>
++    <string name="SuggestionAgreementReachedUser3Stars">⏳ **%1$s** will receive your **Stars** once the post has been live for **%2$d** hours.</string>
++    <string name="SuggestionAgreementReachedAdmin3Stars">⏳ **%1$s** will receive the **Stars** once the post has been live for **%2$d** hours.</string>
++    <string name="SuggestionAgreementReachedUser4Stars">🔁 If **%1$s** removes the post before it has been live for **%2$d** hours, your **Stars** will be refunded.</string>
++    <string name="SuggestionAgreementReachedAdmin4Stars">🔁 If **%1$s** removes the post before it has been live for **%2$d** hours, **Stars** will be refunded to user.</string>
+ 
+-    <string name="SuggestionAgreementReachedUser3TON">⏳ **%s** will receive your **TON** once the post has been live for **%d** hours.</string>
+-    <string name="SuggestionAgreementReachedAdmin3TON">⏳ **%s** will receive the **TON** once the post has been live for **%d** hours.</string>
+-    <string name="SuggestionAgreementReachedUser4TON">🔁 If **%s** removes the post before it has been live for **%d** hours, your **TON** will be refunded.</string>
+-    <string name="SuggestionAgreementReachedAdmin4TON">🔁 If **%s** removes the post before it has been live for **%d** hours, **TON** will be refunded to user.</string>
++    <string name="SuggestionAgreementReachedUser3TON">⏳ **%1$s** will receive your **TON** once the post has been live for **%2$d** hours.</string>
++    <string name="SuggestionAgreementReachedAdmin3TON">⏳ **%1$s** will receive the **TON** once the post has been live for **%2$d** hours.</string>
++    <string name="SuggestionAgreementReachedUser4TON">🔁 If **%1$s** removes the post before it has been live for **%2$d** hours, your **TON** will be refunded.</string>
++    <string name="SuggestionAgreementReachedAdmin4TON">🔁 If **%1$s** removes the post before it has been live for **%2$d** hours, **TON** will be refunded to user.</string>
+ 
+     <string name="SuggestionAgreementDeclinedYou">❌ **%s** rejected your message.</string>
+     <string name="SuggestionAgreementDeclinedThis">❌ **%s** rejected this message.</string>
+@@ -10496,11 +10496,11 @@
+     <string name="StarRatingDescription">This rating reflects **%s\'s** activity\non Telegram. What affects it:</string>
+     <string name="StarRatingSelfDescription">This rating reflects your activity\non Telegram. What affects it:</string>
+     <string name="StarRatingTitle1">Gifts from Telegram</string>
+-    <string name="StarRatingDescription1">%s 100% of the Stars spent on gifts purchased from Telegram.</string>
++    <string name="StarRatingDescription1">%s 100%% of the Stars spent on gifts purchased from Telegram.</string>
+     <string name="StarRatingTitle2">Gifts and Posts from Users</string>
+-    <string name="StarRatingDescription2">%s 20% of the Stars spent on resold gifts, paid messages and channel posts.</string>
++    <string name="StarRatingDescription2">%s 20%% of the Stars spent on resold gifts, paid messages and channel posts.</string>
+     <string name="StarRatingTitle3">Refunds and Conversions</string>
+-    <string name="StarRatingDescription3">%s 10x of refunded Stars and 85% of bought gifts converted to Stars.</string>
++    <string name="StarRatingDescription3">%s 10x of refunded Stars and 85%% of bought gifts converted to Stars.</string>
+     <string name="StarRatingButtonUnderstood">Understood</string>
+     <string name="StoriesAlbum">Album</string>
+     <string name="StoriesAlbumCreateNew">Create a New Album</string>
+@@ -10625,8 +10625,8 @@
+     <string name="GiftAuctionInfoText">Join the battle for exclusive gifts.</string>
+     <string name="GiftAuctionInfo1Header_one">Top %d Bidder</string>
+     <string name="GiftAuctionInfo1Header_other">Top %d Bidders</string>
+-    <string name="GiftAuctionInfo1Text_one">%d gift is dropped at varying intervals to the top %d bidder by bid amount.</string>
+-    <string name="GiftAuctionInfo1Text_other">%d gifts are dropped at varying intervals to the top %d bidders by bid amount.</string>
++    <string name="GiftAuctionInfo1Text_one">%1$d gift is dropped at varying intervals to the top %2$d bidder by bid amount.</string>
++    <string name="GiftAuctionInfo1Text_other">%1$d gifts are dropped at varying intervals to the top %2$d bidders by bid amount.</string>
+     <string name="GiftAuctionInfo2Header">Bid Carryover</string>
+     <string name="GiftAuctionInfo2Text_one">If your bid leaves the top %d, it will automatically join the next round.</string>
+     <string name="GiftAuctionInfo2Text_other">If your bid leaves the top %d, it will automatically join the next round.</string>
+@@ -10772,9 +10772,9 @@
+     <string name="Gift2ActiveAuctionsActiveStatusOutbid">You\'ve been outbid.</string>
+     <string name="Gift2ActiveAuctionsActiveStatusEarly">You\'ve placed an early bid.</string>
+ 
+-    <string name="Gift2ActiveAuctionsActiveRound">Round %s of %s</string>
++    <string name="Gift2ActiveAuctionsActiveRound">Round %1$s of %2$s</string>
+     <string name="Gift2ActiveAuctionsActiveRaiseBid">Raise Bid</string>
+-    <string name="Gift2ActiveAuctionsActiveBidActive">Your bid **%s** is ranked **#%d**</string>
++    <string name="Gift2ActiveAuctionsActiveBidActive">Your bid **%1$s** is ranked **#%2$d**</string>
+     <string name="Gift2ActiveAuctionsActiveBidOutbid">Your bid **%s** is outbid</string>
+     <string name="Gift2AuctionsItemsBought2_one">%1$d %2$s item bought ></string>
+     <string name="Gift2AuctionsItemsBought2_other">%1$d %2$s items bought ></string>
+@@ -10789,7 +10789,7 @@
+     <string name="Gift2AuctionsBidHasBeenPlaced">Your bid has been placed</string>
+     <string name="Gift2AuctionsBidHasBeenIncreased">Your bid has been increased</string>
+     <string name="Gift2AuctionsChangeRecipient">Change Recipient</string>
+-    <string name="Gift2AuctionsChangeRecipient2">You’ve already placed a bid on this gift for **%s.** Do you want to raise your bid and change the recipient to **%s?**</string>
++    <string name="Gift2AuctionsChangeRecipient2">You’ve already placed a bid on this gift for **%1$s.** Do you want to raise your bid and change the recipient to **%2$s?**</string>
+     <string name="Passkey">Passkeys</string>
+     <string name="PasskeyDeleteTitle">Delete Passkey</string>
+     <string name="PasskeyDeleteText">Once deleted, this passkey can\'t be used to log in.\n\nDon\'t forget to remove it from your password manager too.</string>
+@@ -10848,7 +10848,7 @@
+     <string name="GiftOfferRowValue">Value</string>
+     <string name="GiftOfferRowDuration">Duration</string>
+     <string name="GiftOfferPay">Pay ⭐️%s</string>
+-    <string name="GiftOfferPayMulti">Pay %s and %s</string>
++    <string name="GiftOfferPayMulti">Pay %1$s and %2$s</string>
+     <string name="GiftOfferPayMultiPart">⭐️%s</string>
+     <string name="GiftOfferSellFor">Sell for ⭐️%s</string>
+     <string name="GiftOfferAmount">⭐️ %s</string>
+diff --git a/TMessagesProj/src/main/res/xml/auth.xml b/TMessagesProj/src/main/res/xml/auth.xml
+index 4dc99f271100616399c0aa57620fd49b3c29a73a..f142a7c2552e805e848767bab6d9874901f68398 100644
+--- a/TMessagesProj/src/main/res/xml/auth.xml
++++ b/TMessagesProj/src/main/res/xml/auth.xml
+@@ -1,8 +1,8 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ 
+ <account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:accountType="org.telegram.messenger"
+-    android:icon="@drawable/ic_launcher_dr"
+-    android:smallIcon="@drawable/ic_launcher_dr"
++    android:accountType="ua.entaytion.entinygram"
++    android:icon="@mipmap/ic_launcher"
++    android:smallIcon="@mipmap/ic_launcher"
+     android:label="@string/AppName"
+     android:accountPreferences="@xml/auth_menu"/>
+diff --git a/TMessagesProj/src/main/res/xml/provider_paths.xml b/TMessagesProj/src/main/res/xml/provider_paths.xml
+deleted file mode 100644
+index 4bb92699094f22af4a504e2e53ecf512ac7750af..0000000000000000000000000000000000000000
+--- a/TMessagesProj/src/main/res/xml/provider_paths.xml
++++ /dev/null
+@@ -1,7 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<paths>
+-    <external-path name="media" path="."/>
+-    <files-path name="logs" path="/logs/"/>
+-    <files-path name="cache" path="/cache/"/>
+-    <root-path name="external_files" path="/storage/" />
+-</paths>
+\ No newline at end of file
+diff --git a/TMessagesProj/src/main/res/xml/sync_contacts.xml b/TMessagesProj/src/main/res/xml/sync_contacts.xml
+index 9e9962e687bca63813de2a8d320bc5d607f452fb..70f05d41bf6a82dfb9178f50dd1a8b56b143324a 100644
+--- a/TMessagesProj/src/main/res/xml/sync_contacts.xml
++++ b/TMessagesProj/src/main/res/xml/sync_contacts.xml
+@@ -1,3 +1,3 @@
+ <sync-adapter xmlns:android="http://schemas.android.com/apk/res/android"
+     android:contentAuthority="com.android.contacts"
+-    android:accountType="org.telegram.messenger"/>
+\ No newline at end of file
++    android:accountType="ua.entaytion.entinygram"/>
+\ No newline at end of file
