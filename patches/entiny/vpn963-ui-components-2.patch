@@ -1,5 +1,5 @@
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ProfileActionsView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ProfileActionsView.java
-index 4e8437166615e7a247bf3abfaa75cc9120c0c258..76de3d01340d54078af6d2ae80cc2cb1d360f01e 100644
+index 4e8437166615e7a247bf3abfaa75cc9120c0c258..2c33a2e9c10eb13489fece9b807a4872aacf7b42 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ProfileActionsView.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ProfileActionsView.java
 @@ -20,7 +20,7 @@ import android.graphics.Shader;
@@ -15,7 +15,7 @@ index 4e8437166615e7a247bf3abfaa75cc9120c0c258..76de3d01340d54078af6d2ae80cc2cb1
  
  @SuppressLint("ViewConstructor")
  public class ProfileActionsView extends View {
-+    private final boolean inu_entinyIcons = SharedConfig.profileNewDesign;
++    private final boolean inu_entinyIcons = SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH;
  
      private final List<Action> actions = new ArrayList<>();
      private final Paint paint = new Paint();
