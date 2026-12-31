@@ -164,6 +164,7 @@ object ChatHelper {
     const val OPTION_REPEAT = 514
     const val OPTION_REPEAT_COPY = 515
     const val OPTION_REPEAT_FORWARD = 516
+    const val OPTION_SHOW_JSON = 517
     const val OPTION_EDIT_HISTORY = 518
     const val OPTION_SAVE_STICKER_TO_DOWNLOADS = 521
     const val OPTION_MARK_AS_READ = 522
@@ -1001,9 +1002,7 @@ object ChatHelper {
                 activity.presentFragment(fragment)
             }
 
-            OPTION_DETAILS -> {
-                WebAppHelper.openTlViewer(activity, selectedObject.currentEvent ?: selectedObject.messageOwner)
-            }
+            OPTION_DETAILS -> MessageDetailsHelper.open(activity, selectedObject)
 
             OPTION_SHOW_JSON -> {
                 WebAppHelper.openTlViewer(activity, selectedObject.currentEvent ?: selectedObject.messageOwner)
@@ -1372,13 +1371,15 @@ object ChatHelper {
         requireLocalMedia: Boolean = false,
         allowRich: Boolean = false,
         preserveMediaSpoilers: Boolean = false,
+        onPrepared: ((SendMessagesHelper.SendMessageParams) -> Unit)? = null,
+        stickerScheduleDate: (() -> Int)? = null,
     ): Runnable? {
         if (target.isAnyKindOfSticker) {
             // entiny: stickers in public sets can be referenced by ID even in protected chats without re-upload
             return Runnable {
                 helper.sendSticker(
                     target.document, null, did, replyTo, threadMsg, null, quote, null,
-                    notify, scheduleDate, scheduleRepeatPeriod, false, target, sendMessageChatArguments, payStars, mono, suggest,
+                    notify, stickerScheduleDate?.invoke() ?: scheduleDate, scheduleRepeatPeriod, false, target, sendMessageChatArguments, payStars, mono, suggest,
                 )
             }
         }
@@ -1391,6 +1392,7 @@ object ChatHelper {
         params.suggestionParams = suggest
         params.payStars = payStars
         if (preserveMediaSpoilers) params.hasMediaSpoilers = target.messageOwner.media?.spoiler == true
+        onPrepared?.invoke(params)
         return Runnable { helper.sendMessage(params) }
     }
 
@@ -2067,7 +2069,7 @@ object ChatHelper {
         // without this they only ever grew, one per dialog ever touched, for the app's lifetime
         desu.inugram.helpers.translate.engine.EntinyTranslate.resetDialog(activity.dialogId)
         ChatActionsHelper.onFragmentDestroy(activity)
-        TranslateHelper.resetForDialog(activity.dialogId)
+        TranslateHelper.resetForDialog(activity.currentAccount, activity.dialogId)
         TypingSpoofHelper.stop(activity.currentAccount, activity.dialogId)
         activity.chatAdapter?.let(BlockedMessagesHelper::releaseVisibleState)
         BlockedMessagesHelper.forgetManual(activity.currentAccount, activity.dialogId)
@@ -2155,7 +2157,8 @@ object ChatHelper {
     ): Boolean {
         if (message == null) return false
         if (option == OPTION_DETAILS) {
-            return MessageDetailsHelper.openDetailsSubmenu(activity, popupLayout, cell, message, group)
+            activity.processSelectedOption(OPTION_DETAILS)
+            return true
         }
         return false
     }

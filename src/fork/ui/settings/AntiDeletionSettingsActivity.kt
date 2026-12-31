@@ -255,7 +255,7 @@ class AntiDeletionSettingsActivity : SettingsPageActivity() {
         val PAGE = SearchRegistry.Page(
             slug = "anti-deletion",
             titleRes = R.string.InuAntiDeletion,
-            iconRes = R.drawable.entiny_anti_deletion,
+            iconRes = R.drawable.entiny_saved_messages,
             factory = ::AntiDeletionSettingsActivity,
             parentTitleRes = R.string.InuRootPrivacy,
             entries = listOf(

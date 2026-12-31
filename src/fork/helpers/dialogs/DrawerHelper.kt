@@ -88,6 +88,8 @@ object DrawerHelper {
     private var drawerCard: FrameLayout? = null
     private var fadeView: ChatActivityFadeView? = null
     private var themeObserver: NotificationCenter.NotificationCenterDelegate? = null
+    private var destroyCallbacks: android.app.Application.ActivityLifecycleCallbacks? = null
+    private var observedApp: android.app.Application? = null
     private var proxyObserver: NotificationCenter.NotificationCenterDelegate? = null
     private var menuDrawableRef: MenuDrawable? = null
     private var statusPopup: SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow? = null
@@ -139,18 +141,6 @@ object DrawerHelper {
             NotificationCenter.getGlobalInstance().removeObserver(obs, NotificationCenter.proxySettingsChanged)
         }
         proxyObserver = null
-        updateObserver?.let { obs ->
-            val global = NotificationCenter.getGlobalInstance()
-            global.removeObserver(obs, NotificationCenter.appUpdateAvailable)
-            global.removeObserver(obs, NotificationCenter.appUpdateLoading)
-            for (account in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
-                val nc = NotificationCenter.getInstance(account)
-                nc.removeObserver(obs, NotificationCenter.fileLoadProgressChanged)
-                nc.removeObserver(obs, NotificationCenter.fileLoaded)
-                nc.removeObserver(obs, NotificationCenter.fileLoadFailed)
-            }
-        }
-        updateObserver = null
         adapter = null
         sideMenu = null
         sideMenuContainer = null
@@ -281,7 +271,32 @@ object DrawerHelper {
 
         installThemeObserver()
         installProxyObserver()
+        installDestroyHook(context as? Activity, actionBarLayout)
     }
+
+    private fun installDestroyHook(activity: Activity?, actionBarLayout: INavigationLayout) {
+        destroyCallbacks?.let { cb -> observedApp?.unregisterActivityLifecycleCallbacks(cb) }
+        destroyCallbacks = null
+        observedApp = null
+        val app = activity?.application ?: return
+        val activityRef = java.lang.ref.WeakReference(activity)
+        val layoutRef = java.lang.ref.WeakReference(actionBarLayout)
+        val cb = object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityDestroyed(destroyed: Activity) {
+                if (destroyed === activityRef.get()) teardown(layoutRef.get())
+            }
+            override fun onActivityCreated(a: Activity, s: android.os.Bundle?) {}
+            override fun onActivityStarted(a: Activity) {}
+            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, s: android.os.Bundle) {}
+        }
+        destroyCallbacks = cb
+        observedApp = app
+        app.registerActivityLifecycleCallbacks(cb)
+    }
+
 
     private val isFloating: Boolean
         get() = InuConfig.DRAWER_BOTTOM_ACCOUNTS.value && InuConfig.DRAWER_ITEMS_AT_BOTTOM.value && InuConfig.DRAWER_FLOATING.value

@@ -460,7 +460,7 @@ object ArchiveFiles {
         val target = root()?.let { File(it, fileName(key)) }
         if (target != null && target.length() == size) return target
         // entiny: unlike a new download, an import never evicts what is already kept
-        if (target == null || usedBytes() + size > limitBytes() || !copy(target, size, open)) return null
+        if (target == null || size > limitBytes(InuConfig.ARCHIVE_MEDIA_QUOTA_GB.value) - usedBytes() || !copy(target, size, open)) return null
         if (used >= 0) used += size
         return target
     }

@@ -128,6 +128,18 @@ class ArchiveCacheActivity(
             ?: messagesController.getChat(-id)?.title ?: "ID $id"
     }
 
+    private fun pickArchive() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT)
+        } catch (e: Exception) {
+            BulletinFactory.of(this).createErrorBulletin(e.message.orEmpty()).show()
+        }
+    }
+
     override fun onActivityResultFragment(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data?.takeIf { resultCode == Activity.RESULT_OK }
         when (requestCode) {
@@ -158,7 +170,7 @@ class ArchiveCacheActivity(
                     MENU_SEARCH -> presentFragment(DeletedMessageSearchActivity())
                     MENU_AYU -> ArchiveExportHelper.export(this@ArchiveCacheActivity, ayu = true)
                     MENU_EXPORT -> ArchiveExportHelper.export(this@ArchiveCacheActivity)
-                    MENU_IMPORT -> BackupFiles.pickDocument(this@ArchiveCacheActivity, REQUEST_IMPORT)
+                    MENU_IMPORT -> pickArchive()
                     MENU_SELECT_ALL -> selectAll()
                     MENU_CLEAR -> confirmClear()
                 }

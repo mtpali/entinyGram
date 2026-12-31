@@ -207,8 +207,8 @@ class ChatMenuConfig(key: String) : MenuOrderConfig<ChatMenuConfig.Item>(key, It
         val isEntinyMenuItem: Boolean
             get() = when (this) {
                 CLEAR_DELETED, TYPING_SPOOF, REGEX_CHAT_FILTERS, DELETED_MESSAGES, EDITED_MESSAGES,
-                GHOST_MODE, CHAT_MARK_READ, SHOW_HIDDEN_MESSAGES -> true
-                DELETE_EXCLUSION, EDIT_EXCLUSION,
+                GHOST_MODE, CHAT_MARK_READ, SHOW_HIDDEN_MESSAGES,
+                DELETE_EXCLUSION, EDIT_EXCLUSION -> true
                 else -> false
             }
 
